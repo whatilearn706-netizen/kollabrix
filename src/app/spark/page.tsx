@@ -764,60 +764,9 @@ useEffect(() => {
               <span className="text-[11px] font-semibold tracking-tight text-white">KΛ ΛI</span>
             </Link>
 
-            <div className="relative flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setModelMenuOpen(!modelMenuOpen)}
-                className="px-3 py-1.5 rounded-xl hover:bg-white/[0.06] text-[14px] font-semibold text-zinc-100 flex items-center gap-1.5 cursor-pointer transition-colors"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
-                <span>KΛ AI · Auto</span>
-                <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
-              </button>
-
-              <div
-                title="Daily Compute Energy — automatically adapts per question"
-                className={`px-2.5 py-1 rounded-full border text-[11px] font-mono font-semibold flex items-center gap-1.5 ${
-                  energyRemaining > 40
-                    ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
-                    : energyRemaining > 15
-                    ? 'bg-amber-500/10 border-amber-500/25 text-amber-300'
-                    : 'bg-rose-500/10 border-rose-500/25 text-rose-300'
-                }`}
-              >
-                <Zap className="w-3 h-3" />
-                <span>{energyRemaining}%</span>
-              </div>
-
-              {modelMenuOpen && (
-                <div className="absolute left-0 top-full mt-1.5 w-72 rounded-2xl bg-[#0E1119] border border-white/15 shadow-2xl p-3 space-y-2.5 z-50">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white">KΛ Auto-Router</span>
-                    <span className="text-[11px] font-mono text-emerald-300">{energyRemaining}% Energy left</span>
-                  </div>
-                  <p className="text-[11px] text-zinc-400 leading-relaxed">
-                    No toggles needed. KΛ AI reads your question and picks the exact brain automatically:
-                  </p>
-                  <div className="space-y-1.5 text-[11px]">
-                    <div className="flex items-center justify-between px-2 py-1 rounded-lg bg-white/[0.03]">
-                      <span className="text-zinc-300">⚡ Instant Code &amp; Facts</span>
-                      <span className="font-mono text-emerald-300">-1%</span>
-                    </div>
-                    <div className="flex items-center justify-between px-2 py-1 rounded-lg bg-white/[0.03]">
-                      <span className="text-zinc-300">🧠 Deep Architect Audit</span>
-                      <span className="font-mono text-amber-300">-4%</span>
-                    </div>
-                    <div className="flex items-center justify-between px-2 py-1 rounded-lg bg-white/[0.03]">
-                      <span className="text-zinc-300">🌐 Live Web Research</span>
-                      <span className="font-mono text-cyan-300">-7%</span>
-                    </div>
-                    <div className="flex items-center justify-between px-2 py-1 rounded-lg bg-white/[0.03]">
-                      <span className="text-zinc-300">🚀 Deep Web + Code Audit</span>
-                      <span className="font-mono text-purple-300">-10%</span>
-                    </div>
-                  </div>
-                </div>
-              )}
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[14px] font-semibold text-zinc-100">
+              <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
+              <span>KΛ AI</span>
             </div>
 
             {mode !== 'general' && (
@@ -1072,13 +1021,7 @@ useEffect(() => {
                                 <span>Export PDF</span>
                               </button>
 
-                              {msg.energyCost ? (
-                                <span className="font-mono text-zinc-500">
-                                  ⚡ -{msg.energyCost}% ({msg.routeLabel || 'Auto'})
-                                </span>
-                              ) : msg.engine ? (
-                                <span className="font-mono text-zinc-600">{msg.engine}</span>
-                              ) : null}
+                              {msg.engine && <span className="font-mono text-zinc-600">{msg.engine}</span>}
                             </div>
                           )}
 
