@@ -96,10 +96,18 @@ function applyPBRSuitToModel(root: THREE.Object3D, skinId: string) {
   });
 }
 
+function getResponsiveStageFraming(w: number, h: number) {
+  const aspect = Math.max(0.55, w / Math.max(1, h));
+  // Narrow screens pull back slightly so portal + duo warriors never clip; wide desktops frame closer & heroically
+  const fov = aspect < 1.1 ? 54 : aspect > 1.75 ? 46 : 49;
+  const camZ = aspect < 1.1 ? 6.65 : aspect > 1.75 ? 4.95 : 5.25;
+  return { fov, camZ };
+}
+
 /**
  * Kollabrix KΛ ARENA AAA Full-Screen 3D Dark Neon Stage + Dual-Warrior Support:
  * - Mounts Neon Stage (`neon-stage.glb`) with deep obsidian pillars, dark wet floor & magenta-to-cyan portal ring
- * - Supports seamless 1-tap Friend Pairing: smoothly slides player left and spawns animated Friend Warrior right beside them
+ * - Responsive camera & character framing adapts proportionally across desktop, wide, and compact viewports
  */
 export function Arena3DHangarWorld({
   avatarId,
@@ -143,8 +151,9 @@ export function Arena3DHangarWorld({
       scene.background = new THREE.Color(0x03010a);
       scene.fog = new THREE.FogExp2(0x05020f, 0.042);
 
-      const camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 140);
-      camera.position.set(0, 1.82, 5.45);
+      const initialFraming = getResponsiveStageFraming(width, height);
+      const camera = new THREE.PerspectiveCamera(initialFraming.fov, width / height, 0.1, 140);
+      camera.position.set(0, 1.82, initialFraming.camZ);
       camera.lookAt(0, 1.82, -2.5);
 
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'default' });
@@ -403,7 +412,10 @@ export function Arena3DHangarWorld({
         if (!container || !renderer) return;
         const w = container.clientWidth || window.innerWidth;
         const h = container.clientHeight || window.innerHeight;
+        const nextFraming = getResponsiveStageFraming(w, h);
+        camera.fov = nextFraming.fov;
         camera.aspect = w / h;
+        camera.position.z = nextFraming.camZ;
         camera.updateProjectionMatrix();
         renderer.setSize(w, h);
       };

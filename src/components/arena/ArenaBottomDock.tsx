@@ -53,10 +53,9 @@ const TICKER_MESSAGES = [
 ];
 
 /**
- * Flush Edge-Docked Dark-Glass Bottom Perimeter:
- * - Bottom-Left (flush bottom-0 left-0): 1-line console ticker + 4-tab divided frosted glass bar
- * - Bottom-Right (flush bottom-0 right-0): Match Mode switcher + Join Room + full-height Deploy Pod
- * Center floor stays completely open and unobstructed beneath the 3D Warrior(s).
+ * Dual Standalone Frosted Dark-Glass Bottom Corner Pods (Clean Breathing Margins, Open Center Floor):
+ * - Bottom-Left Pod: 1-line console ticker stacked cleanly atop 4-slot divided Dev Loadout Bar
+ * - Bottom-Right Pod: Join Room | Mode Selector stacked cleanly atop angled DEPLOY / PLAY Launch CTA
  */
 export function ArenaBottomDock({
   engine,
@@ -98,12 +97,11 @@ export function ArenaBottomDock({
   const isCustomMode = engine.combatMode === 'custom';
 
   return (
-    <footer className="relative z-30 w-full flex items-end justify-between pointer-events-none">
-      {/* BOTTOM-LEFT FLUSH GLASS BAR */}
+    <footer className="relative z-30 w-full flex items-end justify-between px-3 pb-3 sm:px-5 sm:pb-4 pointer-events-none">
+      {/* BOTTOM-LEFT STANDALONE GLASS POD */}
       <div className="relative flex flex-col items-start pointer-events-auto max-w-full">
-        {/* Loadout Popover Tray */}
         {activeSlot && (
-          <div className="ml-2 mb-2 w-[310px] sm:w-[340px] rounded-xl bg-[#07050E]/94 border border-white/15 backdrop-blur-2xl p-3.5 space-y-2.5 shadow-[0_24px_60px_rgba(0,0,0,0.95)] relative overflow-hidden">
+          <div className="mb-2.5 w-[320px] sm:w-[360px] rounded-xl bg-[#07050E]/94 border border-white/15 backdrop-blur-2xl p-3.5 space-y-2.5 shadow-[0_24px_60px_rgba(0,0,0,0.95)] relative overflow-hidden">
             <div className="absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-cyan-400 via-violet-400 to-fuchsia-500" />
             <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
               <span className="font-mono text-[10px] font-black uppercase tracking-[0.2em] text-cyan-300">
@@ -214,11 +212,10 @@ export function ArenaBottomDock({
           </div>
         )}
 
-        {/* Flush Bottom-Left Glass Stack: 1-Line Console Ticker + Divided 4-Slot Loadout Bar */}
-        <div className="hidden sm:flex flex-col bg-[#07050E]/78 border-t border-r border-white/14 rounded-tr-xl backdrop-blur-2xl shadow-[0_-12px_40px_rgba(0,0,0,0.75)] overflow-hidden">
-          <div className="flex items-center gap-2 px-3.5 py-1.5 border-b border-white/10 bg-white/[0.02]">
-            <Terminal className="w-3 h-3 text-cyan-400 shrink-0" />
-            <span className="font-mono text-[10px] text-zinc-300 truncate max-w-[390px]">
+        <div className="hidden sm:flex flex-col rounded-xl bg-[#07050E]/75 border border-white/15 backdrop-blur-2xl shadow-[0_14px_40px_rgba(0,0,0,0.85)] overflow-hidden">
+          <div className="flex items-center gap-2 px-4 py-2 border-b border-white/10 bg-white/[0.02]">
+            <Terminal className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+            <span className="font-mono text-[10px] xl:text-[11px] text-zinc-300 truncate max-w-[420px]">
               {stageNotice || TICKER_MESSAGES[tickerIdx]}
             </span>
           </div>
@@ -232,10 +229,10 @@ export function ArenaBottomDock({
                   key={slot.id}
                   type="button"
                   onClick={() => setActiveSlot((prev) => (prev === slot.id ? null : slot.id))}
-                  className={`px-4 py-3 flex items-center gap-2 font-mono text-[10px] font-black tracking-wider transition-colors cursor-pointer ${
+                  className={`px-4 xl:px-5 py-3 flex items-center gap-2 font-mono text-[11px] font-black tracking-wider transition-colors cursor-pointer ${
                     active
                       ? 'bg-fuchsia-500/20 text-cyan-300'
-                      : 'text-zinc-300 hover:text-white hover:bg-white/[0.05]'
+                      : 'text-zinc-200 hover:text-white hover:bg-white/[0.06]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -247,21 +244,21 @@ export function ArenaBottomDock({
         </div>
       </div>
 
-      {/* BOTTOM-RIGHT FLUSH LAUNCH POD */}
+      {/* BOTTOM-RIGHT STANDALONE LAUNCH POD */}
       <div className="flex flex-col items-end pointer-events-auto self-end">
         {engine.lobbyNotice && (
-          <div className="mr-3 mb-2 px-3.5 py-1.5 rounded-lg bg-amber-950/90 border border-amber-500/40 text-[11px] font-mono text-amber-200 backdrop-blur-xl max-w-xs text-right">
+          <div className="mb-2 px-3.5 py-1.5 rounded-lg bg-amber-950/90 border border-amber-500/40 text-[11px] font-mono text-amber-200 backdrop-blur-xl max-w-xs text-right">
             {engine.lobbyNotice}
           </div>
         )}
 
-        <div className="flex flex-col bg-[#07050E]/82 border-t border-l border-white/14 rounded-tl-xl backdrop-blur-2xl shadow-[0_-12px_40px_rgba(0,0,0,0.85)] overflow-hidden">
-          {/* Top Row inside Pod: Join Room | Mode Selector */}
+        <div className="flex flex-col rounded-xl bg-[#07050E]/78 border border-white/15 backdrop-blur-2xl shadow-[0_16px_44px_rgba(0,0,0,0.88)] overflow-hidden">
+          {/* Top Row: Join Room | Mode Switcher */}
           <div className="flex items-stretch divide-x divide-white/12 border-b border-white/12">
             <button
               type="button"
               onClick={onOpenJoinModal}
-              className="px-4 py-2.5 bg-white/[0.02] hover:bg-white/[0.07] text-[10px] font-mono font-bold text-zinc-200 hover:text-white flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="px-4 py-2.5 bg-white/[0.02] hover:bg-white/[0.07] text-[11px] font-mono font-bold text-zinc-200 hover:text-white flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Users className="w-3.5 h-3.5 text-cyan-300" />
               <span>Join Room</span>
@@ -274,7 +271,7 @@ export function ArenaBottomDock({
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-fuchsia-300 shrink-0" />
               <div className="leading-tight min-w-0">
-                <div className="font-mono text-[10px] font-black text-white tracking-wider truncate max-w-[165px]">
+                <div className="font-mono text-[10px] xl:text-[11px] font-black text-white tracking-wider truncate max-w-[175px]">
                   {modeTitle}
                 </div>
                 <div className="font-mono text-[9px] text-cyan-300 font-bold">
@@ -285,7 +282,7 @@ export function ArenaBottomDock({
             </button>
           </div>
 
-          {/* Flush Bottom-Right Launch Trigger */}
+          {/* Primary Play Trigger */}
           {!matchConfigured ? (
             <button
               id="create-match-btn"
@@ -295,7 +292,7 @@ export function ArenaBottomDock({
                 if (engine.audioEnabled) playBattleSlamSound();
                 onOpenMatchPortal();
               }}
-              className="group relative w-full px-10 py-4 bg-gradient-to-r from-[#FF4655] via-[#F97316] to-[#F59E0B] text-slate-950 font-mono text-sm sm:text-base font-black uppercase tracking-[0.2em] flex items-center justify-center gap-2.5 hover:brightness-110 active:brightness-95 transition-all cursor-pointer disabled:opacity-50"
+              className="group relative w-full px-12 py-4 bg-gradient-to-r from-[#FF4655] via-[#F97316] to-[#F59E0B] text-slate-950 font-mono text-sm sm:text-base font-black uppercase tracking-[0.2em] flex items-center justify-center gap-2.5 hover:brightness-110 active:brightness-95 transition-all cursor-pointer disabled:opacity-50"
             >
               <Play className="w-4 h-4 fill-slate-950" />
               <span>DEPLOY / PLAY</span>
@@ -311,7 +308,7 @@ export function ArenaBottomDock({
                 if (isCustomMode) engine.createCustomRoom();
                 else engine.launchInstantMatch(false);
               }}
-              className="group relative w-full px-10 py-4 bg-gradient-to-r from-[#FF4655] via-[#F97316] to-[#F59E0B] text-slate-950 font-mono text-sm sm:text-base font-black uppercase tracking-[0.2em] flex items-center justify-center gap-2.5 hover:brightness-110 active:brightness-95 transition-all cursor-pointer disabled:opacity-50"
+              className="group relative w-full px-12 py-4 bg-gradient-to-r from-[#FF4655] via-[#F97316] to-[#F59E0B] text-slate-950 font-mono text-sm sm:text-base font-black uppercase tracking-[0.2em] flex items-center justify-center gap-2.5 hover:brightness-110 active:brightness-95 transition-all cursor-pointer disabled:opacity-50"
             >
               <Play className="w-4 h-4 fill-slate-950" />
               <span>START THE MATCH</span>

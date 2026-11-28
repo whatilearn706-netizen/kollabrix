@@ -30,8 +30,9 @@ const RANK_LADDER = [
 ];
 
 /**
- * Flush Left-Edge Dark-Glass "Ops & Armory" Rail:
- * Anchored directly to left-0 with horizontal Icon + Label rows divided cleanly by 1px borders.
+ * Far-Left Edge-Anchored Dark-Glass "Ops & Armory" Menu Stack:
+ * - Positioned flush left with inward 3D cockpit perspective (`rotateY(8deg)`) so it wraps into the stage
+ * - Generously scaled rows (`w-[196px] xl:w-[216px]`) clearly divided by 1px frosted borders
  */
 export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
   const [activeTab, setActiveTab] = useState<OpsTabId | null>(null);
@@ -110,9 +111,15 @@ export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
   ];
 
   return (
-    <aside className="hidden lg:flex items-start gap-2 relative z-20 pointer-events-auto">
-      {/* Flush Left-Edge Dark-Glass Vertical Menu Stack */}
-      <div className="w-[166px] bg-[#07050E]/78 backdrop-blur-2xl border-y border-r border-white/14 rounded-r-xl divide-y divide-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden">
+    <aside className="hidden lg:flex items-center gap-3 relative z-20 pointer-events-auto">
+      {/* Flush Left-Edge 3D-Angled Glass Menu */}
+      <div
+        style={{
+          transform: 'perspective(1000px) rotateY(8deg)',
+          transformOrigin: 'left center',
+        }}
+        className="w-[196px] xl:w-[218px] bg-[#07050E]/74 backdrop-blur-2xl border-y border-r border-white/15 rounded-r-2xl divide-y divide-white/12 shadow-[12px_20px_50px_rgba(0,0,0,0.85)] overflow-hidden"
+      >
         {railItems.map((item) => {
           const Icon = item.icon;
           const isOpen = activeTab === item.id;
@@ -121,27 +128,27 @@ export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
               key={item.id}
               type="button"
               onClick={() => setActiveTab((prev) => (prev === item.id ? null : item.id))}
-              className={`group relative w-full flex items-center justify-between px-3.5 py-3.5 transition-all cursor-pointer text-left ${
+              className={`group relative w-full flex items-center justify-between px-4 py-4 xl:py-[18px] transition-all cursor-pointer text-left ${
                 isOpen
-                  ? 'bg-gradient-to-r from-fuchsia-500/20 to-transparent text-white'
-                  : 'hover:bg-white/[0.06] text-zinc-300 hover:text-white'
+                  ? 'bg-gradient-to-r from-fuchsia-500/22 via-violet-500/10 to-transparent text-white'
+                  : 'hover:bg-white/[0.06] text-zinc-200 hover:text-white'
               }`}
             >
               {isOpen && (
                 <span className="absolute left-0 inset-y-0 w-[3px] bg-gradient-to-b from-fuchsia-400 to-cyan-400" />
               )}
-              <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center gap-3 min-w-0">
                 <Icon
-                  className={`w-4 h-4 shrink-0 ${
-                    isOpen ? item.accent : 'text-zinc-400 group-hover:text-white'
+                  className={`w-[18px] h-[18px] shrink-0 transition-transform group-hover:scale-110 ${
+                    isOpen ? item.accent : 'text-zinc-300 group-hover:text-cyan-300'
                   }`}
                 />
-                <span className="font-mono text-[10px] font-black tracking-wider truncate">
+                <span className="font-mono text-[11px] xl:text-xs font-black tracking-wider truncate">
                   {item.label}
                 </span>
               </div>
               {item.badge && (
-                <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-400/40 font-mono text-[8px] font-black text-cyan-200 leading-none shrink-0">
+                <span className="px-1.5 py-0.5 rounded bg-cyan-500/18 border border-cyan-400/45 font-mono text-[9px] font-black text-cyan-200 leading-none shrink-0">
                   {item.badge}
                 </span>
               )}
@@ -152,10 +159,10 @@ export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
 
       {/* Expandable Frosted Glass Drawer */}
       {activeTab && (
-        <div className="w-[274px] bg-[#07050E]/92 border border-white/15 backdrop-blur-2xl rounded-xl p-4 space-y-3 shadow-[0_24px_64px_rgba(0,0,0,0.92)] relative overflow-hidden">
+        <div className="w-[285px] bg-[#07050E]/92 border border-white/15 backdrop-blur-2xl rounded-xl p-4 space-y-3 shadow-[0_24px_64px_rgba(0,0,0,0.92)] relative overflow-hidden">
           <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-fuchsia-500 via-violet-400 to-cyan-400" />
           <div className="flex items-center justify-between border-b border-white/10 pb-2">
-            <span className="font-mono text-[10px] font-black uppercase tracking-[0.2em] text-cyan-300">
+            <span className="font-mono text-[11px] font-black uppercase tracking-[0.2em] text-cyan-300">
               {activeTab === 'bounties'
                 ? 'DAILY BOUNTIES'
                 : activeTab === 'armory'
