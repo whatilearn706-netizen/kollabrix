@@ -178,6 +178,7 @@ export interface UserPlanRecord {
   orderId?: string;
   amount?: number;
   extraProTokens?: number;
+  extraEnergyPercent?: number;
 }
 
 export interface DailyUsageCounter {
@@ -189,6 +190,8 @@ export interface DailyUsageCounter {
   deep: number;
   explain: number;
   energyUsed?: number;
+  dailyFastDate?: string;
+  dailyFastCount?: number;
 }
 
 export interface KaEntitlementSummary {
@@ -263,10 +266,22 @@ export async function getUserActivePlan(userId: string | null): Promise<UserPlan
   }
 
   if (rec.expiresAt && new Date(rec.expiresAt).getTime() <= Date.now()) {
-    return { planId: 'free', activatedAt: new Date().toISOString(), expiresAt: null };
+    return {
+      planId: 'free',
+      activatedAt: new Date().toISOString(),
+      expiresAt: null,
+      extraEnergyPercent: rec.extraEnergyPercent || 0,
+    };
   }
 
   return rec;
+}
+
+async function saveUserPlanRecord(userId: string, rec: UserPlanRecord): Promise<void> {
+  memPlans.set(userId, rec);
+  const allPlans = await readSettingsMap<UserPlanRecord>(PLANS_KEY);
+  allPlans[userId] = rec;
+  await writeSettingsMap(PLANS_KEY, allPlans);
 }
 
 export async function activateUserPlan(
@@ -288,14 +303,18 @@ export async function activateUserPlan(
   const isRefill = planId.startsWith('refill_');
   const currentActive = await getUserActivePlan(userId);
   const extraTokens = planId === 'refill_10' ? 10 : planId === 'refill_25' ? 25 : planId === 'refill_60' ? 60 : 0;
+  const extraEnergy = planId === 'refill_10' ? 35 : planId === 'refill_25' ? 90 : planId === 'refill_60' ? 180 : 0;
   const duration = typeof opts?.customDays === 'number' && opts.customDays > 0 ? opts.customDays : def.durationDays;
   const expiresAt = duration ? new Date(now.getTime() + duration * DAY_MS).toISOString() : null;
 
+  const hasPaidActive = currentActive && currentActive.planId !== 'free' && !currentActive.planId.startsWith('refill_');
+
   const rec: UserPlanRecord = {
-    planId: isRefill && currentActive && currentActive.planId !== 'free' ? currentActive.planId : def.id,
-    activatedAt: now.toISOString(),
-    expiresAt: isRefill && currentActive?.expiresAt ? currentActive.expiresAt : expiresAt,
+    planId: isRefill && hasPaidActive ? currentActive.planId : def.id,
+    activatedAt: isRefill && hasPaidActive ? currentActive.activatedAt : now.toISOString(),
+    expiresAt: isRefill && hasPaidActive ? currentActive.expiresAt : isRefill ? null : expiresAt,
     extraProTokens: (currentActive?.extraProTokens || 0) + extraTokens,
+    extraEnergyPercent: (currentActive?.extraEnergyPercent || 0) + extraEnergy,
     ...(opts?.utrNumber ? { utrNumber: opts.utrNumber } : {}),
     source: opts?.source || 'sandbox_demo',
     ...(opts?.userEmail ? { userEmail: opts.userEmail } : {}),
@@ -305,10 +324,7 @@ export async function activateUserPlan(
     ...(typeof opts?.amount === 'number' ? { amount: opts.amount } : {}),
   };
 
-  memPlans.set(userId, rec);
-  const allPlans = await readSettingsMap<UserPlanRecord>(PLANS_KEY);
-  allPlans[userId] = rec;
-  await writeSettingsMap(PLANS_KEY, allPlans);
+  await saveUserPlanRecord(userId, rec);
   return rec;
 }
 
@@ -350,8 +366,10 @@ function getTodayStr() {
 }
 
 /**
- * Computes exact rolling 24-hour quota cycle anchored to the user's purchase timestamp (`activatedAt`).
- * Example: Buy at 7:30 PM -> daily limit resets at 7:30 PM every 24h until plan expires.
+ * Computes exact rolling quota cycle anchored to the user's purchase timestamp (`activatedAt`).
+ *  - hackathon_pass: 7-day cycle (100% for the entire 7-day sprint)
+ *  - pro_monthly / pro_semester: 15-day cycle (100% every 15 days = 200%/month)
+ *  - free / refill_*: 24h daily cycle
  */
 function resolveRollingWindow(planRec: UserPlanRecord, stored?: DailyUsageCounter): {
   windowKey: string;
@@ -360,16 +378,23 @@ function resolveRollingWindow(planRec: UserPlanRecord, stored?: DailyUsageCounte
 } {
   const now = Date.now();
 
-  if (planRec.planId !== 'free' && planRec.activatedAt) {
+  if (planRec.planId !== 'free' && !planRec.planId.startsWith('refill_') && planRec.activatedAt) {
     const anchorMs = new Date(planRec.activatedAt).getTime();
     if (Number.isFinite(anchorMs)) {
+      const cycleDays =
+        planRec.planId === 'hackathon_pass'
+          ? 7
+          : planRec.planId === 'pro_monthly' || planRec.planId === 'pro_semester'
+          ? 15
+          : 1;
+      const cycleMs = cycleDays * DAY_MS;
       const elapsed = Math.max(0, now - anchorMs);
-      const cycleIdx = Math.floor(elapsed / DAY_MS);
-      const cycleStartMs = anchorMs + cycleIdx * DAY_MS;
+      const cycleIdx = Math.floor(elapsed / cycleMs);
+      const cycleStartMs = anchorMs + cycleIdx * cycleMs;
       return {
         windowKey: `${planRec.planId}:${planRec.activatedAt}:${cycleIdx}`,
         windowStartAt: cycleStartMs,
-        nextResetAt: new Date(cycleStartMs + DAY_MS).toISOString(),
+        nextResetAt: new Date(cycleStartMs + cycleMs).toISOString(),
       };
     }
   }
@@ -438,6 +463,9 @@ async function getUsageCounter(actorKey: string, planRec: UserPlanRecord): Promi
   const mExplain = memMatches ? Number(memEntry.explain || 0) : 0;
   const mEnergy = memMatches ? Number(memEntry.energyUsed || 0) : 0;
 
+  const dbDailyFast = dbEntry?.dailyFastDate === today ? Number(dbEntry.dailyFastCount || 0) : 0;
+  const mDailyFast = memEntry?.dailyFastDate === today ? Number(memEntry.dailyFastCount || 0) : 0;
+
   return {
     counter: {
       date: today,
@@ -448,6 +476,8 @@ async function getUsageCounter(actorKey: string, planRec: UserPlanRecord): Promi
       deep: Math.max(dbDeep, mDeep),
       explain: Math.max(dbExplain, mExplain),
       energyUsed: Math.max(dbEnergy, mEnergy),
+      dailyFastDate: today,
+      dailyFastCount: Math.max(dbDailyFast, mDailyFast),
     },
     nextResetAt: activeWin.nextResetAt,
   };
@@ -484,7 +514,10 @@ export async function getKaEntitlements(
   const generalFastLimit = def.hackathonOnly ? 4 : fastLimit;
   const energyLimit = 100;
   const energyUsed = Math.max(0, Number(usage.energyUsed || 0));
-  const energyRemaining = Math.max(0, Math.min(100, energyLimit - energyUsed));
+  const cycleEnergyRemaining =
+    def.id.startsWith('refill_') ? 0 : Math.max(0, Math.min(100, energyLimit - energyUsed));
+  const extraEnergy = Math.max(0, Number(planRec.extraEnergyPercent || 0));
+  const energyRemaining = cycleEnergyRemaining + extraEnergy;
 
   return {
     planId: def.id,
@@ -673,9 +706,12 @@ export async function consumeKaChatQuota(
 }
 
 /**
- * Unified 100% Neural Energy deduction for the KΛ Auto-Router.
- * Deducts dynamic percentage (1% Instant, 4-6% Deep Audit, 7% Live Web, 10% Deep Web)
- * from the user's daily 100% Energy pool.
+ * Unified 100% Neural Energy deduction for ALL KΛ AI & Hackathon Studio features.
+ *  - Instant AI Chat (KΛ-1): 0% energy on paid plans (silent 60/day fair-use cap)
+ *  - Deep Code Audit / Sketch-to-App: -4%
+ *  - Live Web Search Chat / 7-Slide .pptx / 3-Judge Roast: -5%
+ *  - Heavy Starter Repo / Deep Web Research / Multi-Link Scan: -9%
+ * Deducts from the active cycle's 100% pool first, then from non-expiring Power Top-Up reserve (`extraEnergyPercent`).
  */
 export async function consumeKaEnergyQuota(
   actorKey: string,
@@ -702,17 +738,20 @@ export async function consumeKaEnergyQuota(
   const resetText = formatResetMessage(nextResetAt);
 
   const currentUsed = Math.max(0, Number(usage.energyUsed || 0));
-  const remaining = Math.max(0, 100 - currentUsed);
+  const isRefillOnly = def.id.startsWith('refill_');
+  const cycleRemaining = isRefillOnly ? 0 : Math.max(0, 100 - currentUsed);
+  const extraReserve = Math.max(0, Number(planRec.extraEnergyPercent || 0));
+  const totalRemaining = cycleRemaining + extraReserve;
 
-  // Guest preview: 1 free message (uses 100% of guest preview battery)
+  // 1. Guest preview: 1 free message (uses 100% of guest preview battery)
   if (!isAuth) {
-    if (remaining <= 0) {
+    if (cycleRemaining <= 0) {
       return {
         allowed: false,
         effectiveTier: tier,
         energyCost: 0,
         requireAuth: true,
-        error: 'Guest preview used (0% Energy left). Sign in free for a fresh 100% daily KΛ AI battery!',
+        error: 'Guest preview used. Sign in free for daily KΛ AI access!',
         entitlements: await getKaEntitlements(actorKey, userId, usageState),
       };
     }
@@ -727,54 +766,114 @@ export async function consumeKaEnergyQuota(
     };
   }
 
-  // Free Builder: scaled energy cost (25% Instant, 50% Deep/Web) so free users get 4 normal or 2 smart queries/day
-  const actualCost =
-    def.id === 'free'
-      ? tier === 'deep' || webSearch
-        ? 50
-        : 25
-      : Math.max(1, Math.min(25, Math.round(baseEnergyCost)));
+  const hasPaidOrTopUp = def.id !== 'free' || extraReserve > 0;
 
-  if (remaining < actualCost) {
-    // Allow if they have >=1% left and it's a paid plan doing a 1% fallback, otherwise prompt recharge/reset
-    if (remaining === 0) {
+  // 2. Free Builder (with no Power Top-Up):
+  //    - Hackathon Studio is locked behind Sprint Pass / Pro Builder
+  //    - Chat uses 25% Instant (4/day) or 50% Deep/Web (2/day)
+  if (!hasPaidOrTopUp) {
+    if (contextMode === 'hackathon' && tier === 'deep') {
       return {
         allowed: false,
-        effectiveTier: tier,
+        effectiveTier: 'deep',
         energyCost: 0,
-        upgradeRequired: def.id === 'free' || def.id === 'hackathon_pass',
-        recommendedPlan: contextMode === 'hackathon' && def.id === 'free' ? 'hackathon_pass' : 'pro_monthly',
-        error:
-          def.id === 'free'
-            ? `Daily Free Energy depleted (0% left). ${resetText} — or upgrade to Hackathon Pass (₹149) / KΛ Pro Builder (₹350/mo) for 100% daily capacity.`
-            : `Daily Compute Energy depleted (0% left). ${resetText}.`,
+        upgradeRequired: true,
+        recommendedPlan: 'hackathon_pass',
+        error: 'Hackathon Studio tools require Sprint Pass (₹149 / 7 days) or KΛ Pro Builder (₹350/mo).',
         entitlements: await getKaEntitlements(actorKey, userId, usageState),
       };
     }
 
+    const freeCost = tier === 'deep' || webSearch ? 50 : 25;
+    if (cycleRemaining < freeCost) {
+      return {
+        allowed: false,
+        effectiveTier: tier,
+        energyCost: 0,
+        upgradeRequired: true,
+        recommendedPlan: contextMode === 'hackathon' ? 'hackathon_pass' : 'pro_monthly',
+        error: `Daily Free starter capacity reached. ${resetText} — or upgrade to Sprint Pass (₹149) / KΛ Pro Builder (₹350/mo).`,
+        entitlements: await getKaEntitlements(actorKey, userId, usageState),
+      };
+    }
+
+    usage.energyUsed = Math.min(100, currentUsed + freeCost);
+    if (tier === 'deep') usage.deep += 1;
+    else usage.fast += 1;
+    await saveUsageCounter(actorKey, usage);
+
     return {
-      allowed: false,
+      allowed: true,
       effectiveTier: tier,
-      energyCost: 0,
-      upgradeRequired: def.id === 'free' || def.id === 'hackathon_pass',
-      recommendedPlan: contextMode === 'hackathon' && def.id === 'free' ? 'hackathon_pass' : 'pro_monthly',
-      error: `This query needs ${actualCost}% Energy, and you have ${remaining}% left today. ${resetText}.`,
+      energyCost: freeCost,
       entitlements: await getKaEntitlements(actorKey, userId, usageState),
     };
   }
 
-  usage.energyUsed = Math.min(100, currentUsed + actualCost);
-  if (tier === 'deep') {
-    usage.deep += 1;
-  } else {
+  // 3. Paid Plans & Top-Up Users:
+  //    - Instant Chat (cost === 0): 0% energy deducted, silent 60/day fair-use cap
+  const safeCost = Math.max(0, Math.min(25, Math.round(baseEnergyCost)));
+  if (safeCost === 0) {
+    const todayCount = usage.dailyFastCount || 0;
+    if (todayCount >= 60) {
+      return {
+        allowed: false,
+        effectiveTier: 'fast',
+        energyCost: 0,
+        error: 'Daily fair-use chat limit reached (60/day). Resets at midnight UTC.',
+        entitlements: await getKaEntitlements(actorKey, userId, usageState),
+      };
+    }
+    usage.dailyFastDate = getTodayStr();
+    usage.dailyFastCount = todayCount + 1;
     usage.fast += 1;
+    await saveUsageCounter(actorKey, usage);
+    return {
+      allowed: true,
+      effectiveTier: 'fast',
+      energyCost: 0,
+      entitlements: await getKaEntitlements(actorKey, userId, usageState),
+    };
   }
+
+  //    - Heavy / Deep / Web / Hackathon Studio: deduct from cycle pool first, then extraReserve
+  if (totalRemaining < safeCost) {
+    return {
+      allowed: false,
+      effectiveTier: tier,
+      energyCost: 0,
+      upgradeRequired: true,
+      recommendedPlan: def.id === 'hackathon_pass' ? 'pro_monthly' : 'hackathon_pass',
+      error:
+        totalRemaining === 0
+          ? `Your Pro capacity is depleted. Grab a Power Top-Up (from ₹49) or wait for your next cycle reset (${resetText}).`
+          : `This action needs ${safeCost}% capacity and you have ${totalRemaining}% left. Grab a Power Top-Up (from ₹49) to continue.`,
+      entitlements: await getKaEntitlements(actorKey, userId, usageState),
+    };
+  }
+
+  const fromCycle = Math.min(cycleRemaining, safeCost);
+  const fromReserve = safeCost - fromCycle;
+
+  if (fromCycle > 0) {
+    usage.energyUsed = Math.min(100, currentUsed + fromCycle);
+  }
+  if (tier === 'deep') usage.deep += 1;
+  else usage.fast += 1;
   await saveUsageCounter(actorKey, usage);
+
+  if (fromReserve > 0 && userId) {
+    const nextPlanRec: UserPlanRecord = {
+      ...planRec,
+      extraEnergyPercent: Math.max(0, extraReserve - fromReserve),
+    };
+    await saveUserPlanRecord(userId, nextPlanRec);
+  }
 
   return {
     allowed: true,
     effectiveTier: tier,
-    energyCost: actualCost,
+    energyCost: safeCost,
     entitlements: await getKaEntitlements(actorKey, userId, usageState),
   };
 }

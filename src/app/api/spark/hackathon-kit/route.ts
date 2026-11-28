@@ -5,7 +5,7 @@ import { isSupabaseConfigured, DEFAULT_SUPABASE_URL } from '@/lib/supabase/isCon
 import { DEFAULT_SUPABASE_SERVICE_ROLE_KEY } from '@/lib/supabase/serviceKey';
 import { checkIpRateLimit, getClientIp } from '@/lib/security/ipRateLimit';
 import { callSparkLLM } from '@/lib/spark/aiClient';
-import { consumeKaChatQuota } from '@/lib/spark/plans';
+import { consumeKaEnergyQuota } from '@/lib/spark/plans';
 import { fetchDeepGitHubContext } from '@/lib/spark/githubScanner';
 import { fetchExternalHackathonContext, fetchLiveDemoContext } from '@/lib/spark/liveDemoScanner';
 import type { PptxLayoutStyle, PptxThemePalette } from '@/lib/spark/pptxExport';
@@ -120,10 +120,10 @@ export async function POST(request: NextRequest) {
     const isHeavyDeepAction =
       (action === 'starter_repo' && (externalLinkCount >= 1 || problemStatement.trim().length > 180)) ||
       (externalLinkCount >= 2 && (action === 'ppt_deck' || action === 'jury_roast' || action === 'demo_qa' || action === 'repo_pack'));
-    const tokenCost: 1 | 2 = isHeavyDeepAction ? 2 : 1;
+    const energyCost = isHeavyDeepAction ? 9 : 5;
 
-    // Enforces Hackathon Pass (₹149) OR KΛ Pro Builder (₹350/mo) with dynamic 1 or 2 token deduction
-    const quota = await consumeKaChatQuota(userId || ip, 'deep', userId, 'hackathon', tokenCost);
+    // Enforces Sprint Pass (₹149) OR KΛ Pro Builder (₹350/mo) from unified 100% Energy pool (-5% or -9%)
+    const quota = await consumeKaEnergyQuota(userId || ip, energyCost, 'deep', false, userId, 'hackathon');
     if (!quota.allowed) {
       return NextResponse.json(
         {
@@ -321,7 +321,7 @@ Return ONLY valid JSON:
         deck: parsed,
         repoScanned,
         liveDemoStatus,
-        tokensUsed: quota.tokensUsed || tokenCost,
+        tokensUsed: quota.energyCost || energyCost,
         entitlements: quota.entitlements,
         engine: llmRes?.engine || 'KΛ-Pro',
       });
@@ -397,7 +397,7 @@ Return ONLY valid JSON:
       return NextResponse.json({
         success: true,
         analysis: parsed,
-        tokensUsed: quota.tokensUsed || tokenCost,
+        tokensUsed: quota.energyCost || energyCost,
         entitlements: quota.entitlements,
         engine: llmRes?.engine || 'KΛ-Pro',
       });
@@ -462,7 +462,7 @@ Return ONLY valid JSON:
         demoQa: parsed,
         repoScanned,
         liveDemoStatus,
-        tokensUsed: quota.tokensUsed || tokenCost,
+        tokensUsed: quota.energyCost || energyCost,
         entitlements: quota.entitlements,
         engine: llmRes?.engine || 'KΛ-Pro',
       });
@@ -527,7 +527,7 @@ Return ONLY valid JSON:
         pack: parsed,
         repoScanned,
         liveDemoStatus,
-        tokensUsed: quota.tokensUsed || tokenCost,
+        tokensUsed: quota.energyCost || energyCost,
         entitlements: quota.entitlements,
         engine: llmRes?.engine || 'KΛ-Pro',
       });
@@ -595,7 +595,7 @@ Include 6 questions total (2 per judge role).`;
         roast: parsed,
         repoScanned,
         liveDemoStatus,
-        tokensUsed: quota.tokensUsed || tokenCost,
+        tokensUsed: quota.energyCost || energyCost,
         entitlements: quota.entitlements,
         engine: llmRes?.engine || 'KΛ-Pro',
       });
@@ -640,7 +640,7 @@ Return ONLY valid JSON:
       return NextResponse.json({
         success: true,
         grade: parsed,
-        tokensUsed: quota.tokensUsed || tokenCost,
+        tokensUsed: quota.energyCost || energyCost,
         entitlements: quota.entitlements,
       });
     }
@@ -724,7 +724,7 @@ Write REAL, clean, syntax-valid code in every file inside "files" tailored to th
         success: true,
         starterRepo: parsed,
         repoScanned,
-        tokensUsed: quota.tokensUsed || tokenCost,
+        tokensUsed: quota.energyCost || energyCost,
         entitlements: quota.entitlements,
         engine: llmRes?.engine || 'KΛ-Pro',
       });

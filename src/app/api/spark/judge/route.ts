@@ -5,7 +5,7 @@ import { isSupabaseConfigured, DEFAULT_SUPABASE_URL } from '@/lib/supabase/isCon
 import { DEFAULT_SUPABASE_SERVICE_ROLE_KEY } from '@/lib/supabase/serviceKey';
 import { callSparkLLM } from '@/lib/spark/aiClient';
 import { checkIpRateLimit, getClientIp } from '@/lib/security/ipRateLimit';
-import { consumeKaChatQuota } from '@/lib/spark/plans';
+import { consumeKaEnergyQuota } from '@/lib/spark/plans';
 import { fetchDeepGitHubContext } from '@/lib/spark/githubScanner';
 import { fetchExternalHackathonContext, fetchLiveDemoContext } from '@/lib/spark/liveDemoScanner';
 
@@ -114,10 +114,10 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const judgeTokenCost: 1 | 2 =
-      [repoUrl.trim(), hackathonUrl.trim(), liveDemoUrl.trim()].filter(Boolean).length >= 2 ? 2 : 1;
+    const judgeEnergyCost =
+      [repoUrl.trim(), hackathonUrl.trim(), liveDemoUrl.trim()].filter(Boolean).length >= 2 ? 9 : 5;
 
-    const quota = await consumeKaChatQuota(userId || ip, 'deep', userId, 'hackathon', judgeTokenCost);
+    const quota = await consumeKaEnergyQuota(userId || ip, judgeEnergyCost, 'deep', false, userId, 'hackathon');
     if (!quota.allowed) {
       return NextResponse.json(
         {
@@ -260,7 +260,7 @@ ${blueprint ? `\nBlueprint Context: ${blueprint.title} — ${blueprint.summary}`
       repoScanned,
       liveDemoStatus,
       entitlements: quota.entitlements,
-      tokensUsed: quota.tokensUsed || judgeTokenCost,
+      tokensUsed: quota.energyCost || judgeEnergyCost,
       scoreDelta: typeof previousScore === 'number' ? score - previousScore : null,
       audit: {
         totalScore: score,

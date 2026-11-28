@@ -24,10 +24,10 @@ const DEEP_REASONING_REGEX =
 /**
  * Lightweight deterministic intent classifier (~1ms).
  * Automatically decides whether a student's prompt needs:
- *  - Instant Fast Engine (-1% energy)
- *  - Live Web Grounding (-7% energy)
+ *  - Instant Fast Engine (0% energy — silent 60/day fair-use cap)
  *  - Deep Architect Audit (-4% energy)
- *  - Deep Web Research (-10% energy)
+ *  - Live Web Grounding (-5% energy)
+ *  - Deep Web Research (-9% energy)
  */
 export function classifyPromptIntent(params: {
   promptText: string;
@@ -44,7 +44,7 @@ export function classifyPromptIntent(params: {
     return {
       tier: 'fast',
       webSearch: false,
-      energyCost: 1,
+      energyCost: 0,
       routeLabel: 'Instant',
       isShortPrompt: true,
     };
@@ -67,7 +67,7 @@ export function classifyPromptIntent(params: {
     return {
       tier: 'deep',
       webSearch: true,
-      energyCost: 10,
+      energyCost: 9,
       routeLabel: 'Deep Web Research',
       isShortPrompt,
     };
@@ -77,7 +77,7 @@ export function classifyPromptIntent(params: {
     return {
       tier: 'fast',
       webSearch: true,
-      energyCost: 7,
+      energyCost: 5,
       routeLabel: 'Live Web',
       isShortPrompt,
     };
@@ -87,7 +87,7 @@ export function classifyPromptIntent(params: {
     return {
       tier: 'deep',
       webSearch: false,
-      energyCost: hasAttachments ? 6 : 4,
+      energyCost: 4,
       routeLabel: 'Architect Audit',
       isShortPrompt,
     };
@@ -96,7 +96,7 @@ export function classifyPromptIntent(params: {
   return {
     tier: 'fast',
     webSearch: false,
-    energyCost: 1,
+    energyCost: 0,
     routeLabel: 'Instant',
     isShortPrompt,
   };
