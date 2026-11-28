@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ArrowRight,
   BarChart3,
@@ -10,7 +10,6 @@ import {
   Shield,
   SlidersHorizontal,
   Sparkles,
-  Terminal,
   Users,
   X,
 } from 'lucide-react';
@@ -45,35 +44,19 @@ const LANG_OPTIONS: Array<{ id: StackLanguage; label: string; short: string }> =
   { id: 'web', label: 'HTML / CSS / JS', short: 'WEB' },
 ];
 
-const TICKER_MESSAGES = [
-  '[WORLD] Priyanshu Kashyap reached 1,580 ELO · +24 K-BITS',
-  '[SYSTEM] JUDGE0 SANDBOX: ARMED · 12ms Compile Pipeline Ready',
-  '[BOUNTY] Solve 1v1 Blitz under 4m for +120 K-BITS Reward',
-  '[SHIELD] Anti-Paste Guard active on Ranked & Campus Duels',
-];
-
 /**
  * Flush Bottom Corner Docks (matching Free Fire MAX's sharp trapezoid bottom geometry):
- * - Bottom-Left (flush bottom-0 left-0): 1-line console ticker above slanted-right horizontal bar (KΛ | COMPILER | SUIT | PERKS | DOSSIER)
+ * - Bottom-Left (flush bottom-0 left-0): Slanted-right horizontal bar (KΛ | COMPILER | SUIT | PERKS | DOSSIER)
  * - Bottom-Right (flush bottom-0 right-0): Slanted-left Mode Switcher + Join Room stacked cleanly atop full-flush DEPLOY / PLAY
  */
 export function ArenaBottomDock({
   engine,
   matchConfigured,
   invitedFriend,
-  stageNotice,
   onOpenMatchPortal,
   onOpenJoinModal,
 }: ArenaBottomDockProps) {
   const [activeSlot, setActiveSlot] = useState<LoadoutSlotId | null>(null);
-  const [tickerIdx, setTickerIdx] = useState(0);
-
-  useEffect(() => {
-    const id = setInterval(() => {
-      setTickerIdx((i) => (i + 1) % TICKER_MESSAGES.length);
-    }, 4500);
-    return () => clearInterval(id);
-  }, []);
 
   const totalMatches = engine.stats.wins + engine.stats.losses;
   const winRate = totalMatches > 0 ? Math.round((engine.stats.wins / totalMatches) * 100) : 0;
@@ -211,14 +194,6 @@ export function ArenaBottomDock({
             )}
           </div>
         )}
-
-        {/* 1-Line Translucent Feed directly above Bottom-Left Bar (like FF chat line) */}
-        <div className="hidden sm:inline-flex items-center gap-2 ml-3 mb-1.5 px-3 py-1 bg-[#07050E]/70 border border-white/10 backdrop-blur-xl max-w-[430px]">
-          <Terminal className="w-3 h-3 text-cyan-400 shrink-0" />
-          <span className="font-mono text-[10px] text-zinc-200 truncate">
-            {stageNotice || TICKER_MESSAGES[tickerIdx]}
-          </span>
-        </div>
 
         {/* Flush Bottom-Left Diagonal Slanted Bar */}
         <div
