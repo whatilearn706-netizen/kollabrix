@@ -76,6 +76,7 @@ export function SparkSidebar({
 }: SparkSidebarProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [usageOpen, setUsageOpen] = useState(false);
 
   const filteredThreads = searchQuery.trim()
     ? threads.filter((t) => t.title.toLowerCase().includes(searchQuery.toLowerCase()))
@@ -224,10 +225,42 @@ export function SparkSidebar({
         )}
       </div>
 
-      {/* Bottom User & Quota Footer */}
+      {/* Bottom User & Hidden Tap-to-View Usage Footer */}
       <div className="p-3 border-t border-white/[0.06] space-y-2">
+        {usageOpen && (
+          <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] space-y-2 text-[10px] font-mono text-zinc-300">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-zinc-400">Daily Capacity</span>
+              <span className="font-semibold text-white">{energyRemaining}% left</span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all ${
+                  energyRemaining > 40 ? 'bg-emerald-400' : energyRemaining > 15 ? 'bg-amber-400' : 'bg-rose-400'
+                }`}
+                style={{ width: `${Math.max(0, Math.min(100, energyRemaining))}%` }}
+              />
+            </div>
+            {nextResetAt && (
+              <div className="text-[10px] text-zinc-500">
+                Resets at{' '}
+                {new Date(nextResetAt).toLocaleTimeString('en-IN', {
+                  hour: 'numeric',
+                  minute: '2-digit',
+                  hour12: true,
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={() => setUsageOpen(!usageOpen)}
+            title="Tap to view usage"
+            className="flex items-center gap-2 min-w-0 text-left hover:opacity-85 transition-opacity cursor-pointer"
+          >
             <div className="w-7 h-7 rounded-full bg-white/15 border border-white/20 text-white font-bold text-[11px] flex items-center justify-center shrink-0">
               {initials}
             </div>
@@ -238,7 +271,7 @@ export function SparkSidebar({
                 <span className="truncate">{planName}</span>
               </div>
             </div>
-          </div>
+          </button>
           <div className="flex items-center gap-1 shrink-0">
             {onOpenPricing && (planId === 'free' || planId === 'hackathon_pass') && (
               <button
