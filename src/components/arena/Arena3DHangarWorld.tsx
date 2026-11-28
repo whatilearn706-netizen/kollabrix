@@ -12,6 +12,14 @@ export interface FriendStagePartner {
   avatarId: string;
 }
 
+export const HERO_MODEL_URLS: Record<string, string> = {
+  walker: '/models/hero-warrior.glb',
+  ronin: '/models/hero-dancer.glb',
+  sentinel: '/models/hero-entry.glb',
+  coder: '/models/hero-drunk.glb',
+  architect: '/models/hero-crawl.glb',
+};
+
 interface Arena3DHangarWorldProps {
   avatarId: string;
   algoLanguage: string;
@@ -78,36 +86,58 @@ function applyPBRSuitToModel(root: THREE.Object3D, skinId: string) {
     const n = mesh.name.toLowerCase();
     for (const rawMat of matsArr) {
       const mat = rawMat as THREE.MeshStandardMaterial;
-      if (n.includes('joint') || n.includes('visor') || n.includes('glow')) {
-        mat.color?.setHex(pal.armorDark);
-        mat.emissive?.setHex(pal.visorGlow);
-        mat.emissiveIntensity = 0.28;
-        mat.metalness = 0.42;
-        mat.roughness = 0.46;
-      } else {
+      // Only re-tint untextured Mixamo Y-Bot meshes; preserve painted textures on Ch10/Ch44/Drunk characters
+      if (n.includes('beta_')) {
+        if (n.includes('joint')) {
+          mat.color?.setHex(pal.armorDark);
+          mat.emissive?.setHex(pal.visorGlow);
+          mat.emissiveIntensity = 0.28;
+          mat.metalness = 0.42;
+          mat.roughness = 0.46;
+        } else {
+          mat.color?.copy(liftedArmor);
+          mat.emissive?.setHex(0x000000);
+          mat.emissiveIntensity = 0;
+          mat.metalness = 0.72;
+          mat.roughness = 0.30;
+        }
+        mat.needsUpdate = true;
+      } else if (!mat.map) {
         mat.color?.copy(liftedArmor);
-        mat.emissive?.setHex(0x000000);
-        mat.emissiveIntensity = 0;
-        mat.metalness = 0.72;
-        mat.roughness = 0.30;
+        mat.needsUpdate = true;
       }
-      mat.needsUpdate = true;
     }
   });
 }
 
+function normalizeCharacterFit(obj: THREE.Object3D) {
+  obj.scale.setScalar(1);
+  obj.position.set(0, 0, 0);
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = box.getSize(new THREE.Vector3());
+  // Use max dimension so horizontal poses like Crawling scale to 1:1 human proportion instead of inflating
+  const maxDim = Math.max(0.25, size.x, size.y, size.z);
+  const normScale = 2.15 / maxDim;
+  obj.scale.setScalar(normScale);
+  obj.updateMatrixWorld(true);
+
+  const scaledBox = new THREE.Box3().setFromObject(obj);
+  const center = scaledBox.getCenter(new THREE.Vector3());
+  obj.position.set(-center.x, -scaledBox.min.y, -center.z);
+}
+
 function getResponsiveStageFraming(w: number, h: number) {
   const aspect = Math.max(0.55, w / Math.max(1, h));
-  // Narrow screens pull back slightly so portal + duo warriors never clip; wide desktops frame closer & heroically
   const fov = aspect < 1.1 ? 54 : aspect > 1.75 ? 46 : 49;
   const camZ = aspect < 1.1 ? 6.65 : aspect > 1.75 ? 4.95 : 5.25;
   return { fov, camZ };
 }
 
 /**
- * Kollabrix KΛ ARENA AAA Full-Screen 3D Dark Neon Stage + Dual-Warrior Support:
+ * Kollabrix KΛ ARENA AAA Full-Screen 3D Dark Neon Stage + 5-Model Roster & Dual-Warrior Support:
  * - Mounts Neon Stage (`neon-stage.glb`) with deep obsidian pillars, dark wet floor & magenta-to-cyan portal ring
- * - Responsive camera & character framing adapts proportionally across desktop, wide, and compact viewports
+ * - Dynamically loads & caches each of the 5 Mixamo GLB fighters with their unique animation clip
  */
 export function Arena3DHangarWorld({
   avatarId,
@@ -123,11 +153,11 @@ export function Arena3DHangarWorld({
   const friendRef = useRef<FriendStagePartner | null>(friendPartner);
   friendRef.current = friendPartner;
 
-  const applySkinFnRef = useRef<((id: string) => void) | null>(null);
+  const syncHeroFnRef = useRef<((id: string) => void) | null>(null);
   const syncFriendFnRef = useRef<((f: FriendStagePartner | null) => void) | null>(null);
 
   useEffect(() => {
-    applySkinFnRef.current?.(avatarId);
+    syncHeroFnRef.current?.(avatarId);
   }, [avatarId]);
 
   useEffect(() => {
@@ -178,7 +208,7 @@ export function Arena3DHangarWorld({
         return m;
       };
 
-      scene.add(new THREE.HemisphereLight(0x6d28d9, 0x05020d, 0.55));
+      scene.add(new THREE.HemisphereLight(0x6d28d9, 0x05020d, 0.65));
 
       const stageAnchor = new THREE.Object3D();
       stageAnchor.position.set(0, 1.1, -0.55);
@@ -193,13 +223,13 @@ export function Arena3DHangarWorld({
       friendRoot.visible = false;
       scene.add(friendRoot);
 
-      const heroSpot = new THREE.SpotLight(0xf1f5f9, 24.0, 14, Math.PI / 5.5, 0.65, 1.2);
+      const heroSpot = new THREE.SpotLight(0xf1f5f9, 26.0, 14, Math.PI / 5.2, 0.65, 1.2);
       heroSpot.position.set(-1.3, 5.4, 4.2);
       heroSpot.target = stageAnchor;
       scene.add(heroSpot);
 
-      const heroKeyFill = new THREE.PointLight(0xe0e7ff, 8.0, 9.5, 1.4);
-      heroKeyFill.position.set(0.8, 2.1, 2.4);
+      const heroKeyFill = new THREE.PointLight(0xe0e7ff, 9.0, 10, 1.35);
+      heroKeyFill.position.set(0.8, 2.1, 2.6);
       scene.add(heroKeyFill);
 
       const heroRimLight = new THREE.PointLight(0xf43f8e, 14.0, 9, 1.4);
@@ -249,27 +279,53 @@ export function Arena3DHangarWorld({
       const stageRoot = new THREE.Group();
       scene.add(stageRoot);
 
-      let heroScene: THREE.Group | null = null;
+      const modelCache = new Map<string, { scene: THREE.Group; animations: THREE.AnimationClip[] }>();
+      let heroScene: THREE.Object3D | null = null;
       let heroMixer: THREE.AnimationMixer | null = null;
+      let heroLoadToken = 0;
+
       let friendScene: THREE.Object3D | null = null;
       let friendMixer: THREE.AnimationMixer | null = null;
-      let heroAnimations: THREE.AnimationClip[] = [];
+      let friendLoadToken = 0;
       let floorY = 0;
 
-      const applyHeroSkin = (skinId: string) => {
-        const pal = AVATAR_3D_PALETTES[skinId] || AVATAR_3D_PALETTES.walker;
-        heroKeyFill.color.setHex(pal.accentTrim);
-        if (heroScene) applyPBRSuitToModel(heroScene, skinId);
-      };
-      applySkinFnRef.current = applyHeroSkin;
-
-      const syncFriendOnStage = (partner: FriendStagePartner | null) => {
-        if (!partner || !heroScene) {
-          friendRoot.visible = false;
+      const loadCachedModel = (
+        url: string,
+        cb: (entry: { scene: THREE.Group; animations: THREE.AnimationClip[] }) => void
+      ) => {
+        const hit = modelCache.get(url);
+        if (hit) {
+          cb(hit);
           return;
         }
-        if (!friendScene) {
-          const cloned = cloneSkeleton(heroScene);
+        gltfLoader.load(
+          url,
+          (gltf) => {
+            if (assetDisposed) return;
+            const entry = { scene: gltf.scene, animations: gltf.animations || [] };
+            modelCache.set(url, entry);
+            cb(entry);
+          },
+          undefined,
+          () => {}
+        );
+      };
+
+      const mountModelIntoSlot = (
+        skinId: string,
+        targetRoot: THREE.Group,
+        isFriend: boolean
+      ) => {
+        const url = HERO_MODEL_URLS[skinId] || HERO_MODEL_URLS.walker;
+        const token = isFriend ? ++friendLoadToken : ++heroLoadToken;
+
+        loadCachedModel(url, (entry) => {
+          if (assetDisposed) return;
+          if ((isFriend && token !== friendLoadToken) || (!isFriend && token !== heroLoadToken)) {
+            return;
+          }
+
+          const cloned = cloneSkeleton(entry.scene);
           cloned.traverse((child) => {
             const mesh = child as THREE.Mesh;
             if (!mesh.isMesh || !mesh.material) return;
@@ -279,18 +335,55 @@ export function Arena3DHangarWorld({
               mesh.material = tm(mesh.material.clone());
             }
           });
-          friendScene = cloned;
-          friendRoot.add(friendScene);
-          if (heroAnimations.length > 0) {
-            friendMixer = new THREE.AnimationMixer(friendScene);
-            const action = friendMixer.clipAction(heroAnimations[0]);
-            action.time = 0.7;
-            action.play();
+
+          normalizeCharacterFit(cloned);
+          applyPBRSuitToModel(cloned, skinId);
+
+          if (isFriend) {
+            if (friendScene) targetRoot.remove(friendScene);
+            friendMixer?.stopAllAction();
+            friendScene = cloned;
+            targetRoot.add(cloned);
+            if (entry.animations.length > 0) {
+              friendMixer = new THREE.AnimationMixer(cloned);
+              const act = friendMixer.clipAction(entry.animations[0]);
+              act.time = 0.35;
+              act.play();
+            } else {
+              friendMixer = null;
+            }
+            targetRoot.position.y = floorY;
+            targetRoot.visible = true;
+          } else {
+            if (heroScene) targetRoot.remove(heroScene);
+            heroMixer?.stopAllAction();
+            heroScene = cloned;
+            targetRoot.add(cloned);
+            if (entry.animations.length > 0) {
+              heroMixer = new THREE.AnimationMixer(cloned);
+              heroMixer.clipAction(entry.animations[0]).play();
+            } else {
+              heroMixer = null;
+            }
+            const pal = AVATAR_3D_PALETTES[skinId] || AVATAR_3D_PALETTES.walker;
+            heroKeyFill.color.setHex(pal.accentTrim);
+            targetRoot.position.y = floorY;
           }
+        });
+      };
+
+      const syncHeroModel = (skinId: string) => {
+        mountModelIntoSlot(skinId, heroRoot, false);
+      };
+      syncHeroFnRef.current = syncHeroModel;
+
+      const syncFriendOnStage = (partner: FriendStagePartner | null) => {
+        if (!partner) {
+          friendLoadToken++;
+          friendRoot.visible = false;
+          return;
         }
-        applyPBRSuitToModel(friendScene, partner.avatarId);
-        friendRoot.position.y = floorY;
-        friendRoot.visible = true;
+        mountModelIntoSlot(partner.avatarId, friendRoot, true);
       };
       syncFriendFnRef.current = syncFriendOnStage;
 
@@ -347,34 +440,11 @@ export function Arena3DHangarWorld({
         () => {}
       );
 
-      gltfLoader.load(
-        '/models/hero-warrior.glb',
-        (gltf) => {
-          if (assetDisposed) return;
-          heroScene = gltf.scene;
-          const box = new THREE.Box3().setFromObject(heroScene);
-          const height = Math.max(0.1, box.max.y - box.min.y);
-          const normScale = 2.22 / height;
-          heroScene.scale.setScalar(normScale);
-
-          const scaledBox = new THREE.Box3().setFromObject(heroScene);
-          const center = scaledBox.getCenter(new THREE.Vector3());
-          heroScene.position.set(-center.x, -scaledBox.min.y, -center.z);
-          heroRoot.add(heroScene);
-
-          heroAnimations = gltf.animations || [];
-          if (heroAnimations.length > 0) {
-            heroMixer = new THREE.AnimationMixer(heroScene);
-            heroMixer.clipAction(heroAnimations[0]).play();
-          }
-          applyHeroSkin(avatarIdRef.current);
-          if (friendRef.current) {
-            syncFriendOnStage(friendRef.current);
-          }
-        },
-        undefined,
-        () => {}
-      );
+      // Initial mount for Player & Optional Friend
+      syncHeroModel(avatarIdRef.current);
+      if (friendRef.current) {
+        syncFriendOnStage(friendRef.current);
+      }
 
       let targetYaw = 0.08;
       let currentYaw = 0.08;
@@ -437,12 +507,12 @@ export function Arena3DHangarWorld({
         currentYaw += (targetYaw - currentYaw) * 0.1;
 
         const hasFriend = Boolean(friendRef.current && friendRoot.visible);
-        const targetHeroX = hasFriend ? -0.62 : 0;
+        const targetHeroX = hasFriend ? -0.64 : 0;
         heroRoot.position.x += (targetHeroX - heroRoot.position.x) * 0.08;
         heroRoot.rotation.y = currentYaw + (hasFriend ? 0.14 : 0);
 
         if (hasFriend) {
-          friendRoot.position.x += (0.62 - friendRoot.position.x) * 0.08;
+          friendRoot.position.x += (0.64 - friendRoot.position.x) * 0.08;
           friendRoot.rotation.y = currentYaw - 0.24;
         }
 
@@ -460,7 +530,7 @@ export function Arena3DHangarWorld({
 
       return () => {
         assetDisposed = true;
-        applySkinFnRef.current = null;
+        syncHeroFnRef.current = null;
         syncFriendFnRef.current = null;
         cancelAnimationFrame(rafId);
         window.removeEventListener('pointerdown', onPointerDown);
