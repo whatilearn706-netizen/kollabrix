@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { AVATAR_3D_PALETTES } from './Arena3DHangarCharacter';
@@ -403,44 +404,50 @@ export function Arena3DHangarWorld({
       const embers = new THREE.Points(emberGeo, emberMat);
       scene.add(embers);
 
-      // Load Blender 5.3.0 Gunmetal PBR Championship Pedestal (.glb) + 3D Hero Titan Mech + Live Protocol Relic
+      // Load Blender 5.3.0 Gunmetal PBR Championship Pedestal (.glb) + Sculpted Mixamo Warrior (.glb) + Relics
+      const dracoLoader = new DRACOLoader();
+      dracoLoader.setDecoderPath('/draco/');
       const gltfLoader = new GLTFLoader();
+      gltfLoader.setDRACOLoader(dracoLoader);
       let assetDisposed = false;
 
       const heroRoot = new THREE.Group();
       heroRoot.position.set(0, 0.22, 0);
       scene.add(heroRoot);
 
-      const heroRimLight = new THREE.PointLight(0xff4655, 6.5, 9);
-      heroRimLight.position.set(-1.8, 2.2, -1.2);
+      const heroRimLight = new THREE.PointLight(0xff4655, 7.5, 10);
+      heroRimLight.position.set(-1.8, 2.3, -1.2);
       scene.add(heroRimLight);
 
-      const heroFillLight = new THREE.PointLight(0x00f0ff, 5.5, 9);
-      heroFillLight.position.set(1.8, 2.0, 1.5);
+      const heroFillLight = new THREE.PointLight(0x00f0ff, 6.5, 10);
+      heroFillLight.position.set(1.8, 2.1, 1.5);
       scene.add(heroFillLight);
 
-      let mechScene: THREE.Group | null = null;
-      const mechNodes: Record<string, THREE.Object3D> = {};
+      let heroScene: THREE.Group | null = null;
+      let heroMixer: THREE.AnimationMixer | null = null;
 
       const applyHeroSkin = (skinId: string) => {
         const pal = AVATAR_3D_PALETTES[skinId] || AVATAR_3D_PALETTES.walker;
         heroFillLight.color.setHex(pal.visorGlow);
-        if (!mechScene) return;
-        mechScene.traverse((child) => {
+        if (!heroScene) return;
+        heroScene.traverse((child) => {
           const mesh = child as THREE.Mesh;
           if (!mesh.isMesh || !mesh.material) return;
-          const mat = mesh.material as THREE.MeshStandardMaterial;
-          const n = mesh.name;
-          if (n.includes('Visor') || n.includes('Reactor') || n.includes('Wing_LED')) {
-            mat.color?.setHex(pal.visorGlow);
-            mat.emissive?.setHex(pal.visorGlow);
-            mat.emissiveIntensity = 5.5;
-          } else if (n.includes('Cannon')) {
-            mat.color?.setHex(pal.accentTrim);
-          } else if (n.includes('Armor_') || n.includes('Chest_Plate') || n.includes('Head') || n.includes('Boot_') || n.includes('Knee_')) {
-            mat.color?.setHex(pal.armorMain);
-          } else {
-            mat.color?.setHex(pal.armorDark);
+          const matsArr = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          const n = mesh.name.toLowerCase();
+          for (const rawMat of matsArr) {
+            const mat = rawMat as THREE.MeshStandardMaterial;
+            if (n.includes('joint') || n.includes('visor') || n.includes('glow')) {
+              mat.color?.setHex(pal.armorDark);
+              mat.emissive?.setHex(pal.visorGlow);
+              mat.emissiveIntensity = 1.65;
+              mat.metalness = 0.85;
+              mat.roughness = 0.22;
+            } else {
+              mat.color?.setHex(pal.armorMain);
+              mat.metalness = 0.88;
+              mat.roughness = 0.24;
+            }
           }
         });
       };
@@ -460,20 +467,27 @@ export function Arena3DHangarWorld({
         () => {}
       );
 
-      // Center Hero 3D Titan Mech (replaces old flat vertical rectangle tablet!)
+      // Center Sculpted Animated Warrior from Mixamo + Blender 5.3.0 Draco GLB
       gltfLoader.load(
-        '/models/ka-titan-mech.glb',
+        '/models/hero-warrior.glb',
         (gltf) => {
           if (assetDisposed) return;
-          mechScene = gltf.scene;
-          mechScene.traverse((obj) => {
-            if (obj.name) mechNodes[obj.name] = obj;
-          });
-          const box = new THREE.Box3().setFromObject(mechScene);
-          const center = box.getCenter(new THREE.Vector3());
-          mechScene.position.set(-center.x, -box.min.y, -center.z);
-          mechScene.scale.setScalar(1.18);
-          heroRoot.add(mechScene);
+          heroScene = gltf.scene;
+          const box = new THREE.Box3().setFromObject(heroScene);
+          const height = Math.max(0.1, box.max.y - box.min.y);
+          const normScale = 2.05 / height;
+          heroScene.scale.setScalar(normScale);
+
+          const scaledBox = new THREE.Box3().setFromObject(heroScene);
+          const center = scaledBox.getCenter(new THREE.Vector3());
+          heroScene.position.set(-center.x, -scaledBox.min.y, -center.z);
+          heroRoot.add(heroScene);
+
+          if (gltf.animations && gltf.animations.length > 0) {
+            heroMixer = new THREE.AnimationMixer(heroScene);
+            const action = heroMixer.clipAction(gltf.animations[0]);
+            action.play();
+          }
           applyHeroSkin(avatarIdRef.current);
         },
         undefined,
@@ -588,6 +602,7 @@ export function Arena3DHangarWorld({
 
       const clock = new THREE.Clock();
       let lastRenderTime = 0;
+      let elapsed = 0;
       const animate = (nowMs: number = 0) => {
         rafId = requestAnimationFrame(animate);
 
@@ -602,16 +617,14 @@ export function Arena3DHangarWorld({
         }
         lastRenderTime = nowMs;
 
-        const t = clock.getElapsedTime();
+        const delta = Math.min(0.05, clock.getDelta());
+        elapsed += delta;
+        const t = elapsed;
         currentYaw += (targetYaw - currentYaw) * 0.1;
-        heroRoot.rotation.y = currentYaw + Math.sin(t * 0.4) * 0.06;
+        heroRoot.rotation.y = currentYaw;
 
-        // Hero breathing & wing idle stance
-        if (mechScene) {
-          mechScene.position.y = Math.sin(t * 2.1) * 0.025;
-        }
-        if (mechNodes['Reactor_Core']) {
-          mechNodes['Reactor_Core'].rotation.y = t * 1.4;
+        if (heroMixer) {
+          heroMixer.update(delta);
         }
         breachRelicGroup.rotation.y = t * 0.7;
         breachRelicGroup.position.y = 0.72 + Math.sin(t * 1.8) * 0.08;
@@ -632,6 +645,7 @@ export function Arena3DHangarWorld({
 
       return () => {
         assetDisposed = true;
+        dracoLoader.dispose();
         applySkinFnRef.current = null;
         applyProtocolFnRef.current = null;
         cancelAnimationFrame(rafId);
