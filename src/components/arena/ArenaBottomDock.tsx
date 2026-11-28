@@ -53,10 +53,10 @@ const TICKER_MESSAGES = [
 ];
 
 /**
- * Bottom Dual-Anchor AAA Dock:
- * - Bottom-Left (#4): 1-Line Live Arena Console Feed + 4-Slot Horizontal Dev Loadout Bar (COMPILER / SUIT / PERKS / DOSSIER)
- * - Bottom-Right (#5): Stacked Mode Switcher Card + Join Room + Giant Angled DEPLOY / PLAY CTA
- * Keeps the entire center wet neon floor reflection completely unobstructed beneath the warrior(s).
+ * Flush Edge-Docked Dark-Glass Bottom Perimeter:
+ * - Bottom-Left (flush bottom-0 left-0): 1-line console ticker + 4-tab divided frosted glass bar
+ * - Bottom-Right (flush bottom-0 right-0): Match Mode switcher + Join Room + full-height Deploy Pod
+ * Center floor stays completely open and unobstructed beneath the 3D Warrior(s).
  */
 export function ArenaBottomDock({
   engine,
@@ -98,18 +98,12 @@ export function ArenaBottomDock({
   const isCustomMode = engine.combatMode === 'custom';
 
   return (
-    <footer className="relative z-30 w-full max-w-[1520px] mx-auto flex flex-col md:flex-row md:items-end justify-between gap-3 pointer-events-none">
-      {/* BOTTOM-LEFT (#4): Live Arena Feed + 4-Slot Dev Loadout Dock */}
-      <div className="relative flex flex-col items-start gap-2 pointer-events-auto max-w-full">
+    <footer className="relative z-30 w-full flex items-end justify-between pointer-events-none">
+      {/* BOTTOM-LEFT FLUSH GLASS BAR */}
+      <div className="relative flex flex-col items-start pointer-events-auto max-w-full">
         {/* Loadout Popover Tray */}
         {activeSlot && (
-          <div
-            style={{
-              clipPath:
-                'polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 10px 100%, 0 calc(100% - 10px))',
-            }}
-            className="w-[310px] sm:w-[340px] bg-[#090714]/95 border border-white/15 backdrop-blur-2xl p-3.5 space-y-2.5 shadow-[0_24px_60px_rgba(0,0,0,0.92)] relative overflow-hidden"
-          >
+          <div className="ml-2 mb-2 w-[310px] sm:w-[340px] rounded-xl bg-[#07050E]/94 border border-white/15 backdrop-blur-2xl p-3.5 space-y-2.5 shadow-[0_24px_60px_rgba(0,0,0,0.95)] relative overflow-hidden">
             <div className="absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-cyan-400 via-violet-400 to-fuchsia-500" />
             <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
               <span className="font-mono text-[10px] font-black uppercase tracking-[0.2em] text-cyan-300">
@@ -220,139 +214,111 @@ export function ArenaBottomDock({
           </div>
         )}
 
-        {/* 1-Line Live Arena Console Feed */}
-        <div className="hidden sm:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#090714]/82 border border-white/10 backdrop-blur-xl max-w-[410px]">
-          <Terminal className="w-3 h-3 text-cyan-400 shrink-0" />
-          <span className="font-mono text-[10px] text-zinc-300 truncate">
-            {stageNotice || TICKER_MESSAGES[tickerIdx]}
-          </span>
-        </div>
+        {/* Flush Bottom-Left Glass Stack: 1-Line Console Ticker + Divided 4-Slot Loadout Bar */}
+        <div className="hidden sm:flex flex-col bg-[#07050E]/78 border-t border-r border-white/14 rounded-tr-xl backdrop-blur-2xl shadow-[0_-12px_40px_rgba(0,0,0,0.75)] overflow-hidden">
+          <div className="flex items-center gap-2 px-3.5 py-1.5 border-b border-white/10 bg-white/[0.02]">
+            <Terminal className="w-3 h-3 text-cyan-400 shrink-0" />
+            <span className="font-mono text-[10px] text-zinc-300 truncate max-w-[390px]">
+              {stageNotice || TICKER_MESSAGES[tickerIdx]}
+            </span>
+          </div>
 
-        {/* 4-Slot Horizontal Dev Loadout Bar */}
-        <div
-          style={{
-            clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%)',
-          }}
-          className="hidden sm:flex items-center bg-[#090714]/90 border border-white/15 backdrop-blur-2xl shadow-[0_12px_36px_rgba(0,0,0,0.85)] divide-x divide-white/10 overflow-hidden"
-        >
-          {slots.map((slot) => {
-            const Icon = slot.icon;
-            const active = activeSlot === slot.id;
-            return (
-              <button
-                key={slot.id}
-                type="button"
-                onClick={() => setActiveSlot((prev) => (prev === slot.id ? null : slot.id))}
-                className={`px-3.5 py-2.5 flex items-center gap-1.5 font-mono text-[10px] font-black tracking-wider transition-all cursor-pointer ${
-                  active
-                    ? 'bg-fuchsia-500/20 text-cyan-300'
-                    : 'text-zinc-300 hover:text-white hover:bg-white/[0.05]'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{slot.label}</span>
-              </button>
-            );
-          })}
+          <div className="flex items-center divide-x divide-white/12">
+            {slots.map((slot) => {
+              const Icon = slot.icon;
+              const active = activeSlot === slot.id;
+              return (
+                <button
+                  key={slot.id}
+                  type="button"
+                  onClick={() => setActiveSlot((prev) => (prev === slot.id ? null : slot.id))}
+                  className={`px-4 py-3 flex items-center gap-2 font-mono text-[10px] font-black tracking-wider transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-fuchsia-500/20 text-cyan-300'
+                      : 'text-zinc-300 hover:text-white hover:bg-white/[0.05]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{slot.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
-      {/* BOTTOM-RIGHT (#5): Anchored Match Pod + DEPLOY / PLAY CTA */}
-      <div className="flex flex-col items-end gap-2 pointer-events-auto self-end">
+      {/* BOTTOM-RIGHT FLUSH LAUNCH POD */}
+      <div className="flex flex-col items-end pointer-events-auto self-end">
         {engine.lobbyNotice && (
-          <div className="px-3.5 py-1.5 rounded-xl bg-amber-950/85 border border-amber-500/40 text-[11px] font-mono text-amber-200 backdrop-blur-xl max-w-xs text-right">
+          <div className="mr-3 mb-2 px-3.5 py-1.5 rounded-lg bg-amber-950/90 border border-amber-500/40 text-[11px] font-mono text-amber-200 backdrop-blur-xl max-w-xs text-right">
             {engine.lobbyNotice}
           </div>
         )}
 
-        {/* Compact Mode Switcher Card + Join Room */}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenJoinModal}
-            className="px-3.5 py-2.5 rounded-xl bg-[#090714]/90 hover:bg-[#141029] border border-white/15 hover:border-cyan-400/45 text-[11px] font-mono font-bold text-zinc-200 hover:text-white flex items-center gap-1.5 backdrop-blur-xl cursor-pointer transition-all"
-          >
-            <Users className="w-3.5 h-3.5 text-cyan-300" />
-            <span>Join Room</span>
-          </button>
+        <div className="flex flex-col bg-[#07050E]/82 border-t border-l border-white/14 rounded-tl-xl backdrop-blur-2xl shadow-[0_-12px_40px_rgba(0,0,0,0.85)] overflow-hidden">
+          {/* Top Row inside Pod: Join Room | Mode Selector */}
+          <div className="flex items-stretch divide-x divide-white/12 border-b border-white/12">
+            <button
+              type="button"
+              onClick={onOpenJoinModal}
+              className="px-4 py-2.5 bg-white/[0.02] hover:bg-white/[0.07] text-[10px] font-mono font-bold text-zinc-200 hover:text-white flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Users className="w-3.5 h-3.5 text-cyan-300" />
+              <span>Join Room</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={onOpenMatchPortal}
-            style={{
-              clipPath: 'polygon(10px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 10px)',
-            }}
-            className="px-3.5 py-2 bg-[#0B0917]/92 hover:bg-[#16122B] border border-fuchsia-400/35 hover:border-cyan-400/55 backdrop-blur-2xl flex items-center gap-2.5 cursor-pointer transition-all text-left shadow-[0_12px_32px_rgba(0,0,0,0.8)]"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-fuchsia-300 shrink-0" />
-            <div className="leading-tight">
-              <div className="font-mono text-[10px] font-black text-white tracking-wider truncate max-w-[150px]">
-                {modeTitle}
+            <button
+              type="button"
+              onClick={onOpenMatchPortal}
+              className="px-4 py-2 bg-white/[0.03] hover:bg-white/[0.08] flex items-center gap-3 cursor-pointer transition-colors text-left"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-fuchsia-300 shrink-0" />
+              <div className="leading-tight min-w-0">
+                <div className="font-mono text-[10px] font-black text-white tracking-wider truncate max-w-[165px]">
+                  {modeTitle}
+                </div>
+                <div className="font-mono text-[9px] text-cyan-300 font-bold">
+                  {currentLangShort} · CHANGE
+                </div>
               </div>
-              <div className="font-mono text-[9px] text-cyan-300 font-bold">
-                {currentLangShort} · CHANGE
-              </div>
-            </div>
-            <ChevronUp className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-          </button>
-        </div>
+              <ChevronUp className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+            </button>
+          </div>
 
-        {/* Giant Glowing Angled DEPLOY / PLAY CTA Anchored Bottom-Right */}
-        {!matchConfigured ? (
-          <button
-            id="create-match-btn"
-            type="button"
-            disabled={engine.usernameStatus === 'taken'}
-            onClick={() => {
-              if (engine.audioEnabled) playBattleSlamSound();
-              onOpenMatchPortal();
-            }}
-            style={{
-              clipPath: 'polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%)',
-            }}
-            className="group relative px-10 sm:px-12 py-3.5 bg-gradient-to-r from-[#FF4655] via-[#F97316] to-[#F59E0B] text-slate-950 font-mono text-sm sm:text-base font-black uppercase tracking-[0.18em] flex items-center justify-center gap-2.5 shadow-[0_0_36px_rgba(255,70,85,0.45)] hover:shadow-[0_0_52px_rgba(255,70,85,0.75)] active:translate-y-[2px] hover:scale-[1.03] transition-all cursor-pointer disabled:opacity-50"
-          >
-            <span className="inline-flex items-center gap-2">
+          {/* Flush Bottom-Right Launch Trigger */}
+          {!matchConfigured ? (
+            <button
+              id="create-match-btn"
+              type="button"
+              disabled={engine.usernameStatus === 'taken'}
+              onClick={() => {
+                if (engine.audioEnabled) playBattleSlamSound();
+                onOpenMatchPortal();
+              }}
+              className="group relative w-full px-10 py-4 bg-gradient-to-r from-[#FF4655] via-[#F97316] to-[#F59E0B] text-slate-950 font-mono text-sm sm:text-base font-black uppercase tracking-[0.2em] flex items-center justify-center gap-2.5 hover:brightness-110 active:brightness-95 transition-all cursor-pointer disabled:opacity-50"
+            >
               <Play className="w-4 h-4 fill-slate-950" />
               <span>DEPLOY / PLAY</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-            </span>
-          </button>
-        ) : (
-          <button
-            id="start-match-btn"
-            type="button"
-            disabled={engine.usernameStatus === 'taken'}
-            onClick={() => {
-              if (engine.audioEnabled) playBattleSlamSound();
-              if (isCustomMode) engine.createCustomRoom();
-              else engine.launchInstantMatch(false);
-            }}
-            style={{
-              clipPath: 'polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%)',
-            }}
-            className="group relative px-10 sm:px-12 py-3.5 bg-gradient-to-r from-[#FF4655] via-[#F97316] to-[#F59E0B] text-slate-950 font-mono text-sm sm:text-base font-black uppercase tracking-[0.18em] flex items-center justify-center gap-2.5 shadow-[0_0_36px_rgba(255,70,85,0.45)] hover:shadow-[0_0_52px_rgba(255,70,85,0.75)] active:translate-y-[2px] hover:scale-[1.03] transition-all cursor-pointer disabled:opacity-50"
-          >
-            <span className="inline-flex items-center gap-2">
+            </button>
+          ) : (
+            <button
+              id="start-match-btn"
+              type="button"
+              disabled={engine.usernameStatus === 'taken'}
+              onClick={() => {
+                if (engine.audioEnabled) playBattleSlamSound();
+                if (isCustomMode) engine.createCustomRoom();
+                else engine.launchInstantMatch(false);
+              }}
+              className="group relative w-full px-10 py-4 bg-gradient-to-r from-[#FF4655] via-[#F97316] to-[#F59E0B] text-slate-950 font-mono text-sm sm:text-base font-black uppercase tracking-[0.2em] flex items-center justify-center gap-2.5 hover:brightness-110 active:brightness-95 transition-all cursor-pointer disabled:opacity-50"
+            >
               <Play className="w-4 h-4 fill-slate-950" />
               <span>START THE MATCH</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-            </span>
-          </button>
-        )}
-
-        {engine.isGuest && (
-          <p className="text-[9px] font-mono text-zinc-400">
-            Guest Preview &bull;{' '}
-            <button
-              type="button"
-              onClick={engine.openAuthForArena}
-              className="text-zinc-200 underline underline-offset-2 hover:text-cyan-300 cursor-pointer"
-            >
-              Sign in to save progress
             </button>
-          </p>
-        )}
+          )}
+        </div>
       </div>
     </footer>
   );

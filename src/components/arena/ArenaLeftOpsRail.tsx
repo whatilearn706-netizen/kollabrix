@@ -30,9 +30,8 @@ const RANK_LADDER = [
 ];
 
 /**
- * Far-Left Translucent "Ops & Armory" Vertical Rail:
- * - Tucked cleanly under the Top-Left Combatant Banner
- * - Opens crisp chamfered dark-obsidian drawers for Bounties, Armory, Proven Track & Brackets
+ * Flush Left-Edge Dark-Glass "Ops & Armory" Rail:
+ * Anchored directly to left-0 with horizontal Icon + Label rows divided cleanly by 1px borders.
  */
 export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
   const [activeTab, setActiveTab] = useState<OpsTabId | null>(null);
@@ -110,14 +109,10 @@ export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
     },
   ];
 
-  const toggleTab = (id: OpsTabId) => {
-    setActiveTab((prev) => (prev === id ? null : id));
-  };
-
   return (
-    <aside className="hidden lg:flex items-start gap-2.5 relative z-20 pointer-events-auto">
-      {/* Slim Vertical Glass Icon Rail */}
-      <div className="flex flex-col gap-2 w-[78px]">
+    <aside className="hidden lg:flex items-start gap-2 relative z-20 pointer-events-auto">
+      {/* Flush Left-Edge Dark-Glass Vertical Menu Stack */}
+      <div className="w-[166px] bg-[#07050E]/78 backdrop-blur-2xl border-y border-r border-white/14 rounded-r-xl divide-y divide-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden">
         {railItems.map((item) => {
           const Icon = item.icon;
           const isOpen = activeTab === item.id;
@@ -125,47 +120,39 @@ export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
             <button
               key={item.id}
               type="button"
-              onClick={() => toggleTab(item.id)}
-              style={{
-                clipPath:
-                  'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 8px 100%, 0 calc(100% - 8px))',
-              }}
-              className={`group relative flex flex-col items-center justify-center gap-1 py-3 px-1.5 border backdrop-blur-2xl transition-all cursor-pointer ${
+              onClick={() => setActiveTab((prev) => (prev === item.id ? null : item.id))}
+              className={`group relative w-full flex items-center justify-between px-3.5 py-3.5 transition-all cursor-pointer text-left ${
                 isOpen
-                  ? 'bg-[#141029]/95 border-fuchsia-400/60 shadow-[0_0_24px_rgba(217,70,239,0.28)]'
-                  : 'bg-[#090714]/82 border-white/12 hover:bg-[#110D22]/90 hover:border-white/30'
+                  ? 'bg-gradient-to-r from-fuchsia-500/20 to-transparent text-white'
+                  : 'hover:bg-white/[0.06] text-zinc-300 hover:text-white'
               }`}
             >
               {isOpen && (
-                <span className="absolute left-0 inset-y-2 w-[2px] bg-gradient-to-b from-fuchsia-400 to-cyan-400" />
+                <span className="absolute left-0 inset-y-0 w-[3px] bg-gradient-to-b from-fuchsia-400 to-cyan-400" />
               )}
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Icon
+                  className={`w-4 h-4 shrink-0 ${
+                    isOpen ? item.accent : 'text-zinc-400 group-hover:text-white'
+                  }`}
+                />
+                <span className="font-mono text-[10px] font-black tracking-wider truncate">
+                  {item.label}
+                </span>
+              </div>
               {item.badge && (
-                <span className="absolute top-1.5 right-2 px-1 py-[1px] rounded bg-cyan-500/20 border border-cyan-400/40 font-mono text-[7px] font-black text-cyan-200 leading-none">
+                <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-400/40 font-mono text-[8px] font-black text-cyan-200 leading-none shrink-0">
                   {item.badge}
                 </span>
               )}
-              <Icon
-                className={`w-4 h-4 transition-transform group-hover:scale-110 ${
-                  isOpen ? item.accent : 'text-zinc-300 group-hover:text-white'
-                }`}
-              />
-              <span className="font-mono text-[8px] font-black tracking-wider text-zinc-300 group-hover:text-white text-center leading-tight">
-                {item.label}
-              </span>
             </button>
           );
         })}
       </div>
 
-      {/* Expandable Dark-Obsidian Drawer */}
+      {/* Expandable Frosted Glass Drawer */}
       {activeTab && (
-        <div
-          style={{
-            clipPath:
-              'polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 12px 100%, 0 calc(100% - 12px))',
-          }}
-          className="w-[274px] bg-[#090714]/94 border border-white/15 backdrop-blur-2xl p-4 space-y-3 shadow-[0_24px_64px_rgba(0,0,0,0.92)] relative overflow-hidden"
-        >
+        <div className="w-[274px] bg-[#07050E]/92 border border-white/15 backdrop-blur-2xl rounded-xl p-4 space-y-3 shadow-[0_24px_64px_rgba(0,0,0,0.92)] relative overflow-hidden">
           <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-fuchsia-500 via-violet-400 to-cyan-400" />
           <div className="flex items-center justify-between border-b border-white/10 pb-2">
             <span className="font-mono text-[10px] font-black uppercase tracking-[0.2em] text-cyan-300">
@@ -192,7 +179,7 @@ export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
               {bounties.map((b) => (
                 <div
                   key={b.title}
-                  className="p-2.5 rounded-xl bg-white/[0.03] border border-white/10 space-y-1.5"
+                  className="p-2.5 rounded-lg bg-white/[0.03] border border-white/10 space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[10px] font-bold text-white flex items-center gap-1.5">
@@ -249,7 +236,7 @@ export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
                   );
                 })}
               </div>
-              <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-[10px] font-mono text-zinc-400 flex items-center justify-between">
+              <div className="p-2.5 rounded-lg bg-white/[0.03] border border-white/10 text-[10px] font-mono text-zinc-400 flex items-center justify-between">
                 <span>Visor &amp; Portal Auras</span>
                 <span className="px-1.5 py-0.5 rounded bg-fuchsia-500/15 text-fuchsia-300 text-[8px] font-bold">
                   SEASON 02
@@ -286,7 +273,7 @@ export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
 
           {activeTab === 'brackets' && (
             <div className="space-y-2.5">
-              <div className="p-3 rounded-xl bg-gradient-to-br from-fuchsia-950/50 to-slate-950 border border-fuchsia-400/30 space-y-1.5">
+              <div className="p-3 rounded-lg bg-gradient-to-br from-fuchsia-950/50 to-slate-950 border border-fuchsia-400/30 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[10px] font-black text-fuchsia-300">
                     KΛ COLLEGIATE OPEN

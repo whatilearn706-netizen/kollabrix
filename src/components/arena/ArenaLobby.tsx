@@ -63,7 +63,7 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
   }, [engine.roomData]);
 
   return (
-    <div className="relative z-10 min-h-screen w-full flex flex-col justify-between p-4 sm:p-6 lg:px-8 overflow-hidden pointer-events-none">
+    <div className="relative z-10 min-h-screen w-full flex flex-col justify-between overflow-hidden pointer-events-none">
       {/* FULL-SCREEN INTERACTIVE 3D NEON STAGE + SOLO/DUO MIXAMO WARRIORS */}
       <div className="pointer-events-auto">
         <Arena3DHangarWorld
@@ -105,8 +105,8 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
         </div>
       </div>
 
-      {/* #2 & #3 OUTER HUD WINGS: Far-Left Ops Rail + Far-Right Friends/Top 5 Strip */}
-      <main className="relative z-20 w-full max-w-[1520px] mx-auto flex-1 flex items-center justify-between gap-4 my-auto py-2">
+      {/* #2 & #3 OUTER HUD WINGS: Flush Far-Left Ops Rail + Flush Far-Right Friends/Top 5 Strip */}
+      <main className="relative z-20 w-full flex-1 flex items-center justify-between gap-4 my-auto py-3">
         <ArenaLeftOpsRail engine={engine} />
 
         {/* Subtle Dual-Warrior Stage Tag when a Friend steps beside you */}

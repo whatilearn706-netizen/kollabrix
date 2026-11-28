@@ -40,8 +40,8 @@ function pickAvatarForUser(userId: string, idx: number): string {
 }
 
 /**
- * Far-Right Collapsible Strip: Friends 1v1 Quick-Invite & Live Top 5 Duelists.
- * Clicking the Swords button invites a friend right onto the 3D Neon Stage beside your warrior.
+ * Flush Right-Edge Collapsible Dark-Glass Friends (1v1) & Top 5 Duelists Panel.
+ * Anchored cleanly against the right edge (`right-0`) with crisp 1px glass dividers.
  */
 export function ArenaRightFriendsWing({
   engine,
@@ -107,10 +107,7 @@ export function ArenaRightFriendsWing({
           onClick={() => setCollapsed(false)}
           title="Expand Friends & Duelists"
           aria-label="Expand Friends & Duelists"
-          style={{
-            clipPath: 'polygon(8px 0, 100% 0, 100% 100%, 8px 100%, 0 calc(100% - 8px), 0 8px)',
-          }}
-          className="flex flex-col items-center gap-2 py-4 px-2 bg-[#090714]/90 hover:bg-[#141029] border border-white/15 hover:border-cyan-400/50 backdrop-blur-2xl text-zinc-300 hover:text-cyan-300 shadow-[0_16px_40px_rgba(0,0,0,0.85)] cursor-pointer transition-all"
+          className="flex flex-col items-center gap-2 py-4 px-2.5 bg-[#07050E]/82 hover:bg-[#141029] border-y border-l border-white/14 rounded-l-xl backdrop-blur-2xl text-zinc-300 hover:text-cyan-300 shadow-[0_16px_40px_rgba(0,0,0,0.85)] cursor-pointer transition-all"
         >
           <ChevronLeft className="w-4 h-4" />
           <Users className="w-4 h-4 text-fuchsia-300" />
@@ -123,18 +120,12 @@ export function ArenaRightFriendsWing({
   }
 
   return (
-    <aside className="hidden lg:flex flex-col gap-2.5 w-[276px] shrink-0 relative z-20 pointer-events-auto">
-      <div
-        style={{
-          clipPath:
-            'polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px)',
-        }}
-        className="relative bg-[#090714]/90 border border-white/15 backdrop-blur-2xl p-3.5 space-y-2.5 shadow-[0_24px_60px_rgba(0,0,0,0.88)] overflow-hidden"
-      >
-        <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-violet-400 to-fuchsia-500" />
+    <aside className="hidden lg:flex flex-col w-[264px] shrink-0 relative z-20 pointer-events-auto">
+      <div className="relative bg-[#07050E]/78 border-y border-l border-white/14 rounded-l-2xl backdrop-blur-2xl shadow-[0_24px_60px_rgba(0,0,0,0.88)] overflow-hidden">
+        <div className="absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-cyan-400 via-violet-400 to-fuchsia-500" />
 
-        {/* Header: Tabs + Collapse Chevron */}
-        <div className="flex items-center justify-between gap-1.5 border-b border-white/10 pb-2">
+        {/* Header: Tabs + Collapse */}
+        <div className="flex items-center justify-between gap-1.5 px-3 py-2.5 border-b border-white/12">
           <div className="flex items-center gap-1 bg-white/[0.04] p-0.5 rounded-lg border border-white/10 flex-1">
             <button
               type="button"
@@ -172,17 +163,17 @@ export function ArenaRightFriendsWing({
           </button>
         </div>
 
-        {/* Active Stage Partner Banner (when invited in 1 tap) */}
+        {/* Active Stage Partner Banner */}
         {invitedFriend && (
-          <div className="px-2.5 py-2 rounded-xl bg-gradient-to-r from-fuchsia-500/20 via-violet-500/15 to-cyan-500/15 border border-fuchsia-400/45 flex items-center justify-between gap-2">
+          <div className="px-3 py-2 bg-gradient-to-r from-fuchsia-500/18 via-violet-500/12 to-transparent border-b border-fuchsia-400/35 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <UserCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               <div className="min-w-0">
                 <p className="font-mono text-[10px] font-black text-white truncate">
-                  1V1 STAGE: {invitedFriend.name}
+                  1V1: {invitedFriend.name}
                 </p>
                 <p className="font-mono text-[8px] text-emerald-300 uppercase">
-                  ON STAGE · READY TO DUEL
+                  ON STAGE · READY
                 </p>
               </div>
             </div>
@@ -197,17 +188,14 @@ export function ArenaRightFriendsWing({
           </div>
         )}
 
-        {/* List Rows */}
-        <div className="space-y-1.5">
+        {/* List Rows separated cleanly with hairline dividers */}
+        <div className="divide-y divide-white/[0.08]">
           {!loaded ? (
             Array.from({ length: 5 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="h-11 rounded-xl bg-[#04030B]/90 border border-white/[0.05] animate-pulse"
-              />
+              <div key={idx} className="h-12 bg-white/[0.02] animate-pulse" />
             ))
           ) : duelists.length === 0 ? (
-            <p className="text-[11px] font-mono text-zinc-400 py-3 text-center">
+            <p className="text-[11px] font-mono text-zinc-400 py-4 text-center">
               No online contenders yet.
             </p>
           ) : (
@@ -220,13 +208,11 @@ export function ArenaRightFriendsWing({
               return (
                 <div
                   key={b.userId}
-                  className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border transition-colors ${
-                    isJoined
-                      ? 'bg-fuchsia-950/40 border-fuchsia-400/50'
-                      : 'bg-[#04030B]/90 border-white/[0.07] hover:border-cyan-400/40'
+                  className={`flex items-center justify-between gap-2 px-3 py-2.5 transition-colors ${
+                    isJoined ? 'bg-fuchsia-500/15' : 'hover:bg-white/[0.04]'
                   }`}
                 >
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     {tab === 'friends' ? (
                       <div className="relative w-7 h-7 rounded-lg border border-white/15 bg-[#120D22] flex items-center justify-center shrink-0">
                         <ColoredMechBadge
@@ -237,7 +223,7 @@ export function ArenaRightFriendsWing({
                           size="sm"
                         />
                         <span
-                          className={`absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border border-[#090714] ${
+                          className={`absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border border-[#07050E] ${
                             isBusy ? 'bg-amber-400' : 'bg-emerald-400'
                           }`}
                         />
