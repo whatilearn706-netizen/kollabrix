@@ -152,6 +152,7 @@ useEffect(() => {
   const [quotaNote, setQuotaNote] = useState('');
   const [deepRemaining, setDeepRemaining] = useState<number>(0);
   const [fastRemaining, setFastRemaining] = useState<number>(1);
+  const [energyRemaining, setEnergyRemaining] = useState<number>(100);
   const [entitlements, setEntitlements] = useState<KaEntitlementSummary | null>(null);
   const [pricingOpen, setPricingOpen] = useState(false);
   const [pricingTab, setPricingTab] = useState<'plans' | 'refills'>('plans');
@@ -160,7 +161,6 @@ useEffect(() => {
   const [canvasOpen, setCanvasOpen] = useState(false);
   const [canvasCode, setCanvasCode] = useState('print("Hello from Kollabrix Canvas!")');
   const [canvasLang, setCanvasLang] = useState('python');
-  const [webSearchEnabled, setWebSearchEnabled] = useState(false);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
 
@@ -223,6 +223,9 @@ useEffect(() => {
           setEntitlements(d.entitlements);
           setFastRemaining(d.entitlements.fastRemaining);
           setDeepRemaining(d.entitlements.deepRemaining);
+          if (typeof d.entitlements.energyRemaining === 'number') {
+            setEnergyRemaining(d.entitlements.energyRemaining);
+          }
         }
       })
       .catch(() => {});
@@ -505,7 +508,6 @@ useEffect(() => {
           attachments: currentAttachments,
           blueprint,
           stream: true,
-          webSearch: webSearchEnabled,
         }),
       });
 
@@ -515,6 +517,9 @@ useEffect(() => {
           setEntitlements(errJson.entitlements);
           setFastRemaining(errJson.entitlements.fastRemaining);
           setDeepRemaining(errJson.entitlements.deepRemaining);
+          if (typeof errJson.entitlements.energyRemaining === 'number') {
+            setEnergyRemaining(errJson.entitlements.energyRemaining);
+          }
         }
         if (errJson?.upgradeRequired || errJson?.requireAuth) {
           setPricingReason(errJson?.error);
@@ -555,7 +560,13 @@ useEffect(() => {
               if (payload.engine) streamEngine = payload.engine;
               if (typeof payload.deepRemaining === 'number') setDeepRemaining(payload.deepRemaining);
               if (typeof payload.fastRemaining === 'number') setFastRemaining(payload.fastRemaining);
-              if (payload.entitlements) setEntitlements(payload.entitlements);
+              if (typeof payload.energyRemaining === 'number') setEnergyRemaining(payload.energyRemaining);
+              if (payload.entitlements) {
+                setEntitlements(payload.entitlements);
+                if (typeof payload.entitlements.energyRemaining === 'number') {
+                  setEnergyRemaining(payload.entitlements.energyRemaining);
+                }
+              }
               if (payload.quotaNote) setQuotaNote(payload.quotaNote);
             } else if (evt === 'delta' && payload.text) {
               streamedText += payload.text;
@@ -662,43 +673,6 @@ useEffect(() => {
             className="flex-1 bg-transparent py-2 text-[14.5px] text-white placeholder:text-zinc-500 focus:outline-none resize-none max-h-40 leading-relaxed"
           />
 
-          <button
-            type="button"
-            onClick={() => {
-              if (tier === 'fast' && entitlements?.hackathonOnly && mode !== 'hackathon') {
-                setPricingReason(
-                  '₹149 Hackathon Sprint Pass unlocks KΛ-Pro inside Hackathon Studio. Upgrade to KΛ Pro Builder (₹350/mo) for 40 Pro Audits everywhere!'
-                );
-                setPricingOpen(true);
-                return;
-              }
-              setTier(tier === 'deep' ? 'fast' : 'deep');
-            }}
-            title="Toggle KΛ-Pro Deep Think"
-            className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer shrink-0 mb-0.5 border ${
-              tier === 'deep'
-                ? 'bg-amber-500/20 border-amber-400/50 text-amber-300'
-                : 'bg-white/[0.04] border-white/10 text-zinc-400 hover:text-white hover:bg-white/10'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>KΛ-Pro</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setWebSearchEnabled(!webSearchEnabled)}
-            title={webSearchEnabled ? 'Live Web Search enabled (pulls live docs)' : 'Enable Live Web Search (Google Grounding)'}
-            className={`px-2.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer shrink-0 mb-0.5 border ${
-              webSearchEnabled
-                ? 'bg-blue-600/30 border-blue-400 text-blue-200 shadow-[0_0_12px_rgba(59,130,246,0.3)]'
-                : 'bg-white/[0.04] border-white/10 text-zinc-400 hover:text-white hover:bg-white/10'
-            }`}
-          >
-            <Globe className={`w-3.5 h-3.5 ${webSearchEnabled ? 'text-blue-400' : 'text-zinc-500'}`} />
-            <span className="hidden sm:inline">Web</span>
-          </button>
-
           {streaming ? (
             <button
               type="button"
@@ -737,6 +711,7 @@ useEffect(() => {
           profile={profile}
           deepRemaining={deepRemaining}
           fastRemaining={fastRemaining}
+          energyRemaining={energyRemaining}
           generalFastRemaining={entitlements?.generalFastRemaining}
           nextResetAt={entitlements?.nextResetAt}
           planName={entitlements?.planName || (user ? 'Free Builder' : 'Guest Preview')}
@@ -789,77 +764,58 @@ useEffect(() => {
               <span className="text-[11px] font-semibold tracking-tight text-white">KΛ ΛI</span>
             </Link>
 
-            <div className="relative">
+            <div className="relative flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setModelMenuOpen(!modelMenuOpen)}
-                className="px-3 py-1.5 rounded-xl hover:bg-white/[0.06] text-[15px] font-semibold text-zinc-100 flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="px-3 py-1.5 rounded-xl hover:bg-white/[0.06] text-[14px] font-semibold text-zinc-100 flex items-center gap-1.5 cursor-pointer transition-colors"
               >
-                <span>{tier === 'deep' ? 'KΛ-Pro' : 'KΛ-1'}</span>
+                <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
+                <span>KΛ AI · Auto</span>
                 <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
               </button>
 
+              <div
+                title="Daily Compute Energy — automatically adapts per question"
+                className={`px-2.5 py-1 rounded-full border text-[11px] font-mono font-semibold flex items-center gap-1.5 ${
+                  energyRemaining > 40
+                    ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
+                    : energyRemaining > 15
+                    ? 'bg-amber-500/10 border-amber-500/25 text-amber-300'
+                    : 'bg-rose-500/10 border-rose-500/25 text-rose-300'
+                }`}
+              >
+                <Zap className="w-3 h-3" />
+                <span>{energyRemaining}%</span>
+              </div>
+
               {modelMenuOpen && (
-                <div className="absolute left-0 mt-1.5 w-64 rounded-2xl bg-[#0E1119] border border-white/15 shadow-2xl p-1.5 space-y-1 z-50">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTier('fast');
-                      setModelMenuOpen(false);
-                    }}
-                    className={`w-full text-left p-2.5 rounded-xl flex items-start gap-2.5 cursor-pointer ${
-                      tier === 'fast' ? 'bg-white/10' : 'hover:bg-white/5'
-                    }`}
-                  >
-                    <Zap className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
-                    <div>
-                      <div className="text-xs font-bold text-white">
-                        KΛ-1 (
-                        {entitlements?.hackathonOnly && mode !== 'hackathon' && typeof entitlements.generalFastRemaining === 'number'
-                          ? entitlements.generalFastRemaining
-                          : fastRemaining}{' '}
-                        left)
-                      </div>
-                      <div className="text-[11px] text-zinc-400">Fast daily answers, code &amp; notes</div>
+                <div className="absolute left-0 top-full mt-1.5 w-72 rounded-2xl bg-[#0E1119] border border-white/15 shadow-2xl p-3 space-y-2.5 z-50">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-white">KΛ Auto-Router</span>
+                    <span className="text-[11px] font-mono text-emerald-300">{energyRemaining}% Energy left</span>
+                  </div>
+                  <p className="text-[11px] text-zinc-400 leading-relaxed">
+                    No toggles needed. KΛ AI reads your question and picks the exact brain automatically:
+                  </p>
+                  <div className="space-y-1.5 text-[11px]">
+                    <div className="flex items-center justify-between px-2 py-1 rounded-lg bg-white/[0.03]">
+                      <span className="text-zinc-300">⚡ Instant Code &amp; Facts</span>
+                      <span className="font-mono text-emerald-300">-1%</span>
                     </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (entitlements?.hackathonOnly && mode !== 'hackathon') {
-                        setModelMenuOpen(false);
-                        setPricingReason(
-                          '₹149 Hackathon Sprint Pass unlocks KΛ-Pro inside Hackathon Studio. Upgrade to KΛ Pro Builder (₹350/mo) for 40 Pro Audits everywhere!'
-                        );
-                        setPricingOpen(true);
-                        return;
-                      }
-                      setTier('deep');
-                      setModelMenuOpen(false);
-                    }}
-                    className={`w-full text-left p-2.5 rounded-xl flex items-start gap-2.5 cursor-pointer ${
-                      tier === 'deep' ? 'bg-white/10' : 'hover:bg-white/5'
-                    }`}
-                  >
-                    <Sparkles className="w-4 h-4 text-amber-400 mt-0.5 shrink-0" />
-                    <div>
-                      <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                        <span>KΛ-Pro ({deepRemaining} left)</span>
-                        {entitlements?.hackathonOnly && mode !== 'hackathon' && (
-                          <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-[9px] text-amber-300">
-                            PRO UPGRADE
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-zinc-400">
-                        {entitlements?.hackathonOnly && mode !== 'hackathon'
-                          ? 'Hackathon Studio on ₹149 Pass · Go Pro ₹350/mo'
-                          : deepRemaining === 0 && entitlements?.nextResetAt
-                          ? `Daily limit ended · Resets at ${new Date(entitlements.nextResetAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })}`
-                          : 'Deep reasoning for tough bugs & architecture'}
-                      </div>
+                    <div className="flex items-center justify-between px-2 py-1 rounded-lg bg-white/[0.03]">
+                      <span className="text-zinc-300">🧠 Deep Architect Audit</span>
+                      <span className="font-mono text-amber-300">-4%</span>
                     </div>
-                  </button>
+                    <div className="flex items-center justify-between px-2 py-1 rounded-lg bg-white/[0.03]">
+                      <span className="text-zinc-300">🌐 Live Web Research</span>
+                      <span className="font-mono text-cyan-300">-7%</span>
+                    </div>
+                    <div className="flex items-center justify-between px-2 py-1 rounded-lg bg-white/[0.03]">
+                      <span className="text-zinc-300">🚀 Deep Web + Code Audit</span>
+                      <span className="font-mono text-purple-300">-10%</span>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
@@ -1116,7 +1072,13 @@ useEffect(() => {
                                 <span>Export PDF</span>
                               </button>
 
-                              {msg.engine && <span className="font-mono text-zinc-600">{msg.engine}</span>}
+                              {msg.energyCost ? (
+                                <span className="font-mono text-zinc-500">
+                                  ⚡ -{msg.energyCost}% ({msg.routeLabel || 'Auto'})
+                                </span>
+                              ) : msg.engine ? (
+                                <span className="font-mono text-zinc-600">{msg.engine}</span>
+                              ) : null}
                             </div>
                           )}
 

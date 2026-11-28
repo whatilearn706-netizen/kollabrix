@@ -188,6 +188,7 @@ export interface DailyUsageCounter {
   generalFast?: number;
   deep: number;
   explain: number;
+  energyUsed?: number;
 }
 
 export interface KaEntitlementSummary {
@@ -205,6 +206,8 @@ export interface KaEntitlementSummary {
   generalFastRemaining: number;
   deepRemaining: number;
   explainRemaining: number;
+  energyLimit: number;
+  energyRemaining: number;
   canJudgeAudit: boolean;
   canSquadMatch: boolean;
   canExportPassport: boolean;
@@ -427,11 +430,13 @@ async function getUsageCounter(actorKey: string, planRec: UserPlanRecord): Promi
   const dbGenFast = dbMatches ? Number(dbEntry.generalFast || 0) : 0;
   const dbDeep = dbMatches ? Number(dbEntry.deep || 0) : 0;
   const dbExplain = dbMatches ? Number(dbEntry.explain || 0) : 0;
+  const dbEnergy = dbMatches ? Number(dbEntry.energyUsed || 0) : 0;
 
   const mFast = memMatches ? Number(memEntry.fast || 0) : 0;
   const mGenFast = memMatches ? Number(memEntry.generalFast || 0) : 0;
   const mDeep = memMatches ? Number(memEntry.deep || 0) : 0;
   const mExplain = memMatches ? Number(memEntry.explain || 0) : 0;
+  const mEnergy = memMatches ? Number(memEntry.energyUsed || 0) : 0;
 
   return {
     counter: {
@@ -442,6 +447,7 @@ async function getUsageCounter(actorKey: string, planRec: UserPlanRecord): Promi
       generalFast: Math.max(dbGenFast, mGenFast),
       deep: Math.max(dbDeep, mDeep),
       explain: Math.max(dbExplain, mExplain),
+      energyUsed: Math.max(dbEnergy, mEnergy),
     },
     nextResetAt: activeWin.nextResetAt,
   };
@@ -476,6 +482,9 @@ export async function getKaEntitlements(
   const deepLimit = (isAuth ? def.deepPerDay : 0) + (planRec.extraProTokens || 0);
   const explainLimit = isAuth ? def.explainPerDay : 1;
   const generalFastLimit = def.hackathonOnly ? 4 : fastLimit;
+  const energyLimit = 100;
+  const energyUsed = Math.max(0, Number(usage.energyUsed || 0));
+  const energyRemaining = Math.max(0, Math.min(100, energyLimit - energyUsed));
 
   return {
     planId: def.id,
@@ -492,6 +501,8 @@ export async function getKaEntitlements(
     generalFastRemaining: Math.max(0, generalFastLimit - (def.hackathonOnly ? (usage.generalFast || 0) : usage.fast)),
     deepRemaining: Math.max(0, deepLimit - usage.deep),
     explainRemaining: Math.max(0, explainLimit - usage.explain),
+    energyLimit,
+    energyRemaining,
     canJudgeAudit: isAuth && def.canJudgeAudit,
     canSquadMatch: isAuth && def.canSquadMatch,
     canExportPassport: isAuth && def.canExportPassport,
@@ -657,6 +668,113 @@ export async function consumeKaChatQuota(
   return {
     allowed: true,
     effectiveTier: 'fast',
+    entitlements: await getKaEntitlements(actorKey, userId, usageState),
+  };
+}
+
+/**
+ * Unified 100% Neural Energy deduction for the KΛ Auto-Router.
+ * Deducts dynamic percentage (1% Instant, 4-6% Deep Audit, 7% Live Web, 10% Deep Web)
+ * from the user's daily 100% Energy pool.
+ */
+export async function consumeKaEnergyQuota(
+  actorKey: string,
+  baseEnergyCost: number,
+  tier: 'fast' | 'deep',
+  webSearch: boolean,
+  userId: string | null,
+  contextMode: KaQuotaContext = 'general'
+): Promise<{
+  allowed: boolean;
+  effectiveTier: 'fast' | 'deep';
+  energyCost: number;
+  requireAuth?: boolean;
+  upgradeRequired?: boolean;
+  recommendedPlan?: 'pro_monthly' | 'hackathon_pass';
+  error?: string;
+  entitlements: KaEntitlementSummary;
+}> {
+  const isAuth = Boolean(userId);
+  const planRec = await getUserActivePlan(userId);
+  const def = KA_PLANS[planRec.planId] || KA_PLANS.free;
+  const usageState = await getUsageCounter(actorKey, planRec);
+  const { counter: usage, nextResetAt } = usageState;
+  const resetText = formatResetMessage(nextResetAt);
+
+  const currentUsed = Math.max(0, Number(usage.energyUsed || 0));
+  const remaining = Math.max(0, 100 - currentUsed);
+
+  // Guest preview: 1 free message (uses 100% of guest preview battery)
+  if (!isAuth) {
+    if (remaining <= 0) {
+      return {
+        allowed: false,
+        effectiveTier: tier,
+        energyCost: 0,
+        requireAuth: true,
+        error: 'Guest preview used (0% Energy left). Sign in free for a fresh 100% daily KΛ AI battery!',
+        entitlements: await getKaEntitlements(actorKey, userId, usageState),
+      };
+    }
+    usage.energyUsed = 100;
+    usage.fast += 1;
+    await saveUsageCounter(actorKey, usage);
+    return {
+      allowed: true,
+      effectiveTier: tier,
+      energyCost: 100,
+      entitlements: await getKaEntitlements(actorKey, userId, usageState),
+    };
+  }
+
+  // Free Builder: scaled energy cost (25% Instant, 50% Deep/Web) so free users get 4 normal or 2 smart queries/day
+  const actualCost =
+    def.id === 'free'
+      ? tier === 'deep' || webSearch
+        ? 50
+        : 25
+      : Math.max(1, Math.min(25, Math.round(baseEnergyCost)));
+
+  if (remaining < actualCost) {
+    // Allow if they have >=1% left and it's a paid plan doing a 1% fallback, otherwise prompt recharge/reset
+    if (remaining === 0) {
+      return {
+        allowed: false,
+        effectiveTier: tier,
+        energyCost: 0,
+        upgradeRequired: def.id === 'free' || def.id === 'hackathon_pass',
+        recommendedPlan: contextMode === 'hackathon' && def.id === 'free' ? 'hackathon_pass' : 'pro_monthly',
+        error:
+          def.id === 'free'
+            ? `Daily Free Energy depleted (0% left). ${resetText} — or upgrade to Hackathon Pass (₹149) / KΛ Pro Builder (₹350/mo) for 100% daily capacity.`
+            : `Daily Compute Energy depleted (0% left). ${resetText}.`,
+        entitlements: await getKaEntitlements(actorKey, userId, usageState),
+      };
+    }
+
+    return {
+      allowed: false,
+      effectiveTier: tier,
+      energyCost: 0,
+      upgradeRequired: def.id === 'free' || def.id === 'hackathon_pass',
+      recommendedPlan: contextMode === 'hackathon' && def.id === 'free' ? 'hackathon_pass' : 'pro_monthly',
+      error: `This query needs ${actualCost}% Energy, and you have ${remaining}% left today. ${resetText}.`,
+      entitlements: await getKaEntitlements(actorKey, userId, usageState),
+    };
+  }
+
+  usage.energyUsed = Math.min(100, currentUsed + actualCost);
+  if (tier === 'deep') {
+    usage.deep += 1;
+  } else {
+    usage.fast += 1;
+  }
+  await saveUsageCounter(actorKey, usage);
+
+  return {
+    allowed: true,
+    effectiveTier: tier,
+    energyCost: actualCost,
     entitlements: await getKaEntitlements(actorKey, userId, usageState),
   };
 }

@@ -37,6 +37,7 @@ interface SparkSidebarProps {
   profile: any;
   deepRemaining: number;
   fastRemaining?: number;
+  energyRemaining?: number;
   generalFastRemaining?: number;
   nextResetAt?: string | null;
   planName?: string;
@@ -61,6 +62,7 @@ export function SparkSidebar({
   profile,
   deepRemaining,
   fastRemaining = 4,
+  energyRemaining = 100,
   generalFastRemaining,
   nextResetAt,
   planName = 'Free Builder',
@@ -267,22 +269,30 @@ export function SparkSidebar({
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg bg-white/[0.03] border border-white/[0.06] text-[10px] font-mono text-zinc-300">
-          <span className="truncate">
-            {planId === 'hackathon_pass' && activeMode !== 'hackathon' && typeof generalFastRemaining === 'number'
-              ? `${generalFastRemaining} KΛ-1 · Hack Pro only`
-              : `${fastRemaining} KΛ-1 · ${deepRemaining} Pro`}
-          </span>
-          {nextResetAt && (deepRemaining === 0 || fastRemaining === 0) && (
-            <span className="text-amber-300/90 shrink-0">
-              Reset{' '}
-              {new Date(nextResetAt).toLocaleTimeString('en-IN', {
-                hour: 'numeric',
-                minute: '2-digit',
-                hour12: true,
-              })}
+        <div className="space-y-1.5 px-2.5 py-2 rounded-lg bg-white/[0.03] border border-white/[0.06] text-[10px] font-mono text-zinc-300">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate flex items-center gap-1">
+              <span>⚡ {energyRemaining}% Energy</span>
             </span>
-          )}
+            {nextResetAt && energyRemaining === 0 && (
+              <span className="text-amber-300/90 shrink-0">
+                Reset{' '}
+                {new Date(nextResetAt).toLocaleTimeString('en-IN', {
+                  hour: 'numeric',
+                  minute: '2-digit',
+                  hour12: true,
+                })}
+              </span>
+            )}
+          </div>
+          <div className="w-full h-1 rounded-full bg-white/10 overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all ${
+                energyRemaining > 40 ? 'bg-emerald-400' : energyRemaining > 15 ? 'bg-amber-400' : 'bg-rose-400'
+              }`}
+              style={{ width: `${Math.max(0, Math.min(100, energyRemaining))}%` }}
+            />
+          </div>
         </div>
       </div>
     </aside>

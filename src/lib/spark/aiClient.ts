@@ -22,6 +22,8 @@ export interface SparkChatMessage {
   content: string;
   createdAt?: string;
   engine?: string;
+  energyCost?: number;
+  routeLabel?: string;
   attachmentNames?: string[];
   actions?: Array<{ label: string; href: string; kind: 'arena' | 'icpc' | 'teammates' | 'workspace' | 'folio' | 'hackathon' }>;
 }
