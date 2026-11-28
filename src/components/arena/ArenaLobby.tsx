@@ -94,8 +94,8 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
         onOpenJoinModal={onOpenJoinModal}
       />
 
-      {/* Mobile / Narrow Tablet Crest */}
-      <div className="xl:hidden flex justify-center pt-1.5 relative z-20">
+      {/* Mobile-Only Crest (Desktop/Tablet renders brand inside Top-Right trapezoid) */}
+      <div className="md:hidden flex justify-center pt-1.5 relative z-20">
         <div className="inline-flex items-center gap-2.5 px-6 py-2 rounded-full bg-gradient-to-b from-[#161229]/95 via-[#0B0916]/95 to-[#06050D]/95 border border-fuchsia-400/30 border-t-cyan-200/45 shadow-[0_10px_30px_rgba(0,0,0,0.85)]">
           <span className="w-1.5 h-1.5 rotate-45 bg-cyan-400" />
           <span className="font-heading font-black text-xs sm:text-sm tracking-[0.14em] [word-spacing:0.35em] uppercase bg-gradient-to-b from-white via-zinc-100 to-zinc-400 bg-clip-text text-transparent">
