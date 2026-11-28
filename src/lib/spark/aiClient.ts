@@ -35,6 +35,7 @@ export interface CallSparkLLMOptions {
   temperature?: number;
   timeoutMs?: number;
   tier?: SparkModelTier;
+  webSearch?: boolean;
 }
 
 // Lightweight in-memory daily quota tracker to keep AI costs predictable
@@ -123,6 +124,7 @@ export async function callSparkLLM(opts: CallSparkLLMOptions): Promise<{ text: s
     temperature,
     timeoutMs = 25000,
     tier = 'fast',
+    webSearch = false,
   } = opts;
 
   const sparkSettings = await getMasterControlSubkey<SparkModelSettings>('sparkSettings', {
@@ -179,15 +181,20 @@ export async function callSparkLLM(opts: CallSparkLLMOptions): Promise<{ text: s
             generationConfig.thinkingConfig = { thinkingBudget: 0 };
           }
 
+          const reqBody: Record<string, any> = {
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents,
+            generationConfig,
+          };
+          if (webSearch) {
+            reqBody.tools = [{ googleSearch: {} }];
+          }
+
           const res = await fetch(url, {
             method: 'POST',
             signal: controller.signal,
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: systemPrompt }] },
-              contents,
-              generationConfig,
-            }),
+            body: JSON.stringify(reqBody),
           });
           clearTimeout(timer);
 
@@ -267,6 +274,7 @@ export async function streamSparkLLM(opts: CallSparkLLMOptions): Promise<{
     attachments = [],
     temperature,
     tier = 'fast',
+    webSearch = false,
   } = opts;
 
   const sparkSettings = await getMasterControlSubkey<SparkModelSettings>('sparkSettings', {
@@ -329,15 +337,20 @@ export async function streamSparkLLM(opts: CallSparkLLMOptions): Promise<{
           generationConfig.thinkingConfig = { thinkingBudget: 0 };
         }
 
+        const reqBody: Record<string, any> = {
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents,
+          generationConfig,
+        };
+        if (webSearch) {
+          reqBody.tools = [{ googleSearch: {} }];
+        }
+
         const res = await fetch(url, {
           method: 'POST',
           signal: controller.signal,
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents,
-            generationConfig,
-          }),
+          body: JSON.stringify(reqBody),
         });
         clearTimeout(timer);
 
@@ -346,7 +359,7 @@ export async function streamSparkLLM(opts: CallSparkLLMOptions): Promise<{
           continue;
         }
 
-        const engineLabel = tier === 'deep' ? 'KΛ-Pro (Gemini Pro Reasoning)' : 'KΛ-1';
+        const engineLabel = tier === 'deep' ? 'KΛ-Pro' : 'KΛ-1';
 
         const reader = res.body.getReader();
         const decoder = new TextDecoder();

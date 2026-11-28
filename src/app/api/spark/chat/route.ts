@@ -142,6 +142,7 @@ export async function POST(request: NextRequest) {
       attachments = [],
       blueprint = null,
       stream = false,
+      webSearch = false,
     }: {
       sessionId?: string | null;
       mode?: SparkChatMode;
@@ -151,6 +152,7 @@ export async function POST(request: NextRequest) {
       attachments?: SparkAttachment[];
       blueprint?: any;
       stream?: boolean;
+      webSearch?: boolean;
     } = body;
 
     if ((!userMessage || !userMessage.trim()) && (!Array.isArray(attachments) || attachments.length === 0)) {
@@ -203,9 +205,15 @@ Format answers cleanly using Markdown headings, bullet lists, clickable [Title](
       ? `\n\nATTACHMENT / SKETCH-TO-WORKING-APP DIRECTIVE:\nThe user attached image(s)/PDF(s). Inspect every visual element carefully. If it looks like a wireframe, whiteboard diagram, architecture sketch, Figma UI, or project assignment PDF, deliver a complete Sketch-to-App output containing:\n1. \`\`\`mermaid architecture diagram\n2. \`\`\`sql database schema (CREATE TABLE statements)\n3. \`\`\`tsx or \`\`\`ts working frontend + API route code ready to drop into Next.js/React.`
       : '';
 
+    const eliteDesignDirective = `\n\nELITE FRONTEND & UI/UX DESIGN DIRECTIVE (LOVABLE / V0 STANDARD):
+When asked to design, build, or scaffold frontend components, web apps, or landing pages:
+1. CRAZY & COOL AESTHETICS: Never output plain, boring, bare-bones HTML or unstyled white pages. Use a luxury Dark Obsidian theme (#030712 or #090D1A) with luminous radial glow meshes (radial-gradient(ellipse_at_top, #1d4ed830, transparent_70%)), subtle glassmorphism (bg-white/[0.04] backdrop-blur-2xl border border-white/10), and gradient typography (bg-gradient-to-r from-cyan-400 via-blue-400 to-indigo-500 bg-clip-text text-transparent).
+2. POLISHED COMPONENTS: Include polished pill badges, rounded-2xl cards, micro-interaction hover states (hover:-translate-y-0.5 hover:border-white/20 transition-all), and high-contrast buttons with glowing shadows.
+3. COMPLETE & SELF-CONTAINED: Provide complete, runnable code in a single fenced block (\`\`\`html or \`\`\`tsx) so it can be previewed live in the Kollabrix Canvas immediately!`;
+
     const livePlatformContext = await buildKollabrixLiveContext(promptText, userId);
 
-    const systemPrompt = `${modeInstructions[mode] || modeInstructions.general}${blueprintCtx}${sketchDirective}\n\n${livePlatformContext}`;
+    const systemPrompt = `${modeInstructions[mode] || modeInstructions.general}${blueprintCtx}${sketchDirective}${eliteDesignDirective}\n\n${livePlatformContext}`;
     const attachmentNames = Array.isArray(attachments) ? attachments.map((a) => a.name).filter(Boolean) : [];
     const isTinyCasualPrompt = !hasAttachments && promptText.trim().length <= 28;
     const effectiveLlmTier = isTinyCasualPrompt ? 'fast' : quota.effectiveTier;
@@ -219,6 +227,7 @@ Format answers cleanly using Markdown headings, bullet lists, clickable [Title](
         attachments: Array.isArray(attachments) ? attachments : [],
         temperature: mode === 'code' || mode === 'dsa' ? 0.35 : 0.65,
         tier: effectiveLlmTier,
+        webSearch,
       });
 
       const encoder = new TextEncoder();
@@ -306,6 +315,7 @@ Format answers cleanly using Markdown headings, bullet lists, clickable [Title](
       jsonMode: false,
       temperature: mode === 'code' || mode === 'dsa' ? 0.35 : 0.65,
       tier: effectiveLlmTier,
+      webSearch,
     });
 
     const reply = llmRes?.text || `${activeModelName} could not reach the model right now. Please try again in a moment.`;

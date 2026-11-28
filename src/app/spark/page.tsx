@@ -30,6 +30,7 @@ import {
   BookOpen,
   Download,
   PanelsTopLeft,
+  Globe,
 } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { SparkBlueprintStudio } from '@/components/spark/SparkBlueprintStudio';
@@ -159,6 +160,7 @@ useEffect(() => {
   const [canvasOpen, setCanvasOpen] = useState(false);
   const [canvasCode, setCanvasCode] = useState('print("Hello from Kollabrix Canvas!")');
   const [canvasLang, setCanvasLang] = useState('python');
+  const [webSearchEnabled, setWebSearchEnabled] = useState(false);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
 
@@ -503,6 +505,7 @@ useEffect(() => {
           attachments: currentAttachments,
           blueprint,
           stream: true,
+          webSearch: webSearchEnabled,
         }),
       });
 
@@ -680,6 +683,20 @@ useEffect(() => {
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>KΛ-Pro</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setWebSearchEnabled(!webSearchEnabled)}
+            title={webSearchEnabled ? 'Live Web Search enabled (pulls live docs)' : 'Enable Live Web Search (Google Grounding)'}
+            className={`px-2.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer shrink-0 mb-0.5 border ${
+              webSearchEnabled
+                ? 'bg-blue-600/30 border-blue-400 text-blue-200 shadow-[0_0_12px_rgba(59,130,246,0.3)]'
+                : 'bg-white/[0.04] border-white/10 text-zinc-400 hover:text-white hover:bg-white/10'
+            }`}
+          >
+            <Globe className={`w-3.5 h-3.5 ${webSearchEnabled ? 'text-blue-400' : 'text-zinc-500'}`} />
+            <span className="hidden sm:inline">Web</span>
           </button>
 
           {streaming ? (
