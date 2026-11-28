@@ -77,6 +77,7 @@ function createCodeMonitorTexture(accentHex = '#00F0FF'): THREE.CanvasTexture {
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.flipY = false;
   return tex;
 }
 
