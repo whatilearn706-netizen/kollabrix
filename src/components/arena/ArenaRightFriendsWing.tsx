@@ -93,7 +93,7 @@ export function ArenaRightFriendsWing({
       avatarId,
     });
     if (typeof window !== 'undefined' && navigator.clipboard) {
-      const link = `${window.location.origin}/arena?invite=${encodeURIComponent(engine.playerName)}`;
+      const link = `${window.location.origin}/arena?invite=${encodeURIComponent(engine.playerName)}&model=${encodeURIComponent(engine.selectedAvatarId)}`;
       navigator.clipboard.writeText(link).catch(() => {});
     }
     onNotify?.(`⚡ ${d.name} joined your 1v1 Stage! Hit DEPLOY / PLAY to battle.`);

@@ -31,10 +31,12 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
 
   const needsFirstSetup = !engine.hasCompletedIdentitySetup;
 
-  // Automatically reflect ?invite=<friend> URL invite onto the 3D Neon Stage so both players see each other
+  // Automatically reflect ?invite=<friend>&model=<id> URL invite onto the 3D Neon Stage so both players see each other
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const inviter = new URLSearchParams(window.location.search).get('invite');
+    const params = new URLSearchParams(window.location.search);
+    const inviter = params.get('invite');
+    const inviterModel = params.get('model') || 'sentinel';
     if (inviter && inviter.trim()) {
       const cleanName = inviter.trim().slice(0, 28);
       setInvitedFriend({
@@ -42,7 +44,7 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
         name: cleanName,
         college: '1v1 Squad Challenge',
         elo: 1200,
-        avatarId: 'sentinel',
+        avatarId: inviterModel,
       });
       setStageNotice(`⚡ Joined ${cleanName}'s 1v1 Neon Stage — ready for battle!`);
     }

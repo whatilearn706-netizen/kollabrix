@@ -11,10 +11,23 @@ import {
   X,
 } from 'lucide-react';
 import { useArenaEngine } from './useArenaEngine';
-import { AVATAR_CLASS_META } from './ArenaIdentitySetupModal';
+import { AVATAR_CLASS_META, ColoredMechBadge } from './ArenaIdentitySetupModal';
 
 type Engine = ReturnType<typeof useArenaEngine>;
 type OpsTabId = 'bounties' | 'armory' | 'track' | 'brackets';
+
+const FIGHTER_MODELS: Array<{
+  id: string;
+  name: string;
+  role: string;
+  status: 'READY' | 'SYNCED';
+}> = [
+  { id: 'walker', name: 'Y-BOT CYBER', role: 'Cyber Architect · Fighting Idle', status: 'READY' },
+  { id: 'ronin', name: 'VANGUARD SWAT', role: 'Tactical Striker · Rifler', status: 'SYNCED' },
+  { id: 'sentinel', name: 'APEX DRAKE', role: 'Brute Titan · Heavy', status: 'SYNCED' },
+  { id: 'coder', name: 'VENOM X-BOT', role: 'Stealth Compiler · Agile', status: 'SYNCED' },
+  { id: 'architect', name: 'REAPER ROMERO', role: 'Shadow Stalker · Rogue', status: 'SYNCED' },
+];
 
 interface ArenaLeftOpsRailProps {
   engine: Engine;
@@ -218,43 +231,60 @@ export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
           )}
 
           {activeTab === 'armory' && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between pb-1">
                 <span className="font-mono text-[10px] text-zinc-300 flex items-center gap-1.5">
                   <Shield className="w-3.5 h-3.5 text-fuchsia-300" />
-                  MECH COATING (PBR)
+                  FIGHTER MODELS (3D)
                 </span>
-                <span className="font-mono text-[9px] text-cyan-300 uppercase">
-                  {AVATAR_CLASS_META[engine.selectedAvatarId]?.title || 'Architect'}
-                </span>
+                <span className="font-mono text-[9px] text-emerald-300">FRIEND SYNCED</span>
               </div>
-              <div className="grid grid-cols-5 gap-1.5">
-                {Object.entries(AVATAR_CLASS_META).map(([id, meta]) => {
-                  const active = engine.selectedAvatarId === id;
+              <div className="space-y-1.5 max-h-[260px] overflow-y-auto pr-0.5">
+                {FIGHTER_MODELS.map((model) => {
+                  const meta = AVATAR_CLASS_META[model.id] || AVATAR_CLASS_META.walker;
+                  const active = engine.selectedAvatarId === model.id;
                   return (
                     <button
-                      key={id}
+                      key={model.id}
                       type="button"
-                      title={meta.title}
-                      onClick={() => engine.setSelectedAvatarId(id)}
-                      className={`h-10 border flex flex-col items-center justify-center transition-all cursor-pointer ${
+                      onClick={() => engine.setSelectedAvatarId(model.id)}
+                      className={`w-full flex items-center justify-between gap-2.5 p-2 border transition-all cursor-pointer text-left ${
                         active
-                          ? 'border-white scale-105 shadow-[0_0_14px_rgba(34,211,238,0.5)]'
-                          : 'border-white/15 opacity-70 hover:opacity-100'
+                          ? 'bg-gradient-to-r from-fuchsia-500/20 to-cyan-500/10 border-cyan-400/60 text-white'
+                          : 'bg-white/[0.03] border-white/10 hover:border-white/25 text-zinc-300 hover:text-white'
                       }`}
-                      style={{ backgroundColor: meta.armorHex }}
                     >
-                      <span className="w-4 h-1" style={{ backgroundColor: meta.jointHex }} />
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 border border-white/15 bg-[#0C0918] flex items-center justify-center shrink-0">
+                          <ColoredMechBadge
+                            armorHex={meta.armorHex}
+                            armorDarkHex={meta.armorDarkHex}
+                            jointHex={meta.jointHex}
+                            uid={`armory-${model.id}`}
+                            size="sm"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-mono text-[10px] font-black truncate">{model.name}</div>
+                          <div className="font-mono text-[8px] text-zinc-400 truncate">{model.role}</div>
+                        </div>
+                      </div>
+                      <span
+                        className={`px-1.5 py-0.5 font-mono text-[8px] font-black shrink-0 ${
+                          active
+                            ? 'bg-cyan-500/20 border border-cyan-400/50 text-cyan-200'
+                            : 'bg-white/[0.05] text-zinc-400'
+                        }`}
+                      >
+                        {active ? 'EQUIPPED' : 'SELECT'}
+                      </span>
                     </button>
                   );
                 })}
               </div>
-              <div className="p-2.5 bg-white/[0.03] border border-white/10 text-[10px] font-mono text-zinc-400 flex items-center justify-between">
-                <span>Visor &amp; Portal Auras</span>
-                <span className="px-1.5 py-0.5 bg-fuchsia-500/15 text-fuchsia-300 text-[8px] font-bold">
-                  SEASON 02
-                </span>
-              </div>
+              <p className="font-mono text-[9px] text-zinc-400 pt-1">
+                Friends in 1v1 lobby see your equipped fighter live.
+              </p>
             </div>
           )}
 
