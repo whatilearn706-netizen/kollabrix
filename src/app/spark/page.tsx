@@ -855,20 +855,7 @@ useEffect(() => {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setPricingTab('refills');
-                setPricingReason(undefined);
-                setPricingOpen(true);
-              }}
-              title="KΛ-Pro Audits remaining. Click to refill."
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-400/30 text-xs font-mono text-cyan-300 transition-all cursor-pointer"
-            >
-              <Zap className="w-3.5 h-3.5 text-cyan-400" />
-              <span>{deepRemaining} Pro Left</span>
-              <span className="text-[10px] text-white underline decoration-cyan-400/50">+Refill</span>
-            </button>
+           
             <button
               type="button"
               onClick={() => setMemoryOpen(true)}
