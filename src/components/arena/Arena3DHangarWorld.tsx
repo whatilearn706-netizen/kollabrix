@@ -3,7 +3,6 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { AVATAR_3D_PALETTES } from './Arena3DHangarCharacter';
 import type { GameProtocolId } from './arenaTypes';
 
@@ -23,173 +22,62 @@ interface Arena3DHangarWorldProps {
   paused?: boolean;
 }
 
-function createCodeMonitorTexture(accentHex = '#00F0FF'): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 512;
-  const ctx = c.getContext('2d');
-  if (ctx) {
-    ctx.fillStyle = 'rgba(6, 14, 30, 0.92)';
-    ctx.fillRect(0, 0, 1024, 512);
+/**
+ * Creates a dark midnight-neon PMREM environment cube so metallic surfaces
+ * catch only deep obsidian, neon magenta, and electric blue reflections (zero white studio glare).
+ */
+function buildDarkNeonPMREM(pmrem: THREE.PMREMGenerator): THREE.WebGLRenderTarget {
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0x020107);
 
-    ctx.fillStyle = 'rgba(0, 240, 255, 0.07)';
-    for (let y = 0; y < 512; y += 6) {
-      ctx.fillRect(0, y, 1024, 2);
-    }
+  const stripGeo = new THREE.PlaneGeometry(6, 1.2);
+  const magMat = new THREE.MeshBasicMaterial({ color: 0xe11d95, side: THREE.DoubleSide });
+  const magStrip = new THREE.Mesh(stripGeo, magMat);
+  magStrip.position.set(-4.5, 2.5, -2.0);
+  magStrip.lookAt(0, 1.5, 0);
+  envScene.add(magStrip);
 
-    ctx.strokeStyle = accentHex;
-    ctx.lineWidth = 8;
-    ctx.strokeRect(8, 8, 1008, 496);
+  const cyanMat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9, side: THREE.DoubleSide });
+  const cyanStrip = new THREE.Mesh(stripGeo, cyanMat);
+  cyanStrip.position.set(4.5, 2.5, -2.0);
+  cyanStrip.lookAt(0, 1.5, 0);
+  envScene.add(cyanStrip);
 
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.96)';
-    ctx.fillRect(24, 24, 976, 60);
-    ctx.strokeStyle = accentHex;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(24, 24, 976, 60);
+  const topMat = new THREE.MeshBasicMaterial({ color: 0x3b0764, side: THREE.DoubleSide });
+  const topStrip = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), topMat);
+  topStrip.position.set(0, 5.5, 0);
+  topStrip.lookAt(0, 0, 0);
+  envScene.add(topStrip);
 
-    ctx.fillStyle = accentHex;
-    ctx.font = 'bold 30px monospace';
-    ctx.fillText('KΛ ARENA // LIVE COMPILER CORE', 48, 64);
-
-    ctx.fillStyle = '#34D399';
-    ctx.font = 'bold 24px monospace';
-    ctx.fillText('● JUDGE0 READY · 12ms', 660, 62);
-
-    const lines = [
-      { c: '#38BDF8', t: 'def optimize_breach(nodes: list[int], k: int) -> int:' },
-      { c: '#CBD5E1', t: '    dp = [0] * (len(nodes) + 1)' },
-      { c: '#F8FAFC', t: '    for idx, weight in enumerate(nodes):' },
-      { c: '#FBBF24', t: '        dp[idx + 1] = max(dp[idx], dp[max(0, idx - 1)] + weight)' },
-      { c: '#34D399', t: '    return dp[-1]  # O(N) Optimal · 10/10 PASSED' },
-      { c: '#475569', t: '────────────────────────────────────────────────────────' },
-      { c: '#FB7185', t: '[SECURITY] ANTI-PASTE SHIELD: ARMED | ELO: +24 / -14' },
-    ];
-    ctx.font = 'bold 26px monospace';
-    lines.forEach((ln, idx) => {
-      ctx.fillStyle = ln.c;
-      ctx.fillText(ln.t, 44, 146 + idx * 52);
-    });
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function createTelemetryHoloTexture(
-  accentHex: string,
-  lang: string,
-  tier: string,
-  elo: number,
-  wins: number,
-  streak: number
-): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 512;
-  const ctx = c.getContext('2d');
-  if (ctx) {
-    ctx.fillStyle = 'rgba(6, 14, 30, 0.92)';
-    ctx.fillRect(0, 0, 1024, 512);
-
-    ctx.fillStyle = 'rgba(168, 85, 247, 0.06)';
-    for (let y = 0; y < 512; y += 6) {
-      ctx.fillRect(0, y, 1024, 2);
-    }
-
-    ctx.strokeStyle = accentHex;
-    ctx.lineWidth = 8;
-    ctx.strokeRect(8, 8, 1008, 496);
-
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.96)';
-    ctx.fillRect(24, 24, 976, 60);
-    ctx.strokeStyle = accentHex;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(24, 24, 976, 60);
-
-    ctx.fillStyle = accentHex;
-    ctx.font = 'bold 30px monospace';
-    ctx.fillText('MATCH TELEMETRY // COMBAT MATRIX', 48, 64);
-
-    ctx.fillStyle = '#F8FAFC';
-    ctx.font = 'bold 24px monospace';
-    ctx.fillText(`LANG: ${lang.toUpperCase()}`, 760, 62);
-
-    ctx.fillStyle = '#94A3B8';
-    ctx.font = 'bold 22px monospace';
-    ctx.fillText('RANK DIVISION', 48, 134);
-    ctx.fillText('COMBAT RATING', 420, 134);
-    ctx.fillText('WIN STREAK', 740, 134);
-
-    ctx.fillStyle = '#F8FAFC';
-    ctx.font = 'bold 38px monospace';
-    ctx.fillText(tier.toUpperCase(), 48, 182);
-    ctx.fillStyle = accentHex;
-    ctx.fillText(`${elo} ELO`, 420, 182);
-    ctx.fillStyle = '#34D399';
-    ctx.fillText(`${wins}W · ${streak}🔥`, 740, 182);
-
-    // Performance wave bars
-    const bars = [0.42, 0.68, 0.55, 0.88, 0.74, 0.94, 0.82, 0.97, 0.79, 0.91, 0.86, 0.99];
-    bars.forEach((h, i) => {
-      const bx = 48 + i * 78;
-      const bh = Math.round(h * 150);
-      ctx.fillStyle = i >= 9 ? '#34D399' : accentHex;
-      ctx.fillRect(bx, 410 - bh, 52, bh);
-    });
-
-    ctx.fillStyle = '#CBD5E1';
-    ctx.font = 'bold 22px monospace';
-    ctx.fillText('COMPLEXITY VERIFIER: O(N log N) PASS · SANDBOX: ISOLATED', 48, 466);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  const rt = pmrem.fromScene(envScene, 0.04);
+  stripGeo.dispose();
+  magMat.dispose();
+  cyanMat.dispose();
+  topStrip.geometry.dispose();
+  topMat.dispose();
+  return rt;
 }
 
 /**
- * Kollabrix KΛ ARENA AAA Full-Screen 3D Neon Stage + Animated Mixamo Warrior:
- * - Mounts full-width Neon Stage (`neon-stage.glb`) with wet reflective floor, obsidian pillars & portal halo ring
- * - Flanks the hero with translucent holographic code compiler & match telemetry displays
- * - Reacts dynamically across BREACH, DEADZONE, and TITAN FORGE protocols
+ * Kollabrix KΛ ARENA AAA Full-Screen 3D Dark Neon Stage + Animated Mixamo Warrior:
+ * - Mounts Neon Stage (`neon-stage.glb`) with deep obsidian pillars, dark wet floor & magenta-to-cyan portal ring
+ * - Focused spotlight + neon rim lighting illuminates the grounded Mixamo Fighter cleanly
  */
 export function Arena3DHangarWorld({
   avatarId,
-  algoLanguage,
-  combatMode = 'blitz',
-  gameProtocol = 'breach',
-  playerName = 'Builder',
-  playerCollege = 'KOLLABRIX',
-  tier = 'SILVER I',
-  elo = 1200,
-  wins = 0,
-  losses = 0,
-  winStreak = 0,
   teamSize = '1v1',
   paused = false,
 }: Arena3DHangarWorldProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const avatarIdRef = useRef(avatarId);
   avatarIdRef.current = avatarId;
-  const protocolRef = useRef<GameProtocolId>(gameProtocol);
-  protocolRef.current = gameProtocol;
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
-  const eloRef = useRef(elo);
-  eloRef.current = elo;
-  const winsRef = useRef(wins);
-  winsRef.current = wins;
-  const streakRef = useRef(winStreak);
-  streakRef.current = winStreak;
   const applySkinFnRef = useRef<((id: string) => void) | null>(null);
-  const applyProtocolFnRef = useRef<((proto: GameProtocolId) => void) | null>(null);
 
   useEffect(() => {
     applySkinFnRef.current?.(avatarId);
   }, [avatarId]);
-
-  useEffect(() => {
-    applyProtocolFnRef.current?.(gameProtocol);
-  }, [gameProtocol]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -205,29 +93,26 @@ export function Arena3DHangarWorld({
       const height = container.clientHeight || window.innerHeight;
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x04030c);
-      scene.fog = new THREE.FogExp2(0x070414, 0.022);
+      scene.background = new THREE.Color(0x020106);
+      scene.fog = new THREE.FogExp2(0x04010a, 0.068);
 
       const camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 140);
-      camera.position.set(0, 1.85, 5.45);
+      camera.position.set(0, 1.82, 5.45);
       camera.lookAt(0, 1.82, -2.5);
 
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'default' });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.setSize(width, height);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.18;
+      renderer.toneMappingExposure = 1.05;
       container.appendChild(renderer.domElement);
 
       pmrem = new THREE.PMREMGenerator(renderer);
-      const roomEnv = new RoomEnvironment();
-      envRT = pmrem.fromScene(roomEnv, 0.04);
+      envRT = buildDarkNeonPMREM(pmrem);
       scene.environment = envRT.texture;
-      roomEnv.dispose();
 
       const geos: THREE.BufferGeometry[] = [];
       const mats: THREE.Material[] = [];
-      const textures: THREE.Texture[] = [];
       const tg = <T extends THREE.BufferGeometry>(g: T): T => {
         geos.push(g);
         return g;
@@ -237,150 +122,71 @@ export function Arena3DHangarWorld({
         return m;
       };
 
-      // --- AAA NEON PORTAL STUDIO LIGHTING ---
-      scene.add(new THREE.HemisphereLight(0xa5b4fc, 0x05030d, 0.85));
+      // --- DARK NEON PORTAL & FOCUSED HERO LIGHTING ---
+      scene.add(new THREE.HemisphereLight(0x3b0764, 0x020106, 0.3));
 
-      const topKey = new THREE.DirectionalLight(0xf8fafc, 1.45);
-      topKey.position.set(-2.5, 7.5, 6.0);
-      scene.add(topKey);
+      const heroRoot = new THREE.Group();
+      heroRoot.position.set(0, 0, -0.55);
+      scene.add(heroRoot);
 
-      const frontFill = new THREE.DirectionalLight(0xa5f3fc, 0.9);
-      frontFill.position.set(3.0, 3.2, 5.5);
-      scene.add(frontFill);
+      // Tight spotlight focused on the Mixamo Warrior so background pillars stay rich dark obsidian
+      const heroSpot = new THREE.SpotLight(0xe2e8f0, 16.0, 12, Math.PI / 8, 0.72, 1.4);
+      heroSpot.position.set(-1.1, 5.2, 3.8);
+      heroSpot.target = heroRoot;
+      scene.add(heroSpot);
 
-      // Portal Ring Core Backlight + Pillar Wash Lights
-      const portalLight = new THREE.PointLight(0xd946ef, 24.0, 22, 1.25);
-      portalLight.position.set(0, 2.3, -3.25);
-      scene.add(portalLight);
+      // Matching left-magenta & right-blue portal lights illuminating pillars & wet floor like Sketchfab Neon Stage
+      const ringLeftPink = new THREE.PointLight(0xe11d95, 24.0, 14, 1.35);
+      ringLeftPink.position.set(-1.55, 2.25, -3.15);
+      scene.add(ringLeftPink);
 
-      const stageGlowLight = new THREE.PointLight(0x00f0ff, 12.0, 16, 1.2);
-      stageGlowLight.position.set(0, 0.55, -0.55);
-      scene.add(stageGlowLight);
+      const ringRightBlue = new THREE.PointLight(0x0284c7, 24.0, 14, 1.35);
+      ringRightBlue.position.set(1.55, 2.25, -3.15);
+      scene.add(ringRightBlue);
 
-      // Rising Cyber Neon Particles along Stage Corridor
-      const emberCount = 85;
+      const floorPoolGlow = new THREE.PointLight(0x9333ea, 14.0, 9.5, 1.5);
+      floorPoolGlow.position.set(0, 0.85, -2.0);
+      scene.add(floorPoolGlow);
+
+      const heroRimLight = new THREE.PointLight(0xec4899, 7.5, 9);
+      heroRimLight.position.set(-1.9, 2.5, -1.7);
+      scene.add(heroRimLight);
+
+      const heroFillLight = new THREE.PointLight(0x38bdf8, 5.5, 9);
+      heroFillLight.position.set(1.8, 2.3, 1.9);
+      scene.add(heroFillLight);
+
+      // Subtle dark violet/cyan floating dust motes in the portal beam
+      const emberCount = 70;
       const emberPositions = new Float32Array(emberCount * 3);
       for (let i = 0; i < emberCount; i++) {
         const a = Math.random() * Math.PI * 2;
-        const r = 1.4 + Math.random() * 5.2;
+        const r = 1.2 + Math.random() * 4.8;
         emberPositions[i * 3] = Math.cos(a) * r;
-        emberPositions[i * 3 + 1] = 0.2 + Math.random() * 4.8;
+        emberPositions[i * 3 + 1] = 0.25 + Math.random() * 4.5;
         emberPositions[i * 3 + 2] = Math.sin(a) * r - 1.5;
       }
       const emberGeo = tg(new THREE.BufferGeometry());
       emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPositions, 3));
       const emberMat = tm(
         new THREE.PointsMaterial({
-          color: 0x38bdf8,
-          size: 0.045,
+          color: 0xc084fc,
+          size: 0.04,
           transparent: true,
-          opacity: 0.72,
+          opacity: 0.55,
         })
       );
       const embers = new THREE.Points(emberGeo, emberMat);
       scene.add(embers);
 
-      // Load Blender 5.3.0 Full-Screen Neon Stage (.glb) + Sculpted Mixamo Warrior (.glb)
       const gltfLoader = new GLTFLoader();
       let assetDisposed = false;
       const stageRoot = new THREE.Group();
       scene.add(stageRoot);
 
-      const heroRoot = new THREE.Group();
-      heroRoot.position.set(0, 0, -0.55);
-      scene.add(heroRoot);
-
-      // Sleek Grounded Tactical Ring Under Fighter Boots
-      const floorRingMat = tm(
-        new THREE.MeshBasicMaterial({
-          color: 0x00f0ff,
-          transparent: true,
-          opacity: 0.85,
-          side: THREE.DoubleSide,
-          toneMapped: false,
-        })
-      );
-      const floorRing = new THREE.Mesh(tg(new THREE.RingGeometry(0.68, 0.75, 64)), floorRingMat);
-      floorRing.rotation.x = -Math.PI / 2;
-      floorRing.position.set(0, 0.015, 0);
-      heroRoot.add(floorRing);
-
-      const innerRingMat = tm(
-        new THREE.MeshBasicMaterial({
-          color: 0xff4655,
-          transparent: true,
-          opacity: 0.22,
-          side: THREE.DoubleSide,
-          toneMapped: false,
-        })
-      );
-      const innerPad = new THREE.Mesh(tg(new THREE.CircleGeometry(0.68, 48)), innerRingMat);
-      innerPad.rotation.x = -Math.PI / 2;
-      innerPad.position.set(0, 0.01, 0);
-      heroRoot.add(innerPad);
-
-      const heroRimLight = new THREE.PointLight(0xff4655, 11.0, 12);
-      heroRimLight.position.set(-2.2, 2.8, -1.8);
-      scene.add(heroRimLight);
-
-      const heroFillLight = new THREE.PointLight(0x00f0ff, 8.5, 11);
-      heroFillLight.position.set(2.0, 2.6, 2.2);
-      scene.add(heroFillLight);
-
       let heroScene: THREE.Group | null = null;
       let heroMixer: THREE.AnimationMixer | null = null;
       let stageScene: THREE.Group | null = null;
-      let ringMatRef: THREE.MeshStandardMaterial | null = null;
-
-      // Dual Floating Holographic Coding Displays Flanking the Neon Portal
-      const codeHoloTex = createCodeMonitorTexture('#00F0FF');
-      const statsHoloTex = createTelemetryHoloTexture(
-        '#00F0FF',
-        algoLanguage,
-        tier,
-        eloRef.current,
-        winsRef.current,
-        streakRef.current
-      );
-      textures.push(codeHoloTex, statsHoloTex);
-
-      const leftHoloGroup = new THREE.Group();
-      leftHoloGroup.position.set(-1.82, 1.85, -1.95);
-      leftHoloGroup.rotation.y = 0.45;
-      scene.add(leftHoloGroup);
-
-      const leftHoloScreen = new THREE.Mesh(
-        tg(new THREE.PlaneGeometry(1.44, 0.72)),
-        tm(
-          new THREE.MeshBasicMaterial({
-            map: codeHoloTex,
-            transparent: true,
-            opacity: 0.9,
-            side: THREE.DoubleSide,
-            toneMapped: false,
-          })
-        )
-      );
-      leftHoloGroup.add(leftHoloScreen);
-
-      const rightHoloGroup = new THREE.Group();
-      rightHoloGroup.position.set(1.82, 1.85, -1.95);
-      rightHoloGroup.rotation.y = -0.45;
-      scene.add(rightHoloGroup);
-
-      const rightHoloScreen = new THREE.Mesh(
-        tg(new THREE.PlaneGeometry(1.44, 0.72)),
-        tm(
-          new THREE.MeshBasicMaterial({
-            map: statsHoloTex,
-            transparent: true,
-            opacity: 0.9,
-            side: THREE.DoubleSide,
-            toneMapped: false,
-          })
-        )
-      );
-      rightHoloGroup.add(rightHoloScreen);
 
       const applyHeroSkin = (skinId: string) => {
         const pal = AVATAR_3D_PALETTES[skinId] || AVATAR_3D_PALETTES.walker;
@@ -396,20 +202,20 @@ export function Arena3DHangarWorld({
             if (n.includes('joint') || n.includes('visor') || n.includes('glow')) {
               mat.color?.setHex(pal.armorDark);
               mat.emissive?.setHex(pal.visorGlow);
-              mat.emissiveIntensity = 1.8;
-              mat.metalness = 0.85;
-              mat.roughness = 0.22;
+              mat.emissiveIntensity = 1.25;
+              mat.metalness = 0.82;
+              mat.roughness = 0.26;
             } else {
               mat.color?.setHex(pal.armorMain);
-              mat.metalness = 0.88;
-              mat.roughness = 0.24;
+              mat.metalness = 0.85;
+              mat.roughness = 0.26;
             }
           }
         });
       };
       applySkinFnRef.current = applyHeroSkin;
 
-      // Full-Screen AAA Neon Stage (oriented & optimized in Blender 5.3.0)
+      // Full-Screen Dark Neon Stage (Blender 5.3.0) calibrated to Sketchfab's dark purple/obsidian palette
       gltfLoader.load(
         '/models/neon-stage.glb',
         (gltf) => {
@@ -422,21 +228,35 @@ export function Arena3DHangarWorld({
             for (const rawMat of matsArr) {
               const mat = rawMat as THREE.MeshStandardMaterial;
               if (mat.name === 'Arena_Neon_Ring') {
+                mat.color?.setHex(0x000000);
+                mat.emissive?.setHex(0xffffff);
+                mat.emissiveIntensity = 1.42;
                 mat.toneMapped = false;
-                mat.emissiveIntensity = 2.6;
                 mat.needsUpdate = true;
-                ringMatRef = mat;
               } else if (mat.name === 'Arena_Sky_Nebula') {
+                mat.color?.setHex(0x000000);
+                mat.emissive?.setHex(0x6b21a8);
+                mat.emissiveIntensity = 0.24;
                 mat.fog = false;
-                mat.toneMapped = false;
-                mat.emissiveIntensity = 0.9;
+                mat.needsUpdate = true;
+              } else if (mat.name === 'Arena_Obsidian_Pillars') {
+                mat.color?.setHex(0x080510);
+                mat.metalness = 0.36;
+                mat.roughness = 0.48;
+                mat.needsUpdate = true;
+              } else if (mat.name === 'Arena_Wet_Floor') {
+                mat.color?.setHex(0x140b24);
+                mat.emissive?.setHex(0x000000);
+                mat.emissiveIntensity = 0;
+                mat.metalness = 0.32;
+                mat.roughness = 0.26;
                 mat.needsUpdate = true;
               }
             }
           });
           stageRoot.add(stageScene);
 
-          // Exact Raycast onto the Neon Stage floor at hero spot (0, -0.55)
+          // Raycast down onto wet stage floor at (0, -0.55)
           const raycaster = new THREE.Raycaster(
             new THREE.Vector3(0, 4.0, -0.55),
             new THREE.Vector3(0, -1, 0)
@@ -478,41 +298,11 @@ export function Arena3DHangarWorld({
         () => {}
       );
 
-      const applyProtocolScene = (proto: GameProtocolId) => {
-        if (proto === 'breach') {
-          heroRimLight.color.setHex(0xff4655);
-          stageGlowLight.color.setHex(0xff4655);
-          portalLight.color.setHex(0xd946ef);
-          floorRingMat.color.setHex(0xff4655);
-          innerRingMat.color.setHex(0xff4655);
-          emberMat.color.setHex(0xff4655);
-          ringMatRef?.emissive?.setHex(0xffffff);
-        } else if (proto === 'deadzone') {
-          heroRimLight.color.setHex(0x10b981);
-          stageGlowLight.color.setHex(0x10b981);
-          portalLight.color.setHex(0x10b981);
-          floorRingMat.color.setHex(0x10b981);
-          innerRingMat.color.setHex(0x10b981);
-          emberMat.color.setHex(0x10b981);
-          ringMatRef?.emissive?.setHex(0x86efac);
-        } else {
-          heroRimLight.color.setHex(0x00f0ff);
-          stageGlowLight.color.setHex(0x00f0ff);
-          portalLight.color.setHex(0x00f0ff);
-          floorRingMat.color.setHex(0x00f0ff);
-          innerRingMat.color.setHex(0x00f0ff);
-          emberMat.color.setHex(0x00f0ff);
-          ringMatRef?.emissive?.setHex(0xa5f3fc);
-        }
-      };
-      applyProtocolFnRef.current = applyProtocolScene;
-      applyProtocolScene(protocolRef.current);
-
       // --- INTERACTIVE 360 DRAG & CAMERA PARALLAX ---
       let targetYaw = 0.08;
       let currentYaw = 0.08;
       let targetCamX = 0;
-      let targetCamY = 1.85;
+      let targetCamY = 1.82;
       let isDragging = false;
       let prevX = 0;
 
@@ -531,7 +321,7 @@ export function Arena3DHangarWorld({
         const nx = e.clientX / (window.innerWidth || 1) - 0.5;
         const ny = e.clientY / (window.innerHeight || 1) - 0.5;
         targetCamX = nx * 0.55;
-        targetCamY = 1.85 - ny * 0.18;
+        targetCamY = 1.82 - ny * 0.16;
       };
       const onPointerUp = () => {
         isDragging = false;
@@ -557,7 +347,6 @@ export function Arena3DHangarWorld({
       const animate = (nowMs: number = 0) => {
         rafId = requestAnimationFrame(animate);
 
-        // Sleep completely (0% GPU/CPU) when modal is open or tab is hidden
         if (pausedRef.current || (typeof document !== 'undefined' && document.hidden)) {
           return;
         }
@@ -570,16 +359,13 @@ export function Arena3DHangarWorld({
 
         const delta = Math.min(0.05, clock.getDelta());
         elapsed += delta;
-        const t = elapsed;
         currentYaw += (targetYaw - currentYaw) * 0.1;
         heroRoot.rotation.y = currentYaw;
 
         if (heroMixer) {
           heroMixer.update(delta);
         }
-        embers.rotation.y = t * 0.14;
-        leftHoloGroup.position.y = 1.85 + Math.sin(t * 1.3) * 0.04;
-        rightHoloGroup.position.y = 1.85 + Math.cos(t * 1.3) * 0.04;
+        embers.rotation.y = elapsed * 0.12;
 
         camera.position.x += (targetCamX - camera.position.x) * 0.06;
         camera.position.y += (targetCamY - camera.position.y) * 0.06;
@@ -592,7 +378,6 @@ export function Arena3DHangarWorld({
       return () => {
         assetDisposed = true;
         applySkinFnRef.current = null;
-        applyProtocolFnRef.current = null;
         cancelAnimationFrame(rafId);
         window.removeEventListener('pointerdown', onPointerDown);
         window.removeEventListener('pointermove', onPointerMove);
@@ -600,7 +385,6 @@ export function Arena3DHangarWorld({
         window.removeEventListener('resize', onResize);
         geos.forEach((g) => g.dispose());
         mats.forEach((m) => m.dispose());
-        textures.forEach((tx) => tx.dispose());
         envRT?.dispose();
         pmrem?.dispose();
         if (renderer) {
@@ -621,7 +405,7 @@ export function Arena3DHangarWorld({
   return (
     <div
       ref={mountRef}
-      className="fixed inset-0 z-0 bg-[#03060f] cursor-grab active:cursor-grabbing"
+      className="fixed inset-0 z-0 bg-[#020106] cursor-grab active:cursor-grabbing"
     />
   );
 }

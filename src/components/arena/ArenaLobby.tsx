@@ -3,15 +3,11 @@
 import React, { useState } from 'react';
 import {
   ArrowRight,
-  Cpu,
-  Crosshair,
   Pencil,
   Play,
-  Shield,
   Users,
 } from 'lucide-react';
-import { GAME_PROTOCOLS } from './arenaTypes';
-import { playBattleSlamSound, playTacticalSelectSound } from '@/lib/arena/soundEffects';
+import { playBattleSlamSound } from '@/lib/arena/soundEffects';
 import { useArenaEngine } from './useArenaEngine';
 import {
   ArenaIdentitySetupModal,
@@ -58,7 +54,6 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
           avatarId={engine.selectedAvatarId}
           algoLanguage={engine.algoLanguage}
           combatMode={engine.combatMode}
-          gameProtocol={engine.gameProtocol}
           playerName={engine.playerName}
           playerCollege={engine.playerCollege}
           tier={engine.stats.tier}
@@ -164,55 +159,8 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
         <ArenaRightWing engine={engine} />
       </main>
 
-      {/* BOTTOM ACTION DOCK: 3 AAA Game Protocols + Clean Uncluttered CREATE MATCH -> Join Room */}
+      {/* BOTTOM ACTION DOCK: Clean Uncluttered DEPLOY / PLAY + Join Room */}
       <div className="relative z-20 w-full max-w-[1520px] mx-auto flex flex-col items-center justify-center gap-3 pb-1 pointer-events-auto">
-        {/* 3 AAA Game Protocols (Valorant / BGMI Matte-Gunmetal Selector) */}
-        <div className="w-full max-w-2xl grid grid-cols-3 gap-2 px-2">
-          {GAME_PROTOCOLS.map((proto) => {
-            const active = engine.gameProtocol === proto.id;
-            const ProtoIcon =
-              proto.id === 'breach' ? Crosshair : proto.id === 'deadzone' ? Shield : Cpu;
-            return (
-              <button
-                key={proto.id}
-                type="button"
-                onClick={() => {
-                  engine.setGameProtocol(proto.id);
-                  if (engine.audioEnabled) playTacticalSelectSound();
-                }}
-                style={{
-                  clipPath: 'polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px)',
-                }}
-                className={`group relative px-3 py-2 text-left backdrop-blur-xl transition-all cursor-pointer border ${
-                  active
-                    ? 'bg-[#121622]/95 border-white/40 shadow-[0_0_24px_rgba(0,240,255,0.2)]'
-                    : 'bg-[#080B12]/80 border-white/10 hover:border-white/25 hover:bg-[#0D111C]/90'
-                }`}
-              >
-                <div
-                  className="absolute inset-x-0 top-0 h-[2px] transition-opacity"
-                  style={{
-                    backgroundColor: proto.accentHex,
-                    opacity: active ? 1 : 0.25,
-                  }}
-                />
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="font-mono text-[10px] sm:text-[11px] font-black tracking-wider text-white truncate">
-                    {proto.name}
-                  </span>
-                  <ProtoIcon
-                    className="w-3.5 h-3.5 shrink-0"
-                    style={{ color: active ? proto.accentHex : '#64748b' }}
-                  />
-                </div>
-                <div className="hidden sm:block font-mono text-[9px] text-zinc-400 truncate mt-0.5">
-                  {proto.badge}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
         {engine.lobbyNotice && (
           <div className="px-4 py-2 rounded-xl bg-amber-950/85 border border-amber-500/40 text-xs font-mono text-amber-200 backdrop-blur-xl">
             {engine.lobbyNotice}

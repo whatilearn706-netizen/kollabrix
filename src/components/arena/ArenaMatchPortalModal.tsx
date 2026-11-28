@@ -15,7 +15,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { CombatModeId, GAME_PROTOCOLS, StackLanguage } from './arenaTypes';
+import { CombatModeId, StackLanguage } from './arenaTypes';
 import { useArenaEngine } from './useArenaEngine';
 
 type Engine = ReturnType<typeof useArenaEngine>;
@@ -379,37 +379,6 @@ export function ArenaMatchPortalModal({
                     })}
                   </div>
                 )}
-              </div>
-
-              {/* ROW 0: 3D ARENA PROTOCOL */}
-              <div className="space-y-2">
-                <label className="text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-300 block">
-                  3D Arena Game Protocol
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {GAME_PROTOCOLS.map((proto) => {
-                    const active = engine.gameProtocol === proto.id;
-                    return (
-                      <button
-                        key={proto.id}
-                        type="button"
-                        onClick={() => engine.setGameProtocol(proto.id)}
-                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                          active
-                            ? 'bg-white/[0.1] border-white/50 text-white shadow'
-                            : 'bg-black/45 border-white/10 text-zinc-400 hover:text-white'
-                        }`}
-                      >
-                        <div className="font-mono text-[10px] font-black truncate" style={{ color: active ? proto.accentHex : undefined }}>
-                          {proto.name}
-                        </div>
-                        <div className="font-mono text-[9px] text-zinc-400 truncate mt-0.5">
-                          {proto.badge.split('·')[0].trim()}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
 
               {/* ROW 1: LANGUAGE */}

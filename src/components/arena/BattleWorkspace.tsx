@@ -21,7 +21,7 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react';
-import { EditorTab, GAME_PROTOCOLS, formatClock, getVisibleWebTabs, isWebArenaQuestion } from './arenaTypes';
+import { EditorTab, formatClock, getVisibleWebTabs, isWebArenaQuestion } from './arenaTypes';
 import { buildWebPreviewDoc, FOG_SYNTAX_LINES } from './arenaHelpers';
 import { EditorHintItem, getEditorHints } from './editorSnippets';
 import { useArenaEngine } from './useArenaEngine';
@@ -158,7 +158,6 @@ export function BattleWorkspace({ engine }: BattleWorkspaceProps) {
   const linesCount = Math.max(14, activeBuffer.split('\n').length);
   const yourPct = Math.min(100, Math.round((engine.userTestsPassed / Math.max(1, engine.totalTests)) * 100));
   const rivalPct = Math.min(100, Math.round((engine.rivalTestsPassed / Math.max(1, engine.totalTests)) * 100));
-  const activeProto = GAME_PROTOCOLS.find((p) => p.id === engine.gameProtocol) || GAME_PROTOCOLS[0];
   const empActive = Date.now() < engine.empActiveUntil;
   const stealthActive = Date.now() < engine.stealthActiveUntil;
 
@@ -197,12 +196,6 @@ export function BattleWorkspace({ engine }: BattleWorkspaceProps) {
       {/* Minimal 48px Top Combat HUD */}
       <header className="h-12 shrink-0 px-3 sm:px-4 border-b border-white/10 bg-[#080B12]/95 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
-          <div
-            style={{ clipPath: 'polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%)' }}
-            className="px-2.5 py-1 bg-[#111622] border border-white/15 font-mono text-[10px] font-black tracking-wider shrink-0"
-          >
-            <span style={{ color: activeProto.accentHex }}>{activeProto.name}</span>
-          </div>
           <div className="px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/15 font-mono text-[11px] font-bold tracking-wider truncate">
             <span className="text-white">KOLLΛBRIX</span>
             <span className="text-slate-500 mx-1.5">/</span>
@@ -807,7 +800,7 @@ export function BattleWorkspace({ engine }: BattleWorkspaceProps) {
           className="w-full lg:w-[var(--pane-w)] shrink-0 min-h-[260px] lg:min-h-0 rounded-2xl bg-[#0A0E17] border border-white/10 flex flex-col overflow-hidden"
         >
           <div className="px-3.5 py-2 border-b border-white/10 text-[10px] font-mono font-black uppercase tracking-wider flex items-center justify-between">
-            <span style={{ color: activeProto.accentHex }}>{activeProto.name} · 3D LIVE</span>
+            <span className="text-fuchsia-300">KΛ ARENA · 3D COMBAT</span>
             <span className="text-slate-400">YOU {yourPct}% vs {rivalPct}%</span>
           </div>
 
