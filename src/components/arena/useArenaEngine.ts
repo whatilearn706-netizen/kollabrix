@@ -26,6 +26,7 @@ import {
   CheatAlertInfo,
   CombatModeId,
   EditorTab,
+  GameProtocolId,
   MatchFormat,
   OpponentSolutionBuffer,
   PROVING_GROUNDS_AVATARS,
@@ -222,7 +223,12 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
 
   // Lobby combat config
   const [combatMode, setCombatMode] = useState<CombatModeId>('blitz');
+  const [gameProtocol, setGameProtocol] = useState<GameProtocolId>('breach');
   const [algoLanguage, setAlgoLanguage] = useState<StackLanguage>('python');
+  const [empUsed, setEmpUsed] = useState<boolean>(false);
+  const [stealthUsed, setStealthUsed] = useState<boolean>(false);
+  const [empActiveUntil, setEmpActiveUntil] = useState<number>(0);
+  const [stealthActiveUntil, setStealthActiveUntil] = useState<number>(0);
   const [webTags, setWebTags] = useState<string[]>(['html', 'css', 'javascript']);
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium');
   const [matchFormat, setMatchFormat] = useState<MatchFormat>('single');
@@ -230,6 +236,10 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
   const [timeLimit, setTimeLimit] = useState<number>(300);
 
   const selectCombatMode = (nextMode: CombatModeId) => {
+    setEmpUsed(false);
+    setStealthUsed(false);
+    setEmpActiveUntil(0);
+    setStealthActiveUntil(0);
     setLobbyNotice('');
     setCombatMode(nextMode);
     let nextStack = algoLanguage;
@@ -1427,6 +1437,26 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
     finalizeMatchResult('rival');
   };
 
+  const activateEmpDrop = useCallback(() => {
+    if (empUsed || userTestsPassed < 1 || stage !== 'battle') return;
+    setEmpUsed(true);
+    setEmpActiveUntil(Date.now() + 8000);
+    if (audioEnabled) playCyberSwordClashSound();
+    setRivalActivityText('⚡ EMP JAMMED (8s)');
+    setStatusNotice({ type: 'info', text: '⚡ EMP Strike launched! Rival telemetry jammed for 8 seconds.' });
+    if (!isGhostDuel && roomCode) {
+      sendEvent('progress_sync', { playerId: myPlayerId, testsPassed: userTestsPassed, wpm: myWpm, emp: true });
+    }
+  }, [empUsed, userTestsPassed, stage, audioEnabled, isGhostDuel, roomCode, sendEvent, myPlayerId, myWpm]);
+
+  const activateStealthDrop = useCallback(() => {
+    if (stealthUsed || userTestsPassed < 1 || stage !== 'battle') return;
+    setStealthUsed(true);
+    setStealthActiveUntil(Date.now() + 10000);
+    if (audioEnabled) playTacticalSelectSound();
+    setStatusNotice({ type: 'info', text: '🕶️ Stealth Cloak active for 10s — your solve progress is masked!' });
+  }, [stealthUsed, userTestsPassed, stage, audioEnabled]);
+
   return {
     onClose,
     isGuest,
@@ -1455,6 +1485,14 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
     setAudioEnabled,
     combatMode,
     setCombatMode,
+    gameProtocol,
+    setGameProtocol,
+    empUsed,
+    stealthUsed,
+    empActiveUntil,
+    stealthActiveUntil,
+    activateEmpDrop,
+    activateStealthDrop,
     selectCombatMode,
     algoLanguage,
     setAlgoLanguage,

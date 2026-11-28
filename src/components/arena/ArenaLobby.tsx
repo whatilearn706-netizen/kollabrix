@@ -3,10 +3,15 @@
 import React, { useState } from 'react';
 import {
   ArrowRight,
+  Cpu,
+  Crosshair,
   Pencil,
   Play,
+  Shield,
   Users,
 } from 'lucide-react';
+import { GAME_PROTOCOLS } from './arenaTypes';
+import { playBattleSlamSound, playTacticalSelectSound } from '@/lib/arena/soundEffects';
 import { useArenaEngine } from './useArenaEngine';
 import {
   ArenaIdentitySetupModal,
@@ -158,8 +163,55 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
         <ArenaRightWing engine={engine} />
       </main>
 
-      {/* BOTTOM ACTION DOCK: Clean Uncluttered CREATE MATCH -> Arena Cards + Join Room */}
-      <div className="relative z-20 w-full max-w-[1520px] mx-auto flex flex-col items-center justify-center gap-2.5 pb-1 pointer-events-auto">
+      {/* BOTTOM ACTION DOCK: 3 AAA Game Protocols + Clean Uncluttered CREATE MATCH -> Join Room */}
+      <div className="relative z-20 w-full max-w-[1520px] mx-auto flex flex-col items-center justify-center gap-3 pb-1 pointer-events-auto">
+        {/* 3 AAA Game Protocols (Valorant / BGMI Matte-Gunmetal Selector) */}
+        <div className="w-full max-w-2xl grid grid-cols-3 gap-2 px-2">
+          {GAME_PROTOCOLS.map((proto) => {
+            const active = engine.gameProtocol === proto.id;
+            const ProtoIcon =
+              proto.id === 'breach' ? Crosshair : proto.id === 'deadzone' ? Shield : Cpu;
+            return (
+              <button
+                key={proto.id}
+                type="button"
+                onClick={() => {
+                  engine.setGameProtocol(proto.id);
+                  if (engine.audioEnabled) playTacticalSelectSound();
+                }}
+                style={{
+                  clipPath: 'polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px)',
+                }}
+                className={`group relative px-3 py-2 text-left backdrop-blur-xl transition-all cursor-pointer border ${
+                  active
+                    ? 'bg-[#121622]/95 border-white/40 shadow-[0_0_24px_rgba(0,240,255,0.2)]'
+                    : 'bg-[#080B12]/80 border-white/10 hover:border-white/25 hover:bg-[#0D111C]/90'
+                }`}
+              >
+                <div
+                  className="absolute inset-x-0 top-0 h-[2px] transition-opacity"
+                  style={{
+                    backgroundColor: proto.accentHex,
+                    opacity: active ? 1 : 0.25,
+                  }}
+                />
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="font-mono text-[10px] sm:text-[11px] font-black tracking-wider text-white truncate">
+                    {proto.name}
+                  </span>
+                  <ProtoIcon
+                    className="w-3.5 h-3.5 shrink-0"
+                    style={{ color: active ? proto.accentHex : '#64748b' }}
+                  />
+                </div>
+                <div className="hidden sm:block font-mono text-[9px] text-zinc-400 truncate mt-0.5">
+                  {proto.badge}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
         {engine.lobbyNotice && (
           <div className="px-4 py-2 rounded-xl bg-amber-950/85 border border-amber-500/40 text-xs font-mono text-amber-200 backdrop-blur-xl">
             {engine.lobbyNotice}
@@ -172,12 +224,18 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
               id="create-match-btn"
               type="button"
               disabled={engine.usernameStatus === 'taken'}
-              onClick={() => setShowMatchPortal(true)}
-              className="group relative px-10 sm:px-12 py-3.5 rounded-xl bg-gradient-to-r from-[#F59E0B] via-[#FBBF24] to-[#EA580C] text-slate-950 border border-amber-200/80 font-mono text-sm sm:text-base font-black uppercase tracking-[0.18em] flex items-center justify-center gap-2.5 shadow-[0_0_36px_rgba(245,158,11,0.45),0_4px_0_#9A3412] hover:shadow-[0_0_52px_rgba(251,191,36,0.7)] active:translate-y-[2px] hover:scale-[1.03] transition-all cursor-pointer disabled:opacity-50 -skew-x-6"
+              onClick={() => {
+                if (engine.audioEnabled) playBattleSlamSound();
+                setShowMatchPortal(true);
+              }}
+              style={{
+                clipPath: 'polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%)',
+              }}
+              className="group relative px-10 sm:px-12 py-3.5 bg-gradient-to-r from-[#FF4655] via-[#F97316] to-[#F59E0B] text-slate-950 font-mono text-sm sm:text-base font-black uppercase tracking-[0.18em] flex items-center justify-center gap-2.5 shadow-[0_0_36px_rgba(255,70,85,0.45)] hover:shadow-[0_0_52px_rgba(255,70,85,0.7)] active:translate-y-[2px] hover:scale-[1.03] transition-all cursor-pointer disabled:opacity-50"
             >
-              <span className="skew-x-6 inline-flex items-center gap-2">
+              <span className="inline-flex items-center gap-2">
                 <Play className="w-4 h-4 fill-slate-950" />
-                <span>CREATE MATCH</span>
+                <span>DEPLOY / PLAY</span>
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
               </span>
             </button>
@@ -186,12 +244,17 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
               id="start-match-btn"
               type="button"
               disabled={engine.usernameStatus === 'taken'}
-              onClick={() =>
-                isCustomMode ? engine.createCustomRoom() : engine.launchInstantMatch(false)
-              }
-              className="group relative px-10 sm:px-12 py-3.5 rounded-xl bg-gradient-to-r from-[#F59E0B] via-[#FBBF24] to-[#EA580C] text-slate-950 border border-amber-200/80 font-mono text-sm sm:text-base font-black uppercase tracking-[0.18em] flex items-center justify-center gap-2.5 shadow-[0_0_36px_rgba(245,158,11,0.45),0_4px_0_#9A3412] hover:shadow-[0_0_52px_rgba(251,191,36,0.7)] active:translate-y-[2px] hover:scale-[1.03] transition-all cursor-pointer disabled:opacity-50 -skew-x-6"
+              onClick={() => {
+                if (engine.audioEnabled) playBattleSlamSound();
+                if (isCustomMode) engine.createCustomRoom();
+                else engine.launchInstantMatch(false);
+              }}
+              style={{
+                clipPath: 'polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%)',
+              }}
+              className="group relative px-10 sm:px-12 py-3.5 bg-gradient-to-r from-[#FF4655] via-[#F97316] to-[#F59E0B] text-slate-950 font-mono text-sm sm:text-base font-black uppercase tracking-[0.18em] flex items-center justify-center gap-2.5 shadow-[0_0_36px_rgba(255,70,85,0.45)] hover:shadow-[0_0_52px_rgba(255,70,85,0.7)] active:translate-y-[2px] hover:scale-[1.03] transition-all cursor-pointer disabled:opacity-50"
             >
-              <span className="skew-x-6 inline-flex items-center gap-2">
+              <span className="inline-flex items-center gap-2">
                 <Play className="w-4 h-4 fill-slate-950" />
                 <span>START THE MATCH</span>
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />

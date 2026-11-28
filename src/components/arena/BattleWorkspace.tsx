@@ -21,11 +21,12 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react';
-import { EditorTab, formatClock, getVisibleWebTabs, isWebArenaQuestion } from './arenaTypes';
+import { EditorTab, GAME_PROTOCOLS, formatClock, getVisibleWebTabs, isWebArenaQuestion } from './arenaTypes';
 import { buildWebPreviewDoc, FOG_SYNTAX_LINES } from './arenaHelpers';
 import { EditorHintItem, getEditorHints } from './editorSnippets';
 import { useArenaEngine } from './useArenaEngine';
 import { useResizableSplit } from './useResizableSplit';
+import { ArenaBattle3DCanvas } from './ArenaBattle3DCanvas';
 import { SparkExplainErrorButton } from '@/components/spark/SparkExplainErrorButton';
 
 interface BattleWorkspaceProps {
@@ -157,6 +158,9 @@ export function BattleWorkspace({ engine }: BattleWorkspaceProps) {
   const linesCount = Math.max(14, activeBuffer.split('\n').length);
   const yourPct = Math.min(100, Math.round((engine.userTestsPassed / Math.max(1, engine.totalTests)) * 100));
   const rivalPct = Math.min(100, Math.round((engine.rivalTestsPassed / Math.max(1, engine.totalTests)) * 100));
+  const activeProto = GAME_PROTOCOLS.find((p) => p.id === engine.gameProtocol) || GAME_PROTOCOLS[0];
+  const empActive = Date.now() < engine.empActiveUntil;
+  const stealthActive = Date.now() < engine.stealthActiveUntil;
 
   const targetDoc = useMemo(
     () =>
@@ -193,6 +197,12 @@ export function BattleWorkspace({ engine }: BattleWorkspaceProps) {
       {/* Minimal 48px Top Combat HUD */}
       <header className="h-12 shrink-0 px-3 sm:px-4 border-b border-white/10 bg-[#080B12]/95 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
+          <div
+            style={{ clipPath: 'polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%)' }}
+            className="px-2.5 py-1 bg-[#111622] border border-white/15 font-mono text-[10px] font-black tracking-wider shrink-0"
+          >
+            <span style={{ color: activeProto.accentHex }}>{activeProto.name}</span>
+          </div>
           <div className="px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/15 font-mono text-[11px] font-bold tracking-wider truncate">
             <span className="text-white">KOLLΛBRIX</span>
             <span className="text-slate-500 mx-1.5">/</span>
@@ -791,16 +801,119 @@ export function BattleWorkspace({ engine }: BattleWorkspaceProps) {
           </div>
         </div>
 
-        {/* RIGHT PANE: Live Rival Monitor (Fog of War) */}
+        {/* RIGHT PANE: Live 3D Arena Core (Blender PBR) + Protocol Objectives + Rival Monitor */}
         <section
           style={{ '--pane-w': `${split.widths.rightPct}%` } as React.CSSProperties}
-          className="w-full lg:w-[var(--pane-w)] shrink-0 min-h-[240px] lg:min-h-0 rounded-2xl bg-[#0A0E17] border border-white/10 flex flex-col overflow-hidden"
+          className="w-full lg:w-[var(--pane-w)] shrink-0 min-h-[260px] lg:min-h-0 rounded-2xl bg-[#0A0E17] border border-white/10 flex flex-col overflow-hidden"
         >
-          <div className="px-3.5 py-2 border-b border-white/10 text-[11px] font-mono font-bold text-slate-400 uppercase tracking-wider truncate">
-            Live Rival Monitor (Fog of War)
+          <div className="px-3.5 py-2 border-b border-white/10 text-[10px] font-mono font-black uppercase tracking-wider flex items-center justify-between">
+            <span style={{ color: activeProto.accentHex }}>{activeProto.name} · 3D LIVE</span>
+            <span className="text-slate-400">YOU {yourPct}% vs {rivalPct}%</span>
           </div>
 
-          <div className="px-3.5 py-2.5 border-b border-white/10 bg-[#060910] flex items-center justify-between gap-2">
+          {/* Live Interactive 3D Blender .glb Combat Viewport */}
+          <div className="relative border-b border-white/10 shrink-0">
+            <ArenaBattle3DCanvas
+              protocol={engine.gameProtocol}
+              yourPct={yourPct}
+              rivalPct={rivalPct}
+              timeLeft={engine.timeLeft}
+              timeLimit={engine.timeLimit}
+              empActive={empActive}
+              stealthActive={stealthActive}
+            />
+            <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/70 border border-white/15 font-mono text-[9px] text-zinc-300 backdrop-blur-md">
+              {engine.gameProtocol === 'breach'
+                ? yourPct >= 100
+                  ? '⚡ SPIKE ARMED · SUBMIT TO DETONATE'
+                  : `VAULT RINGS: ${yourPct >= 100 ? 3 : yourPct >= 60 ? 2 : yourPct >= 25 ? 1 : 0}/3 CRACKED`
+                : engine.gameProtocol === 'deadzone'
+                  ? yourPct >= rivalPct
+                    ? '🟢 INSIDE SAFE HIGH-GROUND'
+                    : '🔴 STORM CLOSING — PASS TESTS!'
+                  : `TITAN FORGE: ${yourPct >= 100 ? '4/4 OVERDRIVE' : yourPct >= 80 ? '3/4 CANNONS' : yourPct >= 50 ? '2/4 ARMOR' : yourPct >= 20 ? '1/4 CORE' : '0/4 CHASSIS'}`}
+            </div>
+          </div>
+
+          {/* Protocol Interactive HUD Strip */}
+          {engine.gameProtocol === 'breach' && (
+            <div className="px-3 py-2 border-b border-white/10 bg-[#060910] grid grid-cols-3 gap-1.5 text-[9px] font-mono">
+              {[
+                { label: 'RING 01', on: yourPct >= 25 },
+                { label: 'RING 02', on: yourPct >= 60 },
+                { label: 'SPIKE', on: yourPct >= 100 },
+              ].map((step) => (
+                <div
+                  key={step.label}
+                  className={`px-2 py-1 rounded border text-center font-bold ${
+                    step.on
+                      ? 'bg-cyan-500/15 border-cyan-400/50 text-cyan-300'
+                      : 'bg-rose-950/30 border-rose-500/25 text-rose-300/70'
+                  }`}
+                >
+                  {step.on ? '🔓 ' : '🔒 '}
+                  {step.label}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {engine.gameProtocol === 'deadzone' && (
+            <div className="px-3 py-2 border-b border-white/10 bg-[#060910] grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                disabled={engine.empUsed || engine.userTestsPassed < 1}
+                onClick={engine.activateEmpDrop}
+                className={`px-2 py-1.5 rounded border font-mono text-[10px] font-bold transition-all cursor-pointer ${
+                  engine.empUsed
+                    ? 'bg-white/[0.02] border-white/10 text-zinc-600 cursor-not-allowed'
+                    : engine.userTestsPassed >= 1
+                      ? 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-400/50 text-amber-300'
+                      : 'bg-white/[0.03] border-white/10 text-zinc-500 cursor-not-allowed'
+                }`}
+              >
+                {engine.empUsed ? '⚡ EMP USED' : engine.userTestsPassed >= 1 ? '⚡ EMP JAM (READY)' : '🔒 EMP (Pass 1)'}
+              </button>
+              <button
+                type="button"
+                disabled={engine.stealthUsed || engine.userTestsPassed < 1}
+                onClick={engine.activateStealthDrop}
+                className={`px-2 py-1.5 rounded border font-mono text-[10px] font-bold transition-all cursor-pointer ${
+                  engine.stealthUsed
+                    ? 'bg-white/[0.02] border-white/10 text-zinc-600 cursor-not-allowed'
+                    : engine.userTestsPassed >= 1
+                      ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-400/50 text-emerald-300'
+                      : 'bg-white/[0.03] border-white/10 text-zinc-500 cursor-not-allowed'
+                }`}
+              >
+                {engine.stealthUsed ? '🕶️ CLOAK USED' : engine.userTestsPassed >= 1 ? '🕶️ STEALTH (READY)' : '🔒 CLOAK (Pass 1)'}
+              </button>
+            </div>
+          )}
+
+          {engine.gameProtocol === 'titan_forge' && (
+            <div className="px-3 py-2 border-b border-white/10 bg-[#060910] grid grid-cols-4 gap-1 text-[9px] font-mono">
+              {[
+                { label: 'CORE', on: yourPct >= 20 },
+                { label: 'ARMOR', on: yourPct >= 50 },
+                { label: 'CANNON', on: yourPct >= 80 },
+                { label: 'MAX', on: yourPct >= 100 },
+              ].map((mod) => (
+                <div
+                  key={mod.label}
+                  className={`px-1.5 py-1 rounded border text-center font-bold ${
+                    mod.on
+                      ? 'bg-sky-500/15 border-sky-400/50 text-sky-300'
+                      : 'bg-white/[0.02] border-white/10 text-zinc-600'
+                  }`}
+                >
+                  {mod.label}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="px-3.5 py-2 border-b border-white/10 bg-[#060910] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <div className="w-7 h-7 rounded-lg bg-slate-800 border border-white/15 flex items-center justify-center text-sm shrink-0">
                 {engine.rivalProfile.avatarEmoji}
@@ -812,12 +925,16 @@ export function BattleWorkspace({ engine }: BattleWorkspaceProps) {
                 </div>
               </div>
             </div>
-            <span className="px-2 py-0.5 rounded-md bg-emerald-950/60 border border-emerald-500/40 text-[10px] font-mono font-bold text-emerald-400 shrink-0">
-              ● {engine.rivalActivityText}
+            <span className={`px-2 py-0.5 rounded-md border text-[10px] font-mono font-bold shrink-0 ${
+              empActive
+                ? 'bg-amber-950/60 border-amber-500/40 text-amber-300 animate-pulse'
+                : 'bg-emerald-950/60 border-emerald-500/40 text-emerald-400'
+            }`}>
+              ● {empActive ? 'EMP JAMMED' : engine.rivalActivityText}
             </span>
           </div>
 
-          <div className="relative flex-1 min-h-0 p-3.5 bg-[#05080E] overflow-hidden select-none">
+          <div className={`relative flex-1 min-h-0 p-3.5 bg-[#05080E] overflow-hidden select-none ${empActive ? 'opacity-40 blur-[2px] transition-all' : ''}`}>
             <div className="space-y-2.5">
               {FOG_SYNTAX_LINES.map((tokens, rowIdx) => {
                 const isActiveLine = rowIdx + 1 <= engine.rivalLine;

@@ -2,7 +2,48 @@ import { ArenaCategory, DuelQuestion, DEFAULT_ARENA_QUESTIONS } from '@/types/ar
 
 export type ArenaStage = 'lobby' | 'room' | 'faceoff' | 'battle' | 'results';
 export type CombatModeId = 'blitz' | 'bug_hunt' | 'web_clash' | 'custom';
+export type GameProtocolId = 'breach' | 'deadzone' | 'titan_forge';
 export type MatchFormat = 'single';
+
+export interface GameProtocolMeta {
+  id: GameProtocolId;
+  name: string;
+  badge: string;
+  accentHex: string;
+  tagline: string;
+  rule: string;
+  modelPath: string;
+}
+
+export const GAME_PROTOCOLS: GameProtocolMeta[] = [
+  {
+    id: 'breach',
+    name: 'PROTOCOL: BREACH',
+    badge: 'SPIKE VAULT · VALORANT STYLE',
+    accentHex: '#FF4655',
+    tagline: 'Crack all 3 laser rings to Plant the Spike before your rival breaches the Core.',
+    rule: 'Each passed testcase shatters a 3D Vault firewall ring; 100% arms the Spike.',
+    modelPath: '/models/ka-breach-vault.glb',
+  },
+  {
+    id: 'deadzone',
+    name: 'DEADZONE',
+    badge: 'CLOSING ZONE · BGMI STYLE',
+    accentHex: '#10B981',
+    tagline: 'Out-code the shrinking Crimson Storm and trigger EMP or Stealth tactical drops.',
+    rule: 'Passing tests secures High-Ground and unlocks EMP Jam + Stealth abilities.',
+    modelPath: '/models/ka-deadzone-beacon.glb',
+  },
+  {
+    id: 'titan_forge',
+    name: 'TITAN FORGE',
+    badge: '3D MECH ARMORY · FINISHER',
+    accentHex: '#00F0FF',
+    tagline: 'Forge your Blender 3D Mech armor & orbital cannons live with every passing test.',
+    rule: 'Reactor Core → Armor Pauldrons → Twin Cannons snap online as testcases pass.',
+    modelPath: '/models/ka-titan-mech.glb',
+  },
+];
 export type EditorTab = 'html' | 'css' | 'js' | 'python' | 'java' | 'cpp';
 export type AlgoLanguage = 'python' | 'cpp' | 'java';
 export type StackLanguage = AlgoLanguage | 'web';

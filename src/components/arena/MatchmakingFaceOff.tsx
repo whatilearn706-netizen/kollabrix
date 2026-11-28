@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { ArrowLeft, Check, Copy, Loader2, Play, Radio, Share2, Swords } from 'lucide-react';
 import { useArenaEngine } from './useArenaEngine';
+import { GAME_PROTOCOLS } from './arenaTypes';
 import { AVATAR_CLASS_META, ColoredMechBadge } from './ArenaIdentitySetupModal';
 
 interface MatchmakingFaceOffProps {
@@ -123,6 +124,7 @@ export function MatchmakingFaceOff({ engine }: MatchmakingFaceOffProps) {
 
   // Stage 2: Face-Off VS Screen + Hardware Countdown
   const isLocked = engine.faceOffStatus !== 'scanning';
+  const activeProto = GAME_PROTOCOLS.find((p) => p.id === engine.gameProtocol) || GAME_PROTOCOLS[0];
 
   return (
     <div className="relative z-10 min-h-screen w-full flex items-center justify-center p-4 sm:p-6 bg-[#03050C]/85 backdrop-blur-xl">
@@ -130,13 +132,25 @@ export function MatchmakingFaceOff({ engine }: MatchmakingFaceOffProps) {
         <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-sky-400 via-amber-400 to-rose-500" />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="px-3.5 py-1 rounded-full bg-sky-500/15 border border-sky-400/35 font-mono text-[10px] font-black uppercase tracking-[0.2em] text-sky-200">
-            KΛ ARENA &bull; {engine.activeQuestion.title.toUpperCase()}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              style={{ clipPath: 'polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%)', borderColor: `${activeProto.accentHex}60` }}
+              className="px-3.5 py-1 bg-[#111622] border font-mono text-[10px] font-black uppercase tracking-[0.2em]"
+            >
+              <span style={{ color: activeProto.accentHex }}>{activeProto.name}</span>
+            </span>
+            <span className="px-3.5 py-1 rounded-full bg-sky-500/15 border border-sky-400/35 font-mono text-[10px] font-black uppercase tracking-[0.2em] text-sky-200">
+              {engine.activeQuestion.title.toUpperCase()}
+            </span>
+          </div>
           <span className="px-3 py-1 rounded-full bg-white/[0.05] border border-white/10 font-mono text-xs text-slate-300">
             STAKES: <strong className="text-emerald-400">+24 ELO</strong> / <strong className="text-rose-400">-14 ELO</strong>
           </span>
         </div>
+
+        <p className="text-center font-mono text-[11px] text-slate-400 -mt-3">
+          {activeProto.rule}
+        </p>
 
         {/* BGMI / Street-Fighter Split-Screen VS Clash */}
         <div className="grid grid-cols-1 md:grid-cols-11 gap-4 items-center">

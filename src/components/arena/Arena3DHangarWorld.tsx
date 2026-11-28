@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { buildCyberDuelist3D } from './Arena3DHangarCharacter';
@@ -416,6 +417,22 @@ export function Arena3DHangarWorld({
       const embers = new THREE.Points(emberGeo, emberMat);
       scene.add(embers);
 
+      // Load Blender 5.3.0 Gunmetal PBR Championship Pedestal (.glb)
+      const pedestalLoader = new GLTFLoader();
+      let pedestalDisposed = false;
+      pedestalLoader.load(
+        '/models/ka-trophy-pedestal.glb',
+        (gltf) => {
+          if (pedestalDisposed) return;
+          const ped = gltf.scene;
+          ped.scale.setScalar(0.86);
+          ped.position.set(0, 0.01, 0);
+          scene.add(ped);
+        },
+        undefined,
+        () => {}
+      );
+
       // --- CENTER 3D FLOATING HOLOGRAPHIC PROFILE TABLET ---
       const duelist = buildCyberDuelist3D(avatarIdRef.current, profileSnapshotRef.current);
       duelistInstanceRef.current = duelist;
@@ -501,6 +518,7 @@ export function Arena3DHangarWorld({
       rafId = requestAnimationFrame(animate);
 
       return () => {
+        pedestalDisposed = true;
         cancelAnimationFrame(rafId);
         window.removeEventListener('pointerdown', onPointerDown);
         window.removeEventListener('pointermove', onPointerMove);
