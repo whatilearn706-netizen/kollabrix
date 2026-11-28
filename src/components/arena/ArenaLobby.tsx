@@ -1,18 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
-import {
-  ArrowRight,
-  Play,
-  Users,
-} from 'lucide-react';
-import { playBattleSlamSound } from '@/lib/arena/soundEffects';
+import React, { useEffect, useState } from 'react';
 import { useArenaEngine } from './useArenaEngine';
 import { ArenaIdentitySetupModal } from './ArenaIdentitySetupModal';
 import { Arena3DHangarWorld } from './Arena3DHangarWorld';
-import { ArenaLeftWing, ArenaRightWing } from './ArenaLobbyWings';
+import { ArenaLeftOpsRail } from './ArenaLeftOpsRail';
+import { ArenaRightFriendsWing, InvitedFriendStage } from './ArenaRightFriendsWing';
 import { ArenaMatchPortalModal } from './ArenaMatchPortalModal';
 import { ArenaTopHudBar } from './ArenaTopHudBar';
+import { ArenaBottomDock } from './ArenaBottomDock';
 
 type Engine = ReturnType<typeof useArenaEngine>;
 
@@ -21,29 +17,54 @@ interface ArenaLobbyProps {
   onOpenJoinModal: () => void;
 }
 
-const MODE_LABELS: Record<string, string> = {
-  blitz: '1v1 Quick Blitz',
-  bug_hunt: '60s Bug Hunt',
-  web_clash: 'Web Pixel Clash',
-  custom: 'Custom Room',
-};
-
 /**
  * Stage 1: Full-Viewport Kollabrix 3D Dark-Luxury Esports Lobby.
- * Clean uncluttered center floor underneath the 3D Ganker Mech (per user's red markups),
- * with Create Match -> Start The Match + Join Room cleanly anchored at the bottom.
+ * Anchors HUD cleanly in the 4 outer corners so the center Neon Portal, wet floor reflection,
+ * and solo/duo Mixamo Warriors take full visual center stage.
  */
 export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
   const [showIdentityModal, setShowIdentityModal] = useState(false);
   const [showMatchPortal, setShowMatchPortal] = useState(false);
-  const [matchConfigured, setMatchConfigured] = useState(false);
+  const [matchConfigured] = useState(false);
+  const [invitedFriend, setInvitedFriend] = useState<InvitedFriendStage | null>(null);
+  const [stageNotice, setStageNotice] = useState<string | null>(null);
 
   const needsFirstSetup = !engine.hasCompletedIdentitySetup;
-  const isCustomMode = engine.combatMode === 'custom';
+
+  // Automatically reflect ?invite=<friend> URL invite onto the 3D Neon Stage so both players see each other
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const inviter = new URLSearchParams(window.location.search).get('invite');
+    if (inviter && inviter.trim()) {
+      const cleanName = inviter.trim().slice(0, 28);
+      setInvitedFriend({
+        id: `invite-${cleanName.toLowerCase()}`,
+        name: cleanName,
+        college: '1v1 Squad Challenge',
+        elo: 1200,
+        avatarId: 'sentinel',
+      });
+      setStageNotice(`⚡ Joined ${cleanName}'s 1v1 Neon Stage — ready for battle!`);
+    }
+  }, []);
+
+  // Also sync any live human contender joining roomData onto the 3D Neon Stage
+  useEffect(() => {
+    const opp = engine.roomData?.omegaPlayers?.find((p: any) => p.id !== 'bot-rival');
+    if (opp?.name) {
+      setInvitedFriend({
+        id: opp.id || opp.name,
+        name: opp.name,
+        college: 'Live Room Rival',
+        elo: 1200,
+        avatarId: 'ronin',
+      });
+    }
+  }, [engine.roomData]);
 
   return (
     <div className="relative z-10 min-h-screen w-full flex flex-col justify-between p-4 sm:p-6 lg:px-8 overflow-hidden pointer-events-none">
-      {/* FULL-SCREEN INTERACTIVE 3D NEON STAGE & HERO WARRIOR */}
+      {/* FULL-SCREEN INTERACTIVE 3D NEON STAGE + SOLO/DUO MIXAMO WARRIORS */}
       <div className="pointer-events-auto">
         <Arena3DHangarWorld
           avatarId={engine.selectedAvatarId}
@@ -58,10 +79,15 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
           winStreak={engine.stats.winStreak}
           teamSize={engine.teamSize}
           paused={showMatchPortal || showIdentityModal || needsFirstSetup}
+          friendPartner={
+            invitedFriend
+              ? { id: invitedFriend.id, name: invitedFriend.name, avatarId: invitedFriend.avatarId }
+              : null
+          }
         />
       </div>
 
-      {/* TOP HUD BAR: Combatant Plate + Currencies + Utility Icons */}
+      {/* #1 TOP HUD BAR: Combatant Plate + Currencies + Utility/Exit Icons */}
       <ArenaTopHudBar
         engine={engine}
         onOpenIdentity={() => setShowIdentityModal(true)}
@@ -79,90 +105,44 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
         </div>
       </div>
 
-      {/* OUTER HUD WINGS */}
+      {/* #2 & #3 OUTER HUD WINGS: Far-Left Ops Rail + Far-Right Friends/Top 5 Strip */}
       <main className="relative z-20 w-full max-w-[1520px] mx-auto flex-1 flex items-center justify-between gap-4 my-auto py-2">
-        <ArenaLeftWing engine={engine} onOpenIdentity={() => setShowIdentityModal(true)} />
-        <div className="flex-1" />
-        <ArenaRightWing engine={engine} />
-      </main>
+        <ArenaLeftOpsRail engine={engine} />
 
-      {/* BOTTOM ACTION DOCK: Clean Uncluttered DEPLOY / PLAY + Join Room */}
-      <div className="relative z-20 w-full max-w-[1520px] mx-auto flex flex-col items-center justify-center gap-3 pb-1 pointer-events-auto">
-        {engine.lobbyNotice && (
-          <div className="px-4 py-2 rounded-xl bg-amber-950/85 border border-amber-500/40 text-xs font-mono text-amber-200 backdrop-blur-xl">
-            {engine.lobbyNotice}
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          {!matchConfigured ? (
-            <button
-              id="create-match-btn"
-              type="button"
-              disabled={engine.usernameStatus === 'taken'}
-              onClick={() => {
-                if (engine.audioEnabled) playBattleSlamSound();
-                setShowMatchPortal(true);
-              }}
-              style={{
-                clipPath: 'polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%)',
-              }}
-              className="group relative px-10 sm:px-12 py-3.5 bg-gradient-to-r from-[#FF4655] via-[#F97316] to-[#F59E0B] text-slate-950 font-mono text-sm sm:text-base font-black uppercase tracking-[0.18em] flex items-center justify-center gap-2.5 shadow-[0_0_36px_rgba(255,70,85,0.45)] hover:shadow-[0_0_52px_rgba(255,70,85,0.7)] active:translate-y-[2px] hover:scale-[1.03] transition-all cursor-pointer disabled:opacity-50"
-            >
-              <span className="inline-flex items-center gap-2">
-                <Play className="w-4 h-4 fill-slate-950" />
-                <span>DEPLOY / PLAY</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+        {/* Subtle Dual-Warrior Stage Tag when a Friend steps beside you */}
+        <div className="flex-1 flex flex-col items-center justify-end pb-4 self-stretch">
+          {invitedFriend && (
+            <div className="inline-flex items-center gap-3 px-4 py-1.5 rounded-full bg-[#090714]/88 border border-fuchsia-400/40 backdrop-blur-xl shadow-[0_0_24px_rgba(217,70,239,0.25)]">
+              <span className="font-mono text-[10px] font-black text-cyan-300">
+                {engine.playerName}
               </span>
-            </button>
-          ) : (
-            <button
-              id="start-match-btn"
-              type="button"
-              disabled={engine.usernameStatus === 'taken'}
-              onClick={() => {
-                if (engine.audioEnabled) playBattleSlamSound();
-                if (isCustomMode) engine.createCustomRoom();
-                else engine.launchInstantMatch(false);
-              }}
-              style={{
-                clipPath: 'polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%)',
-              }}
-              className="group relative px-10 sm:px-12 py-3.5 bg-gradient-to-r from-[#FF4655] via-[#F97316] to-[#F59E0B] text-slate-950 font-mono text-sm sm:text-base font-black uppercase tracking-[0.18em] flex items-center justify-center gap-2.5 shadow-[0_0_36px_rgba(255,70,85,0.45)] hover:shadow-[0_0_52px_rgba(255,70,85,0.7)] active:translate-y-[2px] hover:scale-[1.03] transition-all cursor-pointer disabled:opacity-50"
-            >
-              <span className="inline-flex items-center gap-2">
-                <Play className="w-4 h-4 fill-slate-950" />
-                <span>START THE MATCH</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+              <span className="font-mono text-[9px] font-black text-fuchsia-400">VS</span>
+              <span className="font-mono text-[10px] font-black text-white">
+                {invitedFriend.name}
               </span>
-            </button>
+            </div>
           )}
-
-          <button
-            type="button"
-            onClick={onOpenJoinModal}
-            className="px-5 py-3.5 rounded-xl bg-[#070A12]/90 hover:bg-white/[0.12] border border-white/15 text-xs font-mono font-bold text-zinc-200 hover:text-white flex items-center gap-2 backdrop-blur-xl cursor-pointer transition-all"
-          >
-            <Users className="w-3.5 h-3.5 text-amber-300" />
-            <span>Join Room</span>
-          </button>
         </div>
 
-        {engine.isGuest && (
-          <p className="px-3.5 py-1 rounded-full bg-[#070A12]/85 border border-white/10 backdrop-blur-md text-[10px] font-mono text-zinc-300 text-center">
-            Guest Preview &bull; Random ID &amp; ELO reset on tab switch or exit.{' '}
-            <button
-              type="button"
-              onClick={engine.openAuthForArena}
-              className="text-white underline underline-offset-2 hover:text-amber-200 cursor-pointer"
-            >
-              Sign in to save everything
-            </button>
-          </p>
-        )}
-      </div>
+        <ArenaRightFriendsWing
+          engine={engine}
+          invitedFriend={invitedFriend}
+          onInviteFriend={setInvitedFriend}
+          onNotify={setStageNotice}
+        />
+      </main>
 
-      {/* Theme-Matched Radial Card Match Selector */}
+      {/* #4 & #5 BOTTOM DOCKS: Left Feed/Loadout + Right Mode Pod/Deploy CTA */}
+      <ArenaBottomDock
+        engine={engine}
+        matchConfigured={matchConfigured}
+        invitedFriend={invitedFriend}
+        stageNotice={stageNotice}
+        onOpenMatchPortal={() => setShowMatchPortal(true)}
+        onOpenJoinModal={onOpenJoinModal}
+      />
+
+      {/* Mode & Stack Selector Modal */}
       {showMatchPortal && (
         <div className="pointer-events-auto">
           <ArenaMatchPortalModal
@@ -181,7 +161,7 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
         </div>
       )}
 
-      {/* First-Time Onboarding Gate OR Manual Profile Editor */}
+      {/* First-Time Onboarding Gate OR Profile Editor */}
       {(needsFirstSetup || showIdentityModal) && (
         <div className="pointer-events-auto">
           <ArenaIdentitySetupModal
