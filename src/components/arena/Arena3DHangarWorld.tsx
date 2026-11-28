@@ -28,10 +28,10 @@ interface Arena3DHangarWorldProps {
  */
 function buildDarkNeonPMREM(pmrem: THREE.PMREMGenerator): THREE.WebGLRenderTarget {
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x020107);
+  envScene.background = new THREE.Color(0x090418);
 
-  const stripGeo = new THREE.PlaneGeometry(6, 1.2);
-  const magMat = new THREE.MeshBasicMaterial({ color: 0xe11d95, side: THREE.DoubleSide });
+  const stripGeo = new THREE.PlaneGeometry(6, 1.6);
+  const magMat = new THREE.MeshBasicMaterial({ color: 0xec4899, side: THREE.DoubleSide });
   const magStrip = new THREE.Mesh(stripGeo, magMat);
   magStrip.position.set(-4.5, 2.5, -2.0);
   magStrip.lookAt(0, 1.5, 0);
@@ -43,8 +43,15 @@ function buildDarkNeonPMREM(pmrem: THREE.PMREMGenerator): THREE.WebGLRenderTarge
   cyanStrip.lookAt(0, 1.5, 0);
   envScene.add(cyanStrip);
 
-  const topMat = new THREE.MeshBasicMaterial({ color: 0x3b0764, side: THREE.DoubleSide });
-  const topStrip = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), topMat);
+  // Subtle front-top studio rim strip so sculpted armor & helmet visor catch crisp metallic highlights
+  const keyMat = new THREE.MeshBasicMaterial({ color: 0x4338ca, side: THREE.DoubleSide });
+  const keyStrip = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.2), keyMat);
+  keyStrip.position.set(0, 4.8, 4.2);
+  keyStrip.lookAt(0, 1.2, 0);
+  envScene.add(keyStrip);
+
+  const topMat = new THREE.MeshBasicMaterial({ color: 0x2e1065, side: THREE.DoubleSide });
+  const topStrip = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), topMat);
   topStrip.position.set(0, 5.5, 0);
   topStrip.lookAt(0, 0, 0);
   envScene.add(topStrip);
@@ -53,6 +60,8 @@ function buildDarkNeonPMREM(pmrem: THREE.PMREMGenerator): THREE.WebGLRenderTarge
   stripGeo.dispose();
   magMat.dispose();
   cyanMat.dispose();
+  keyStrip.geometry.dispose();
+  keyMat.dispose();
   topStrip.geometry.dispose();
   topMat.dispose();
   return rt;
@@ -93,8 +102,8 @@ export function Arena3DHangarWorld({
       const height = container.clientHeight || window.innerHeight;
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x020106);
-      scene.fog = new THREE.FogExp2(0x04010a, 0.068);
+      scene.background = new THREE.Color(0x03010a);
+      scene.fog = new THREE.FogExp2(0x05020f, 0.042);
 
       const camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 140);
       camera.position.set(0, 1.82, 5.45);
@@ -104,7 +113,7 @@ export function Arena3DHangarWorld({
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.setSize(width, height);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.05;
+      renderer.toneMappingExposure = 1.1;
       container.appendChild(renderer.domElement);
 
       pmrem = new THREE.PMREMGenerator(renderer);
@@ -122,39 +131,44 @@ export function Arena3DHangarWorld({
         return m;
       };
 
-      // --- DARK NEON PORTAL & FOCUSED HERO LIGHTING ---
-      scene.add(new THREE.HemisphereLight(0x3b0764, 0x020106, 0.3));
+      // --- DARK NEON PORTAL & FOCUSED HERO STUDIO LIGHTING ---
+      scene.add(new THREE.HemisphereLight(0x6d28d9, 0x05020d, 0.55));
 
       const heroRoot = new THREE.Group();
       heroRoot.position.set(0, 0, -0.55);
       scene.add(heroRoot);
 
-      // Tight spotlight focused on the Mixamo Warrior so background pillars stay rich dark obsidian
-      const heroSpot = new THREE.SpotLight(0xe2e8f0, 16.0, 12, Math.PI / 8, 0.72, 1.4);
-      heroSpot.position.set(-1.1, 5.2, 3.8);
+      // Tight studio key spotlight so every sculpted armor plate & leg reads clearly against the dark ring
+      const heroSpot = new THREE.SpotLight(0xf1f5f9, 22.0, 13, Math.PI / 6.5, 0.65, 1.2);
+      heroSpot.position.set(-1.3, 5.4, 4.2);
       heroSpot.target = heroRoot;
       scene.add(heroSpot);
 
-      // Matching left-magenta & right-blue portal lights illuminating pillars & wet floor like Sketchfab Neon Stage
-      const ringLeftPink = new THREE.PointLight(0xe11d95, 24.0, 14, 1.35);
-      ringLeftPink.position.set(-1.55, 2.25, -3.15);
-      scene.add(ringLeftPink);
+      // Soft front fill for helmet & thigh contours + dual neon rim lights matching portal ring sides
+      const heroKeyFill = new THREE.PointLight(0xe0e7ff, 7.5, 8.5, 1.4);
+      heroKeyFill.position.set(0.8, 2.1, 2.4);
+      scene.add(heroKeyFill);
 
-      const ringRightBlue = new THREE.PointLight(0x0284c7, 24.0, 14, 1.35);
-      ringRightBlue.position.set(1.55, 2.25, -3.15);
-      scene.add(ringRightBlue);
-
-      const floorPoolGlow = new THREE.PointLight(0x9333ea, 14.0, 9.5, 1.5);
-      floorPoolGlow.position.set(0, 0.85, -2.0);
-      scene.add(floorPoolGlow);
-
-      const heroRimLight = new THREE.PointLight(0xec4899, 7.5, 9);
-      heroRimLight.position.set(-1.9, 2.5, -1.7);
+      const heroRimLight = new THREE.PointLight(0xf43f8e, 14.0, 8.5, 1.4);
+      heroRimLight.position.set(-1.6, 2.1, -1.6);
       scene.add(heroRimLight);
 
-      const heroFillLight = new THREE.PointLight(0x38bdf8, 5.5, 9);
-      heroFillLight.position.set(1.8, 2.3, 1.9);
+      const heroFillLight = new THREE.PointLight(0x06b6d4, 14.0, 8.5, 1.4);
+      heroFillLight.position.set(1.6, 2.1, -1.6);
       scene.add(heroFillLight);
+
+      // Matching left-magenta & right-blue portal lights illuminating dark obsidian crystals & wet floor
+      const ringLeftPink = new THREE.PointLight(0xe11d95, 26.0, 15, 1.3);
+      ringLeftPink.position.set(-1.6, 2.25, -3.15);
+      scene.add(ringLeftPink);
+
+      const ringRightBlue = new THREE.PointLight(0x0284c7, 26.0, 15, 1.3);
+      ringRightBlue.position.set(1.6, 2.25, -3.15);
+      scene.add(ringRightBlue);
+
+      const floorPoolGlow = new THREE.PointLight(0x9333ea, 16.0, 10.5, 1.45);
+      floorPoolGlow.position.set(0, 0.9, -2.0);
+      scene.add(floorPoolGlow);
 
       // Subtle dark violet/cyan floating dust motes in the portal beam
       const emberCount = 70;
@@ -190,8 +204,9 @@ export function Arena3DHangarWorld({
 
       const applyHeroSkin = (skinId: string) => {
         const pal = AVATAR_3D_PALETTES[skinId] || AVATAR_3D_PALETTES.walker;
-        heroFillLight.color.setHex(pal.visorGlow);
+        heroKeyFill.color.setHex(pal.accentTrim);
         if (!heroScene) return;
+        const liftedArmor = new THREE.Color(pal.armorMain).lerp(new THREE.Color(0x94a3b8), 0.16);
         heroScene.traverse((child) => {
           const mesh = child as THREE.Mesh;
           if (!mesh.isMesh || !mesh.material) return;
@@ -200,22 +215,27 @@ export function Arena3DHangarWorld({
           for (const rawMat of matsArr) {
             const mat = rawMat as THREE.MeshStandardMaterial;
             if (n.includes('joint') || n.includes('visor') || n.includes('glow')) {
+              // Dark carbon under-suit with controlled saturated neon energy glow (zero white blowout)
               mat.color?.setHex(pal.armorDark);
               mat.emissive?.setHex(pal.visorGlow);
-              mat.emissiveIntensity = 1.25;
-              mat.metalness = 0.82;
-              mat.roughness = 0.26;
+              mat.emissiveIntensity = 0.28;
+              mat.metalness = 0.42;
+              mat.roughness = 0.46;
             } else {
-              mat.color?.setHex(pal.armorMain);
-              mat.metalness = 0.85;
-              mat.roughness = 0.26;
+              // Outer sculpted satin-titanium armor plates
+              mat.color?.copy(liftedArmor);
+              mat.emissive?.setHex(0x000000);
+              mat.emissiveIntensity = 0;
+              mat.metalness = 0.72;
+              mat.roughness = 0.30;
             }
+            mat.needsUpdate = true;
           }
         });
       };
       applySkinFnRef.current = applyHeroSkin;
 
-      // Full-Screen Dark Neon Stage (Blender 5.3.0) calibrated to Sketchfab's dark purple/obsidian palette
+      // Full-Screen Dark Neon Stage (Blender 5.3.0) calibrated for dark-theme luxury with crisp crystal facets
       gltfLoader.load(
         '/models/neon-stage.glb',
         (gltf) => {
@@ -230,26 +250,26 @@ export function Arena3DHangarWorld({
               if (mat.name === 'Arena_Neon_Ring') {
                 mat.color?.setHex(0x000000);
                 mat.emissive?.setHex(0xffffff);
-                mat.emissiveIntensity = 1.42;
+                mat.emissiveIntensity = 1.48;
                 mat.toneMapped = false;
                 mat.needsUpdate = true;
               } else if (mat.name === 'Arena_Sky_Nebula') {
                 mat.color?.setHex(0x000000);
                 mat.emissive?.setHex(0x6b21a8);
-                mat.emissiveIntensity = 0.24;
+                mat.emissiveIntensity = 0.26;
                 mat.fog = false;
                 mat.needsUpdate = true;
               } else if (mat.name === 'Arena_Obsidian_Pillars') {
-                mat.color?.setHex(0x080510);
-                mat.metalness = 0.36;
-                mat.roughness = 0.48;
+                mat.color?.setHex(0x130e22);
+                mat.metalness = 0.48;
+                mat.roughness = 0.40;
                 mat.needsUpdate = true;
               } else if (mat.name === 'Arena_Wet_Floor') {
-                mat.color?.setHex(0x140b24);
+                mat.color?.setHex(0x18112b);
                 mat.emissive?.setHex(0x000000);
                 mat.emissiveIntensity = 0;
-                mat.metalness = 0.32;
-                mat.roughness = 0.26;
+                mat.metalness = 0.38;
+                mat.roughness = 0.22;
                 mat.needsUpdate = true;
               }
             }
