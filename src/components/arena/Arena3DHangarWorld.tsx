@@ -238,13 +238,13 @@ export function Arena3DHangarWorld({
       };
 
       // --- AAA NEON PORTAL STUDIO LIGHTING ---
-      scene.add(new THREE.HemisphereLight(0xc7d2fe, 0x05030d, 1.0));
+      scene.add(new THREE.HemisphereLight(0xa5b4fc, 0x05030d, 0.85));
 
-      const topKey = new THREE.DirectionalLight(0xf8fafc, 2.0);
+      const topKey = new THREE.DirectionalLight(0xf8fafc, 1.45);
       topKey.position.set(-2.5, 7.5, 6.0);
       scene.add(topKey);
 
-      const frontFill = new THREE.DirectionalLight(0xa5f3fc, 1.1);
+      const frontFill = new THREE.DirectionalLight(0xa5f3fc, 0.9);
       frontFill.position.set(3.0, 3.2, 5.5);
       scene.add(frontFill);
 
@@ -345,12 +345,12 @@ export function Arena3DHangarWorld({
       textures.push(codeHoloTex, statsHoloTex);
 
       const leftHoloGroup = new THREE.Group();
-      leftHoloGroup.position.set(-2.28, 2.02, -2.15);
-      leftHoloGroup.rotation.y = 0.42;
+      leftHoloGroup.position.set(-1.82, 1.85, -1.95);
+      leftHoloGroup.rotation.y = 0.45;
       scene.add(leftHoloGroup);
 
       const leftHoloScreen = new THREE.Mesh(
-        tg(new THREE.PlaneGeometry(1.76, 0.88)),
+        tg(new THREE.PlaneGeometry(1.44, 0.72)),
         tm(
           new THREE.MeshBasicMaterial({
             map: codeHoloTex,
@@ -364,12 +364,12 @@ export function Arena3DHangarWorld({
       leftHoloGroup.add(leftHoloScreen);
 
       const rightHoloGroup = new THREE.Group();
-      rightHoloGroup.position.set(2.28, 2.02, -2.15);
-      rightHoloGroup.rotation.y = -0.42;
+      rightHoloGroup.position.set(1.82, 1.85, -1.95);
+      rightHoloGroup.rotation.y = -0.45;
       scene.add(rightHoloGroup);
 
       const rightHoloScreen = new THREE.Mesh(
-        tg(new THREE.PlaneGeometry(1.76, 0.88)),
+        tg(new THREE.PlaneGeometry(1.44, 0.72)),
         tm(
           new THREE.MeshBasicMaterial({
             map: statsHoloTex,
@@ -578,8 +578,8 @@ export function Arena3DHangarWorld({
           heroMixer.update(delta);
         }
         embers.rotation.y = t * 0.14;
-        leftHoloGroup.position.y = 2.02 + Math.sin(t * 1.3) * 0.04;
-        rightHoloGroup.position.y = 2.02 + Math.cos(t * 1.3) * 0.04;
+        leftHoloGroup.position.y = 1.85 + Math.sin(t * 1.3) * 0.04;
+        rightHoloGroup.position.y = 1.85 + Math.cos(t * 1.3) * 0.04;
 
         camera.position.x += (targetCamX - camera.position.x) * 0.06;
         camera.position.y += (targetCamY - camera.position.y) * 0.06;
