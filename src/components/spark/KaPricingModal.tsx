@@ -255,7 +255,7 @@ export function KaPricingModal({
                 }`}
               >
                 <Zap className="w-3.5 h-3.5 text-blue-300" />
-                <span>+ Pro Refill Packs</span>
+                <span>Power Top-Ups</span>
               </button>
             </div>
           </div>
@@ -275,11 +275,11 @@ export function KaPricingModal({
                   <span className="text-xs text-slate-400 font-medium">per month</span>
                 </div>
                 <p className="text-xs text-slate-400 mt-2">
-                  For individuals and early experimentation
+                  Try KΛ AI free before your next lab or build
                 </p>
 
                 {/* CTA Button placed directly below price/subtitle (Neuraxis style) */}
-                <div className="mt-6 mb-7">
+                <div className="mt-6 mb-6">
                   {isAuth ? (
                     <button
                       type="button"
@@ -299,24 +299,29 @@ export function KaPricingModal({
                 </div>
 
                 {/* Feature Checklist */}
-                <ul className="space-y-3">
-                  <li className="flex items-center gap-2.5 text-xs text-slate-300">
-                    <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span>4 KΛ-1 Fast queries / day</span>
-                  </li>
-                  <li className="flex items-center gap-2.5 text-xs text-slate-300">
-                    <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span>2 Practice IDE Bug Coach hints</span>
-                  </li>
-                  <li className="flex items-center gap-2.5 text-xs text-slate-300">
-                    <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span>Campus Teammates &amp; Hackathons</span>
-                  </li>
-                  <li className="flex items-center gap-2.5 text-xs text-slate-300">
-                    <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span>Access to essential AI tools</span>
-                  </li>
-                </ul>
+                <div className="border-t border-white/[0.08] pt-5 space-y-3">
+                  <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                    What you get
+                  </div>
+                  <ul className="space-y-3">
+                    <li className="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+                      <span>Daily KΛ AI chat — no toggles, just ask</span>
+                    </li>
+                    <li className="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+                      <span>Live Code Canvas with Python &amp; UI preview</span>
+                    </li>
+                    <li className="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+                      <span>Campus Hackathons &amp; Teammate Discovery</span>
+                    </li>
+                    <li className="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+                      <span>Practice IDE hints when you get stuck</span>
+                    </li>
+                  </ul>
+                </div>
               </div>
             </div>
 
@@ -362,11 +367,11 @@ export function KaPricingModal({
                   </span>
                 </div>
                 <p className="text-xs text-blue-200/80 mt-2">
-                  For professionals and growing developers
+                  Your 24/7 Senior Engineer for placements, startups &amp; finals
                 </p>
 
                 {/* CTA Button directly below price/subtitle (Neuraxis style) */}
-                <div className="mt-6 mb-7">
+                <div className="mt-6 mb-6">
                   <button
                     type="button"
                     disabled={loadingPlan === proBilling}
@@ -379,27 +384,31 @@ export function KaPricingModal({
                 </div>
 
                 {/* Feature Checklist */}
-                {/* Feature Checklist */}
-                <ul className="space-y-3">
-                  <li className="flex items-center gap-2.5 text-xs text-white font-medium">
-                    <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0" />
-                    <span>
-                      <strong>{proBilling === 'pro_monthly' ? '40' : '240'} Genuine KΛ-Pro</strong> Reasoning Audits
-                    </span>
-                  </li>
-                  <li className="flex items-center gap-2.5 text-xs text-white font-medium">
-                    <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0" />
-                    <span>50 KΛ-1 Fast queries / day sitewide</span>
-                  </li>
-                  <li className="flex items-center gap-2.5 text-xs text-white font-medium">
-                    <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0" />
-                    <span>AI 3-Judge Roast &amp; Verified Builder Passport</span>
-                  </li>
-                  <li className="flex items-center gap-2.5 text-xs text-white font-medium">
-                    <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0" />
-                    <span>1-Click PDF exports + Priority Boost</span>
-                  </li>
-                </ul>
+                <div className="border-t border-blue-400/20 pt-5 space-y-3">
+                  <div className="text-[10px] font-bold uppercase tracking-widest text-blue-300">
+                    Everything in Starter, plus
+                  </div>
+                  <ul className="space-y-3">
+                    <li className="flex items-start gap-2.5 text-xs text-white font-medium leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+                      <span>
+                        <strong>Full-Power Auto Brain</strong> — deep reasoning &amp; live web search automatically
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5 text-xs text-white font-medium leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+                      <span>Upload sketches or Figma UI → instant SQL + working React app</span>
+                    </li>
+                    <li className="flex items-start gap-2.5 text-xs text-white font-medium leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+                      <span>AI 3-Judge Roast &amp; 1-Click .pptx Pitch Deck Generator</span>
+                    </li>
+                    <li className="flex items-start gap-2.5 text-xs text-white font-medium leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+                      <span>Personal Builder Memory, PDF exports &amp; Priority Squad Boost</span>
+                    </li>
+                  </ul>
+                </div>
               </div>
             </div>
 
@@ -412,11 +421,11 @@ export function KaPricingModal({
                   <span className="text-xs text-slate-400 font-medium">per 7 days</span>
                 </div>
                 <p className="text-xs text-slate-400 mt-2">
-                  For hackathon weekend &amp; sprint builds
+                  Built for 48-hour hackathons when every minute counts
                 </p>
 
                 {/* CTA Button directly below price/subtitle (Neuraxis style) */}
-                <div className="mt-6 mb-7">
+                <div className="mt-6 mb-6">
                   <button
                     type="button"
                     disabled={loadingPlan === 'hackathon_pass'}
@@ -429,25 +438,31 @@ export function KaPricingModal({
                 </div>
 
                 {/* Feature Checklist */}
-                {/* Feature Checklist */}
-                <ul className="space-y-3">
-                  <li className="flex items-center gap-2.5 text-xs text-slate-300">
-                    <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span><strong>12 Real KΛ-Pro</strong> Reasoning Audits</span>
-                  </li>
-                  <li className="flex items-center gap-2.5 text-xs text-slate-300">
-                    <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span>30 KΛ-1 Fast queries / day</span>
-                  </li>
-                  <li className="flex items-center gap-2.5 text-xs text-slate-300">
-                    <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span>Bespoke PPT Pitch Deck (.pptx) &amp; Starter Repo</span>
-                  </li>
-                  <li className="flex items-center gap-2.5 text-xs text-slate-300">
-                    <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span>1-Click PDF exports for project notes</span>
-                  </li>
-                </ul>
+                <div className="border-t border-white/[0.08] pt-5 space-y-3">
+                  <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                    Hackathon war room
+                  </div>
+                  <ul className="space-y-3">
+                    <li className="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+                      <span>
+                        <strong>7 Days of Full-Power KΛ AI</strong> — code, debug &amp; search nonstop
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+                      <span>Bespoke 7-Slide .pptx Pitch Deck &amp; Working Starter Repo</span>
+                    </li>
+                    <li className="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+                      <span>Live AI Jury Roast to stress-test your pitch before judges do</span>
+                    </li>
+                    <li className="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+                      <span>Sketch-to-App + 1-Click PDF exports for your squad</span>
+                    </li>
+                  </ul>
+                </div>
               </div>
             </div>
           </div>
@@ -456,17 +471,17 @@ export function KaPricingModal({
               STATE 2: Pro Refills (Neuraxis Layout: Button Above Features)
              ========================================================================= */
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6 items-stretch">
-            {/* Refill 1: Quick Sprint (10 Audits) */}
+            {/* Refill 1: Quick Boost */}
             <div className="rounded-[32px] bg-[#0A0E18]/80 backdrop-blur-2xl border border-white/[0.08] p-7 sm:p-8 flex flex-col justify-between hover:border-white/15 transition-all">
               <div>
-                <span className="text-sm font-semibold text-slate-300">Quick Sprint</span>
+                <span className="text-sm font-semibold text-slate-300">Quick Boost</span>
                 <div className="flex items-baseline gap-1.5 mt-2">
                   <span className="text-4xl font-black text-white">₹49</span>
-                  <span className="text-xs text-slate-400 font-medium">10 audits</span>
+                  <span className="text-xs text-slate-400 font-medium">1x recharge</span>
                 </div>
-                <p className="text-xs text-slate-400 mt-2">For quick late-night bug fixes</p>
+                <p className="text-xs text-slate-400 mt-2">For late-night debugging &amp; last-minute submissions</p>
 
-                <div className="mt-6 mb-7">
+                <div className="mt-6 mb-6">
                   <button
                     type="button"
                     disabled={loadingPlan === 'refill_10'}
@@ -478,20 +493,25 @@ export function KaPricingModal({
                   </button>
                 </div>
 
-                <ul className="space-y-3">
-                  <li className="flex items-center gap-2.5 text-xs text-slate-300">
-                    <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span><strong>10 Genuine KΛ-Pro</strong> Reasoning runs</span>
-                  </li>
-                  <li className="flex items-center gap-2.5 text-xs text-slate-300">
-                    <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span>Valid for 30 days</span>
-                  </li>
-                  <li className="flex items-center gap-2.5 text-xs text-slate-300">
-                    <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span>Instant activation via UPI</span>
-                  </li>
-                </ul>
+                <div className="border-t border-white/[0.08] pt-5 space-y-3">
+                  <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                    Instant boost
+                  </div>
+                  <ul className="space-y-3">
+                    <li className="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+                      <span><strong>Instant full-speed</strong> KΛ AI capacity recharge</span>
+                    </li>
+                    <li className="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+                      <span>Auto-handles deep code &amp; live web search</span>
+                    </li>
+                    <li className="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+                      <span>Valid for 30 days · Instant UPI activation</span>
+                    </li>
+                  </ul>
+                </div>
               </div>
             </div>
 
@@ -503,11 +523,11 @@ export function KaPricingModal({
                 <span className="text-sm font-extrabold uppercase tracking-wider text-blue-300">WAR-ROOM PACK</span>
                 <div className="flex items-baseline gap-1.5 mt-2">
                   <span className="text-4xl sm:text-5xl font-black text-white">₹119</span>
-                  <span className="text-xs text-blue-200 font-medium">25 audits</span>
+                  <span className="text-xs text-blue-200 font-medium">3x heavy boost</span>
                 </div>
-                <p className="text-xs text-blue-200/80 mt-2">For hackathon finals &amp; deep architectural reviews</p>
+                <p className="text-xs text-blue-200/80 mt-2">For hackathon finals, demos &amp; full-stack builds</p>
 
-                <div className="mt-6 mb-7">
+                <div className="mt-6 mb-6">
                   <button
                     type="button"
                     disabled={loadingPlan === 'refill_25'}
@@ -519,34 +539,39 @@ export function KaPricingModal({
                   </button>
                 </div>
 
-                <ul className="space-y-3">
-                  <li className="flex items-center gap-2.5 text-xs text-white font-medium">
-                    <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0" />
-                    <span><strong>25 Genuine KΛ-Pro</strong> Reasoning runs</span>
-                  </li>
-                  <li className="flex items-center gap-2.5 text-xs text-white font-medium">
-                    <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0" />
-                    <span>Save 20% vs Quick Sprint</span>
-                  </li>
-                  <li className="flex items-center gap-2.5 text-xs text-white font-medium">
-                    <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0" />
-                    <span>Instant stack on current active plan</span>
-                  </li>
-                </ul>
+                <div className="border-t border-blue-400/20 pt-5 space-y-3">
+                  <div className="text-[10px] font-bold uppercase tracking-widest text-blue-300">
+                    Most popular top-up
+                  </div>
+                  <ul className="space-y-3">
+                    <li className="flex items-start gap-2.5 text-xs text-white font-medium leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+                      <span><strong>3x Heavy Capacity</strong> — debug, architect &amp; search freely</span>
+                    </li>
+                    <li className="flex items-start gap-2.5 text-xs text-white font-medium leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+                      <span>Save 20% compared to Quick Boost</span>
+                    </li>
+                    <li className="flex items-start gap-2.5 text-xs text-white font-medium leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+                      <span>Stacks instantly on your active pass</span>
+                    </li>
+                  </ul>
+                </div>
               </div>
             </div>
 
-            {/* Refill 3: Architect Beast (60 Audits) */}
+            {/* Refill 3: Architect Beast */}
             <div className="rounded-[32px] bg-[#0A0E18]/80 backdrop-blur-2xl border border-white/[0.08] p-7 sm:p-8 flex flex-col justify-between hover:border-white/15 transition-all">
               <div>
                 <span className="text-sm font-semibold text-slate-300">Architect Beast</span>
                 <div className="flex items-baseline gap-1.5 mt-2">
                   <span className="text-4xl font-black text-white">₹249</span>
-                  <span className="text-xs text-slate-400 font-medium">60 audits</span>
+                  <span className="text-xs text-slate-400 font-medium">6x max reserve</span>
                 </div>
-                <p className="text-xs text-slate-400 mt-2">For heavy placement &amp; FAANG interview prep</p>
+                <p className="text-xs text-slate-400 mt-2">For placement season &amp; major capstone projects</p>
 
-                <div className="mt-6 mb-7">
+                <div className="mt-6 mb-6">
                   <button
                     type="button"
                     disabled={loadingPlan === 'refill_60'}
@@ -558,20 +583,25 @@ export function KaPricingModal({
                   </button>
                 </div>
 
-                <ul className="space-y-3">
-                  <li className="flex items-center gap-2.5 text-xs text-slate-300">
-                    <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span><strong>60 Genuine KΛ-Pro</strong> Reasoning runs</span>
-                  </li>
-                  <li className="flex items-center gap-2.5 text-xs text-slate-300">
-                    <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span>Zero Expiry — Keep Audits Forever Until Used</span>
-                  </li>
-                  <li className="flex items-center gap-2.5 text-xs text-slate-300">
-                    <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span>Priority Deep Queue &amp; Multi-file Architecture</span>
-                  </li>
-                </ul>
+                <div className="border-t border-white/[0.08] pt-5 space-y-3">
+                  <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                    Zero expiry reserve
+                  </div>
+                  <ul className="space-y-3">
+                    <li className="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+                      <span><strong>6x Max Reserve</strong> for deep multi-file &amp; system design</span>
+                    </li>
+                    <li className="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+                      <span>Never expires — stays in your account until used</span>
+                    </li>
+                    <li className="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+                      <span>Priority queue + full live web &amp; canvas power</span>
+                    </li>
+                  </ul>
+                </div>
               </div>
             </div>
           </div>
