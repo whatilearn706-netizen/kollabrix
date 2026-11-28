@@ -29,6 +29,7 @@ import {
   Image as ImageIcon,
   BookOpen,
   Download,
+  PanelsTopLeft,
 } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { SparkBlueprintStudio } from '@/components/spark/SparkBlueprintStudio';
@@ -37,6 +38,7 @@ import { SparkMarkdown } from '@/components/spark/SparkMarkdown';
 import { SparkSidebar, SparkMode, StoredSparkThread } from '@/components/spark/SparkSidebar';
 import { KaPricingModal } from '@/components/spark/KaPricingModal';
 import { KaBuilderMemoryModal } from '@/components/spark/KaBuilderMemoryModal';
+import { KaCanvasEditor } from '@/components/spark/KaCanvasEditor';
 import { KaBrandEmblem } from '@/components/brands/KaBrandSuite';
 import { getKaAiHomePath } from '@/lib/kaBrandDomains';
 import type { KaEntitlementSummary } from '@/lib/spark/plans';
@@ -154,8 +156,23 @@ useEffect(() => {
   const [pricingTab, setPricingTab] = useState<'plans' | 'refills'>('plans');
   const [pricingReason, setPricingReason] = useState<string | undefined>(undefined);
   const [memoryOpen, setMemoryOpen] = useState(false);
+  const [canvasOpen, setCanvasOpen] = useState(false);
+  const [canvasCode, setCanvasCode] = useState('print("Hello from Kollabrix Canvas!")');
+  const [canvasLang, setCanvasLang] = useState('python');
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
+
+  useEffect(() => {
+    const handleOpenCanvas = (e: any) => {
+      if (e?.detail?.code) {
+        setCanvasCode(e.detail.code);
+        setCanvasLang(e.detail.lang || 'python');
+        setCanvasOpen(true);
+      }
+    };
+    window.addEventListener('ka:open-canvas', handleOpenCanvas);
+    return () => window.removeEventListener('ka:open-canvas', handleOpenCanvas);
+  }, []);
 
   const exportMessageToPdf = (text: string, dateStr?: string) => {
     if (typeof window === 'undefined') return;
@@ -861,6 +878,19 @@ useEffect(() => {
               <Brain className="w-3.5 h-3.5 text-amber-400" />
               <span className="hidden sm:inline">Memory</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setCanvasOpen(!canvasOpen)}
+              title="Toggle Split-Screen Code Canvas & WebAssembly Sandbox"
+              className={`px-3 py-1.5 rounded-full border text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${
+                canvasOpen
+                  ? 'bg-blue-600/30 border-blue-500/50 text-blue-200'
+                  : 'bg-white/[0.05] hover:bg-white/10 border-white/10 text-zinc-200'
+              }`}
+            >
+              <PanelsTopLeft className="w-3.5 h-3.5 text-blue-400" />
+              <span className="hidden sm:inline">Canvas</span>
+            </button>
             {(!entitlements || entitlements.planId === 'free' || entitlements.planId === 'hackathon_pass') && (
               <button
                 type="button"
@@ -904,8 +934,11 @@ useEffect(() => {
           </div>
         </header>
 
-        {/* Scrollable Content Region */}
-        {mode === 'hackathon' ? (
+        {/* Split-Screen Workspace: Chat + Live Code Canvas */}
+        <div className="flex-1 flex overflow-hidden min-h-0 relative">
+          <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+            {/* Scrollable Content Region */}
+            {mode === 'hackathon' ? (
           <div ref={scrollContainerRef} className="flex-1 overflow-y-auto px-4 sm:px-6 py-6">
             <SparkBlueprintStudio
               user={user}
@@ -1125,6 +1158,20 @@ useEffect(() => {
             </div>
           </>
         )}
+          </div>
+
+          {/* Interactive Split-Screen Code Canvas (Python WebAssembly + Multi-language Sandbox) */}
+          <KaCanvasEditor
+            open={canvasOpen}
+            onClose={() => setCanvasOpen(false)}
+            initialCode={canvasCode}
+            initialLang={canvasLang}
+            onSendToChat={(prompt) => {
+              setInput(prompt);
+              textareaRef.current?.focus();
+            }}
+          />
+        </div>
       </div>
 
       <KaPricingModal

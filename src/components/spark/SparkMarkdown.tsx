@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Check, Copy, Play, Loader2, Terminal, ArrowUpRight, Wand2, ShieldCheck } from 'lucide-react';
+import { Check, Copy, Play, Loader2, Terminal, ArrowUpRight, Wand2, ShieldCheck, PanelsTopLeft } from 'lucide-react';
 
 const RUNNABLE_LANG_MAP: Record<string, string> = {
   python: 'python',
@@ -140,6 +140,23 @@ function CodeBlockCard({ lang, code }: { lang: string; code: string }) {
               </button>
             </>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(
+                  new CustomEvent('ka:open-canvas', {
+                    detail: { code: displayedCode, lang: normalizedLang },
+                  })
+                );
+              }
+            }}
+            title="Open and edit in Canvas Split-Screen"
+            className="px-2.5 py-1 rounded-lg bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/30 text-blue-300 text-[11px] font-medium flex items-center gap-1 cursor-pointer transition-all"
+          >
+            <PanelsTopLeft className="w-3 h-3 text-blue-400" />
+            <span>Canvas</span>
+          </button>
           <button
             type="button"
             onClick={() => {
