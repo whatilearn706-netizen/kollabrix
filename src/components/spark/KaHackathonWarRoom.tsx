@@ -373,7 +373,7 @@ export function KaHackathonWarRoom({
                 type="url"
                 value={liveDemoUrl}
                 onChange={(e) => setLiveDemoUrl(e.target.value)}
-                placeholder="https://your-project-demo.vercel.app (Gemini 4 Hydrogen inspects live routes & UI)"
+                placeholder="https://your-project-demo.vercel.app (KΛ-Pro inspects live routes & UI)"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-black/60 border border-emerald-500/25 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-emerald-400"
               />
             </div>
@@ -443,7 +443,7 @@ export function KaHackathonWarRoom({
             onChange={(e) => setNotesInput(e.target.value)}
             placeholder={
               activeTab === 'ppt_deck'
-                ? 'Paste your problem statement or question (Gemini 4 Hydrogen inspects linked Hackathon + GitHub repo to craft a unique bespoke deck)...'
+                ? 'Paste your problem statement or question (KΛ-Pro inspects linked Hackathon + GitHub repo to craft a unique bespoke deck)...'
                 : activeTab === 'starter_repo'
                 ? 'Describe your hackathon problem statement / MVP features to skip 4 hours of boilerplate setup...'
                 : activeTab === 'jury_roast'
@@ -458,7 +458,7 @@ export function KaHackathonWarRoom({
               type="text"
               value={stackPreference}
               onChange={(e) => setStackPreference(e.target.value)}
-              placeholder="Preferred Stack (Optional — e.g. Next.js 14 + Supabase + Tailwind + Gemini API)"
+              placeholder="Preferred Stack (Optional — e.g. Next.js 14 + Supabase + Tailwind + KΛ AI API)"
               className="w-full px-3.5 py-2.5 rounded-xl bg-black/60 border border-white/15 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-emerald-400"
             />
           )}

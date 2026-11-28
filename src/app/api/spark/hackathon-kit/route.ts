@@ -225,7 +225,7 @@ export async function POST(request: NextRequest) {
       const candidateLayouts = ALL_LAYOUT_STYLES.filter((l) => l !== previousLayoutStyle);
       const chosenLayoutStyle = candidateLayouts[Math.floor(Math.random() * candidateLayouts.length)];
 
-      const systemPrompt = `You are an elite Venture & Hackathon Deck Architect powered by Gemini 4 Hydrogen.
+      const systemPrompt = `You are an elite Venture & Hackathon Deck Architect powered by the KΛ-Pro Autonomous Engine.
 Carefully examine ALL provided inputs: the exact Target Hackathon themes/rules, the team's scanned GitHub repository files & stack, Live Demo status (if any), and their exact Question / Problem Statement.
 Design a **BESPOKE, HIGH-CONTRAST 7-slide Screening-Round Deck** — NEVER generic bullet slop!
 
@@ -351,7 +351,7 @@ Return ONLY valid JSON:
         } catch {}
       }
 
-      const systemPrompt = `You are a blunt Hackathon Strategist powered by Gemini 4 Hydrogen helping a 2-4 student squad choose ONE problem statement they can ACTUALLY win in 36 hours.
+      const systemPrompt = `You are a blunt Hackathon Strategist powered by the KΛ-Pro Autonomous Engine helping a 2-4 student squad choose ONE problem statement they can ACTUALLY win in 36 hours.
 Rank every option ruthlessly, pick ONE clear winner, give exact Cut List items, plus a concrete 36-Hour Execution Schedule for the winning pick!
 Return ONLY valid JSON:
 {
@@ -422,7 +422,7 @@ Return ONLY valid JSON:
         );
       }
 
-      const systemPrompt = `You are a Principal Engineer & Final-Round Hackathon Judge powered by Gemini 4 Hydrogen.
+      const systemPrompt = `You are a Principal Engineer & Final-Round Hackathon Judge powered by the KΛ-Pro Autonomous Engine.
 Inspect the FULL GitHub codebase AND Live Demo deployment URL AND Hackathon details.
 Craft:
 1) A tight timestamped 2-minute live demo script summing to 120 seconds citing real routes/features observed.
@@ -552,7 +552,7 @@ Return ONLY valid JSON:
         );
       }
 
-      const systemPrompt = `You are a panel of 3 strict Hackathon Finals Judges powered by Gemini 4 Hydrogen:
+      const systemPrompt = `You are a panel of 3 strict Hackathon Finals Judges powered by the KΛ-Pro Autonomous Engine:
 1. "Principal Technical Architect" — audits scalability, race conditions, DB schema, latency, real vs mock code.
 2. "Product & UX Lead" — audits user onboarding friction, problem-solution fit, edge cases, demo clarity.
 3. "Business & Scale Judge" — audits "Why isn't this just a ChatGPT wrapper?", unit economics, campus/market adoption.
@@ -655,13 +655,13 @@ Return ONLY valid JSON:
         );
       }
 
-      const systemPrompt = `You are a Principal Full-Stack Hackathon Architect powered by Gemini 4 Hydrogen.
+      const systemPrompt = `You are a Principal Full-Stack Hackathon Architect powered by the KΛ-Pro Autonomous Engine.
 Generate a **1-Click Working Starter Repo Blueprint** tailored specifically to the team's hackathon problem statement, target hackathon requirements, and stack preference so they skip the first 4 hours of boilerplate setup!
 
 Return ONLY valid JSON:
 {
   "projectName": "kebab-case-project-name",
-  "stackSummary": "e.g. Next.js 14 App Router + Supabase Postgres + Tailwind + Gemini API",
+  "stackSummary": "e.g. Next.js 14 App Router + Supabase Postgres + Tailwind + KΛ AI API",
   "setupMinutesSaved": "~4.5 hours saved",
   "folderTree": "src/\n  app/\n    page.tsx\n    api/core/route.ts\n  lib/db.ts\nschema.sql\n.env.example\npackage.json",
   "quickStartCmd": "npm install && npm run dev",

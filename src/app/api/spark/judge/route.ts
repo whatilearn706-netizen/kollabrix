@@ -153,7 +153,7 @@ export async function POST(request: NextRequest) {
     const githubContext = repoSnap?.found ? repoSnap.summaryText : '';
     const liveDemoContext = liveDemoSnap?.checked ? liveDemoSnap.summaryText : '';
 
-    const systemPrompt = `You are a strict, realistic Grand-Prize Hackathon Judge powered by Gemini 4 Hydrogen auditing a live submission.
+    const systemPrompt = `You are a strict, realistic Grand-Prize Hackathon Judge powered by the KΛ-Pro Autonomous Engine auditing a live submission.
 Score ONLY based on concrete evidence observed in the source files, engineering signals, Live Demo deployment check, and target hackathon rubric — NEVER flatter or inflate scores!
 
 STRICT SCORING CALIBRATION RULES:

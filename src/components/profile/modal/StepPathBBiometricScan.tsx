@@ -1233,7 +1233,7 @@ export function StepPathBBiometricScan({
                     onClick={() => {
                       const frame = captureCurrentFrame();
                       if (frame) {
-                        setLastLiveDetection('Scanning high-res card frame with Gemini Vision...');
+                        setLastLiveDetection('Scanning high-res card frame with KΛ Neural Vision...');
                         sendFrameToBackend(frame);
                       }
                     }}

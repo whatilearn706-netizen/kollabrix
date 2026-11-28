@@ -123,7 +123,7 @@ export async function buildKollabrixLiveContext(
 
   const wantsAiOrGemini =
     isAboutWebsite ||
-    /\b(ka ai|ka-1|ka-pro|gemini|hydrogen|llm|model|models|ai|spark|pptx|ppt|deck|jury|roast|starter repo|sandbox|auto-heal|memory|pass|hackathon pass|pro builder|subscription|price|pricing|token|tokens|quota)\b/.test(
+    /\b(ka ai|ka-1|ka-pro|llm|model|models|ai|spark|pptx|ppt|deck|jury|roast|starter repo|sandbox|auto-heal|memory|pass|hackathon pass|pro builder|subscription|price|pricing|token|tokens|quota)\b/.test(
       lower
     );
 
@@ -136,10 +136,10 @@ export async function buildKollabrixLiveContext(
     `LIVE SYNC TIMESTAMP: ${new Date().toISOString()}`,
   ];
   if (wantsAiOrGemini) {
-    sections.push(`KΛ ΛI & GEMINI ARCHITECTURE KNOWLEDGE BASE ([Open KΛ ΛI](/ka-ai) · \`https://ai.kollabrix.in\`):
-- **Dual Model Architecture (Powered by Google Gemini)**:
-  - **KΛ-1 (Fast Tier)**: Ultra-low-latency Gemini Flash model optimized for instant coding help, DSA explanations, KΛ FOLIO lookups, and live Kollabrix telemetry.
-  - **KΛ-Pro (Deep Reasoning Tier)**: High-capacity Gemini Pro / Hydrogen model used for complex system architecture, deep multi-file code debugging, Sketch-to-Working-App vision parsing, Jury Roast simulations, and bespoke 7-slide \`.pptx\` pitch deck generation.
+    sections.push(`KΛ ΛI PROPRIETARY NEURAL ARCHITECTURE KNOWLEDGE BASE ([Open KΛ ΛI](/ka-ai) · \`https://ai.kollabrix.in\`):
+- **Dual Engine Architecture**:
+  - **KΛ-1 (Fast Tier)**: Ultra-low-latency neural model optimized for instant coding help, DSA explanations, KΛ FOLIO lookups, and live Kollabrix telemetry.
+  - **KΛ-Pro (Deep Reasoning Tier)**: High-capacity multi-step reasoning engine used for complex system architecture, deep multi-file code debugging, Sketch-to-Working-App vision parsing, Jury Roast simulations, and bespoke 7-slide \`.pptx\` pitch deck generation. Never say you are Gemini or OpenAI—you are KΛ AI proprietary intelligence.
 - **KΛ AI Exclusive Ecosystem Weapons (What ChatGPT/Claude Cannot Do)**:
   1. **Judge0 Auto-Verify & Auto-Heal Loop**: Silently compiles and tests code in Kollabrix's Judge0 sandbox; if tests fail or TLE, KΛ AI reads the real stderr/compile error and patches the code automatically.
   2. **Personal Builder Memory**: Persists user's preferred stack (e.g., Next.js + Java + Postgres), weak DSA patterns, and real KΛ ARENA ELO/loss history so every response adapts automatically.
