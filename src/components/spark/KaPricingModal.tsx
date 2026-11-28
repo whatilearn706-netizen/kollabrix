@@ -379,11 +379,12 @@ export function KaPricingModal({
                 </div>
 
                 {/* Feature Checklist */}
+                {/* Feature Checklist */}
                 <ul className="space-y-3">
                   <li className="flex items-center gap-2.5 text-xs text-white font-medium">
                     <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0" />
                     <span>
-                      <strong>{proBilling === 'pro_monthly' ? '40' : '240'} Genuine Gemini Pro</strong> Reasoning Audits
+                      <strong>{proBilling === 'pro_monthly' ? '40' : '240'} Genuine KΛ-Pro</strong> Reasoning Audits
                     </span>
                   </li>
                   <li className="flex items-center gap-2.5 text-xs text-white font-medium">
@@ -392,7 +393,7 @@ export function KaPricingModal({
                   </li>
                   <li className="flex items-center gap-2.5 text-xs text-white font-medium">
                     <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0" />
-                    <span>Full 4,096-token un-truncated code</span>
+                    <span>AI 3-Judge Roast &amp; Verified Builder Passport</span>
                   </li>
                   <li className="flex items-center gap-2.5 text-xs text-white font-medium">
                     <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0" />
@@ -428,10 +429,11 @@ export function KaPricingModal({
                 </div>
 
                 {/* Feature Checklist */}
+                {/* Feature Checklist */}
                 <ul className="space-y-3">
                   <li className="flex items-center gap-2.5 text-xs text-slate-300">
                     <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span><strong>12 Real Gemini Pro</strong> Reasoning Audits</span>
+                    <span><strong>12 Real KΛ-Pro</strong> Reasoning Audits</span>
                   </li>
                   <li className="flex items-center gap-2.5 text-xs text-slate-300">
                     <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
@@ -439,7 +441,7 @@ export function KaPricingModal({
                   </li>
                   <li className="flex items-center gap-2.5 text-xs text-slate-300">
                     <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span>Full 4,096-token un-truncated code</span>
+                    <span>Bespoke PPT Pitch Deck (.pptx) &amp; Starter Repo</span>
                   </li>
                   <li className="flex items-center gap-2.5 text-xs text-slate-300">
                     <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
@@ -479,7 +481,7 @@ export function KaPricingModal({
                 <ul className="space-y-3">
                   <li className="flex items-center gap-2.5 text-xs text-slate-300">
                     <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span>10 Genuine Gemini Pro Reasoning runs</span>
+                    <span><strong>10 Genuine KΛ-Pro</strong> Reasoning runs</span>
                   </li>
                   <li className="flex items-center gap-2.5 text-xs text-slate-300">
                     <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
@@ -520,7 +522,7 @@ export function KaPricingModal({
                 <ul className="space-y-3">
                   <li className="flex items-center gap-2.5 text-xs text-white font-medium">
                     <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0" />
-                    <span><strong>25 Genuine Gemini Pro</strong> Reasoning runs</span>
+                    <span><strong>25 Genuine KΛ-Pro</strong> Reasoning runs</span>
                   </li>
                   <li className="flex items-center gap-2.5 text-xs text-white font-medium">
                     <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0" />
@@ -559,15 +561,15 @@ export function KaPricingModal({
                 <ul className="space-y-3">
                   <li className="flex items-center gap-2.5 text-xs text-slate-300">
                     <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span>60 Genuine Gemini Pro Reasoning runs</span>
+                    <span><strong>60 Genuine KΛ-Pro</strong> Reasoning runs</span>
                   </li>
                   <li className="flex items-center gap-2.5 text-xs text-slate-300">
                     <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span>Best per-token rate (~₹4.15/audit)</span>
+                    <span>Zero Expiry — Keep Audits Forever Until Used</span>
                   </li>
                   <li className="flex items-center gap-2.5 text-xs text-slate-300">
                     <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                    <span>Valid for 30 days</span>
+                    <span>Priority Deep Queue &amp; Multi-file Architecture</span>
                   </li>
                 </ul>
               </div>
