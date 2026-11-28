@@ -124,8 +124,8 @@ export async function POST(request: NextRequest) {
           error:
             quota.error ||
             (userId
-              ? 'Judge Audit requires Hackathon Pass (₹99 / 7 days) or KΛ Pro Builder (₹249/mo).'
-              : 'Sign in and unlock Hackathon Pass (₹99) or KΛ Pro Builder to run AI Judge Audits.'),
+              ? 'Judge Audit requires Hackathon Pass (₹149 / 7 days) or KΛ Pro Builder (₹350/mo).'
+              : 'Sign in and unlock Hackathon Pass (₹149) or KΛ Pro Builder to run AI Judge Audits.'),
           requireAuth: Boolean(quota.requireAuth),
           upgradeRequired: Boolean(quota.upgradeRequired || !userId),
           entitlements: quota.entitlements,

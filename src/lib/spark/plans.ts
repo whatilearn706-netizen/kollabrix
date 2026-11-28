@@ -2,7 +2,14 @@ import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { isSupabaseConfigured, DEFAULT_SUPABASE_URL } from '@/lib/supabase/isConfigured';
 import { DEFAULT_SUPABASE_SERVICE_ROLE_KEY } from '@/lib/supabase/serviceKey';
 
-export type KaPlanId = 'free' | 'hackathon_pass' | 'pro_monthly' | 'pro_semester';
+export type KaPlanId =
+  | 'free'
+  | 'hackathon_pass'
+  | 'pro_monthly'
+  | 'pro_semester'
+  | 'refill_10'
+  | 'refill_25'
+  | 'refill_60';
 export type KaQuotaContext = 'general' | 'code' | 'dsa' | 'hackathon';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -29,7 +36,7 @@ export const KA_PLANS: Record<KaPlanId, KaPlanDefinition> = {
   free: {
     id: 'free',
     name: 'Free Builder',
-    tagline: 'Try KΛ-1 with live site intelligence',
+    tagline: 'Start learning with fast KΛ-1 intelligence',
     priceInr: 0,
     durationDays: null,
     fastPerDay: 4,
@@ -40,75 +47,122 @@ export const KA_PLANS: Record<KaPlanId, KaPlanDefinition> = {
     canExportPassport: false,
     hasPriorityBoost: false,
     highlights: [
-      '4 KΛ-1 messages/day (1 guest teaser)',
-      '2 Practice IDE Bug Coach hints/day',
-      'Live Projects, Hackathons & Teammate search',
+      '4 KΛ-1 Fast queries / day',
+      'Practice IDE Bug Coach hints',
+      'Campus Teammates & Hackathons',
     ],
   },
   hackathon_pass: {
     id: 'hackathon_pass',
-    name: 'Hackathon Sprint Pass',
-    tagline: '7-day squad & judge war-room (Hackathon Studio only)',
-    priceInr: 99,
+    name: 'Hackathon Sprint',
+    tagline: '7-day squad & judge war room with genuine Pro reasoning',
+    priceInr: 149,
     durationDays: 7,
-    badge: 'IMPULSE PASS',
-    hackathonOnly: true,
-    fastPerDay: 10,
-    deepPerDay: 10,
-    explainPerDay: 2,
+    badge: 'POPULAR',
+    hackathonOnly: false,
+    fastPerDay: 30,
+    deepPerDay: 12,
+    explainPerDay: 4,
     canJudgeAudit: true,
     canSquadMatch: true,
     canExportPassport: false,
     hasPriorityBoost: false,
     highlights: [
-      '10 KΛ-Pro + 10 KΛ-1/day (Hackathon Studio only)',
-      '4 KΛ-1/day in General, Code & DSA modes',
-      'Bespoke Varied PPT Deck (.pptx) + Repeat New Design',
-      'AI 3-Judge Roast Q&A + 1-Click Working Starter Repo + Re-Audit',
+      '12 Genuine Gemini Pro Reasoning Audits',
+      '30 KΛ-1 Fast queries / day',
+      'Full 4,096-token un-truncated code responses',
+      '1-Click PDF exports for project notes',
     ],
   },
   pro_monthly: {
     id: 'pro_monthly',
     name: 'KΛ Pro Builder',
-    tagline: 'Sitewide KΛ-Pro across Coding, DSA & Hackathons',
-    priceInr: 249,
+    tagline: 'Sitewide Pro intelligence for placements & major projects',
+    priceInr: 350,
     durationDays: 30,
-    badge: 'MOST POPULAR',
+    badge: 'FEATURED',
     hackathonOnly: false,
-    fastPerDay: 30,
-    deepPerDay: 10,
+    fastPerDay: 50,
+    deepPerDay: 40,
     explainPerDay: 999,
     canJudgeAudit: true,
     canSquadMatch: true,
     canExportPassport: true,
     hasPriorityBoost: true,
     highlights: [
-      '30 KΛ-1 + 10 KΛ-Pro/day across ALL features & modes',
-      'Unlimited Practice IDE & 1v1 Arena Bug Coach',
-      'All Hackathon Sprint War-Room Tools included',
-      'Priority Teammate Boost + Builder Passport Export',
+      '40 Genuine Gemini Pro Reasoning Audits',
+      '50 KΛ-1 Fast queries / day sitewide',
+      'Full 4,096-token complete code responses',
+      '1-Click PDF exports + Priority Teammate Boost',
     ],
   },
   pro_semester: {
     id: 'pro_semester',
     name: 'KΛ Pro Semester',
-    tagline: '6 months of uninterrupted KΛ Pro (Save 46%)',
-    priceInr: 799,
+    tagline: '6 months of uninterrupted Pro intelligence (Save 57%)',
+    priceInr: 899,
     durationDays: 180,
     badge: 'BEST VALUE',
     hackathonOnly: false,
-    fastPerDay: 30,
-    deepPerDay: 10,
+    fastPerDay: 50,
+    deepPerDay: 240,
     explainPerDay: 999,
     canJudgeAudit: true,
     canSquadMatch: true,
     canExportPassport: true,
     hasPriorityBoost: true,
     highlights: [
-      'Everything in KΛ Pro Builder across ALL modes for 180 days',
+      '240 Genuine Gemini Pro Reasoning Audits',
+      '50 KΛ-1 Fast queries / day across 6 months',
+      'Full 4,096-token code responses & PDF exports',
       'Covers full semester hackathons + placement OAs',
-      '~₹133/month effective cost',
     ],
+  },
+  refill_10: {
+    id: 'refill_10',
+    name: 'Quick Sprint (+10 KΛ-Pro)',
+    tagline: '10 Real KΛ-Pro Deep Audits',
+    priceInr: 49,
+    durationDays: 30,
+    fastPerDay: 0,
+    deepPerDay: 10,
+    explainPerDay: 0,
+    canJudgeAudit: true,
+    canSquadMatch: true,
+    canExportPassport: false,
+    hasPriorityBoost: false,
+    highlights: ['+10 Real KΛ-Pro Deep Audits', 'Valid for 30 days', 'Instant activation via UPI'],
+  },
+  refill_25: {
+    id: 'refill_25',
+    name: 'War-Room Pack (+25 KΛ-Pro)',
+    tagline: '25 Real KΛ-Pro Deep Audits',
+    priceInr: 119,
+    durationDays: 30,
+    badge: 'BEST VALUE REFILL',
+    fastPerDay: 0,
+    deepPerDay: 25,
+    explainPerDay: 0,
+    canJudgeAudit: true,
+    canSquadMatch: true,
+    canExportPassport: false,
+    hasPriorityBoost: false,
+    highlights: ['+25 Real KΛ-Pro Deep Audits', 'Valid for 30 days', 'Instant activation via UPI'],
+  },
+  refill_60: {
+    id: 'refill_60',
+    name: 'Architect Beast (+60 KΛ-Pro)',
+    tagline: '60 Real KΛ-Pro Deep Audits',
+    priceInr: 249,
+    durationDays: 30,
+    fastPerDay: 0,
+    deepPerDay: 60,
+    explainPerDay: 0,
+    canJudgeAudit: true,
+    canSquadMatch: true,
+    canExportPassport: false,
+    hasPriorityBoost: false,
+    highlights: ['+60 Real KΛ-Pro Deep Audits', 'Valid for 30 days', 'Instant activation via UPI'],
   },
 };
 
@@ -123,6 +177,7 @@ export interface UserPlanRecord {
   paymentId?: string;
   orderId?: string;
   amount?: number;
+  extraProTokens?: number;
 }
 
 export interface DailyUsageCounter {
@@ -227,13 +282,17 @@ export async function activateUserPlan(
 ): Promise<UserPlanRecord> {
   const def = KA_PLANS[planId] || KA_PLANS.free;
   const now = new Date();
+  const isRefill = planId.startsWith('refill_');
+  const currentActive = await getUserActivePlan(userId);
+  const extraTokens = planId === 'refill_10' ? 10 : planId === 'refill_25' ? 25 : planId === 'refill_60' ? 60 : 0;
   const duration = typeof opts?.customDays === 'number' && opts.customDays > 0 ? opts.customDays : def.durationDays;
   const expiresAt = duration ? new Date(now.getTime() + duration * DAY_MS).toISOString() : null;
 
   const rec: UserPlanRecord = {
-    planId: def.id,
+    planId: isRefill && currentActive && currentActive.planId !== 'free' ? currentActive.planId : def.id,
     activatedAt: now.toISOString(),
-    expiresAt,
+    expiresAt: isRefill && currentActive?.expiresAt ? currentActive.expiresAt : expiresAt,
+    extraProTokens: (currentActive?.extraProTokens || 0) + extraTokens,
     ...(opts?.utrNumber ? { utrNumber: opts.utrNumber } : {}),
     source: opts?.source || 'sandbox_demo',
     ...(opts?.userEmail ? { userEmail: opts.userEmail } : {}),
@@ -414,7 +473,7 @@ export async function getKaEntitlements(
   const { counter: usage, nextResetAt } = usageOverride || (await getUsageCounter(actorKey, planRec));
 
   const fastLimit = isAuth ? def.fastPerDay : 1;
-  const deepLimit = isAuth ? def.deepPerDay : 0;
+  const deepLimit = (isAuth ? def.deepPerDay : 0) + (planRec.extraProTokens || 0);
   const explainLimit = isAuth ? def.explainPerDay : 1;
   const generalFastLimit = def.hackathonOnly ? 4 : fastLimit;
 
@@ -465,8 +524,8 @@ export async function consumeKaChatQuota(
   const { counter: usage, nextResetAt } = usageState;
   const resetText = formatResetMessage(nextResetAt);
 
-  // 1. Hackathon Pass (₹99 / 7 days) Isolation:
-  //    - KΛ-Pro & 10/day quota are ONLY allowed in Hackathon Studio (`contextMode === 'hackathon'`)
+  // 1. Hackathon Pass (₹149 / 7 days) Isolation:
+  //    - KΛ-Pro & 12 quota are focused in Hackathon Studio (`contextMode === 'hackathon'`)
   //    - Outside Hackathon Studio (General, Code Sandbox, DSA), KΛ-Pro is blocked and KΛ-1 is capped at 4/day!
   if (def.hackathonOnly && contextMode !== 'hackathon') {
     if (requestedTier === 'deep') {
@@ -476,7 +535,7 @@ export async function consumeKaChatQuota(
         upgradeRequired: true,
         recommendedPlan: 'pro_monthly',
         error:
-          '₹99 Hackathon Sprint Pass unlocks KΛ-Pro only inside Hackathon Studio. Switch to KΛ-1 (4/day) here or upgrade to KΛ Pro Builder (₹249/mo) to use KΛ-Pro anywhere on Kollabrix!',
+          '₹149 Hackathon Sprint Pass unlocks KΛ-Pro inside Hackathon Studio. Switch to KΛ-1 (4/day) here or upgrade to KΛ Pro Builder (₹350/mo) for 40 Pro Audits everywhere!',
         entitlements: await getKaEntitlements(actorKey, userId, usageState),
       };
     }
@@ -504,7 +563,7 @@ export async function consumeKaChatQuota(
   }
 
   const fastLimit = isAuth ? def.fastPerDay : 1;
-  const deepLimit = isAuth ? def.deepPerDay : 0;
+  const deepLimit = (isAuth ? def.deepPerDay : 0) + (planRec.extraProTokens || 0);
 
   // 2. KΛ-Pro (`deep`) — Strict Hard Stop when 0 left (NEVER silently downgrade to KΛ-1!)
   if (requestedTier === 'deep') {
@@ -513,7 +572,7 @@ export async function consumeKaChatQuota(
         allowed: false,
         effectiveTier: 'deep',
         requireAuth: true,
-        error: 'Sign in free for 4 daily KΛ-1 messages, or unlock KΛ-Pro with Hackathon Pass (₹99 / 7 days).',
+        error: 'Sign in free for 4 daily KΛ-1 messages, or unlock KΛ-Pro with Hackathon Pass (₹149 / 7 days).',
         entitlements: await getKaEntitlements(actorKey, userId, usageState),
       };
     }
@@ -526,8 +585,8 @@ export async function consumeKaChatQuota(
         recommendedPlan: contextMode === 'hackathon' ? 'hackathon_pass' : 'pro_monthly',
         error:
           contextMode === 'hackathon'
-            ? 'KΛ-Pro Hackathon Studio is unlocked with Hackathon Pass (₹99 / 7 days) or KΛ Pro Builder (₹249/mo).'
-            : 'KΛ-Pro in Code Sandbox, DSA & General Chat requires KΛ Pro Builder (₹249/mo).',
+            ? 'KΛ-Pro Hackathon Studio is unlocked with Hackathon Pass (₹149 / 7 days) or KΛ Pro Builder (₹350/mo).'
+            : 'KΛ-Pro in Code Sandbox, DSA & General Chat requires KΛ Pro Builder (₹350/mo).',
         entitlements: await getKaEntitlements(actorKey, userId, usageState),
       };
     }
@@ -587,7 +646,7 @@ export async function consumeKaChatQuota(
       recommendedPlan: contextMode === 'hackathon' && def.id === 'free' ? 'hackathon_pass' : 'pro_monthly',
       error:
         def.id === 'free'
-          ? `Daily Free KΛ-1 limit reached (4/4). ${resetText} — or upgrade to Hackathon Pass (₹99) / KΛ Pro Builder (₹249/mo).`
+          ? `Daily Free KΛ-1 limit reached (4/4). ${resetText} — or upgrade to Hackathon Pass (₹149) / KΛ Pro Builder (₹350/mo).`
           : `Daily KΛ-1 limit reached (${fastLimit}/${fastLimit}). ${resetText}.`,
       entitlements: await getKaEntitlements(actorKey, userId, usageState),
     };

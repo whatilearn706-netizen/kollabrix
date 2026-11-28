@@ -1,8 +1,10 @@
 import { getMasterControlSubkey } from '@/lib/admin/masterConfigStorage';
 import { SparkModelSettings } from '@/app/api/spark/settings/route';
 
-const FAST_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview'];
+const FAST_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-2.0-flash'];
 const DEEP_GEMINI_MODELS = [
+  'gemini-2.5-pro',
+  'gemini-3.1-pro-preview',
   'gemini-3-flash-preview',
   'gemini-3.5-flash-lite',
 ];
@@ -282,7 +284,7 @@ export async function streamSparkLLM(opts: CallSparkLLMOptions): Promise<{
   const modelChain = tier === 'deep' ? DEEP_GEMINI_MODELS : FAST_GEMINI_MODELS;
 
   const contents: Array<{ role: 'user' | 'model'; parts: Array<any> }> = [];
-  for (const msg of history.slice(-6)) {
+  for (const msg of history.slice(-12)) {
     contents.push({
       role: msg.role === 'assistant' ? 'model' : 'user',
       parts: [{ text: msg.content }],
@@ -316,11 +318,14 @@ export async function streamSparkLLM(opts: CallSparkLLMOptions): Promise<{
         const timer = setTimeout(() => controller.abort(), isHydrogen ? 35000 : isPro ? 28000 : 18000);
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${apiKey}`;
 
+        const isDeepTier = tier === 'deep';
         const generationConfig: Record<string, any> = {
           temperature: temp,
-          maxOutputTokens: 2048,
+          maxOutputTokens: isDeepTier ? 4096 : 2048,
         };
-        if ((model.includes('2.5') || model.includes('3-')) && model.includes('flash') && tier === 'fast') {
+        if (isDeepTier) {
+          generationConfig.thinkingConfig = { thinkingBudget: 2048 };
+        } else if ((model.includes('2.5') || model.includes('3-')) && model.includes('flash')) {
           generationConfig.thinkingConfig = { thinkingBudget: 0 };
         }
 
@@ -341,7 +346,7 @@ export async function streamSparkLLM(opts: CallSparkLLMOptions): Promise<{
           continue;
         }
 
-        const engineLabel = tier === 'deep' ? 'KΛ-Pro' : 'KΛ-1';
+        const engineLabel = tier === 'deep' ? 'KΛ-Pro (Gemini Pro Reasoning)' : 'KΛ-1';
 
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
@@ -363,8 +368,14 @@ export async function streamSparkLLM(opts: CallSparkLLMOptions): Promise<{
                   if (!payload || payload === '[DONE]') continue;
                   try {
                     const parsed = JSON.parse(payload);
-                    const chunkText = parsed?.candidates?.[0]?.content?.parts?.[0]?.text;
-                    if (chunkText) ctrl.enqueue(chunkText);
+                    const parts = parsed?.candidates?.[0]?.content?.parts || [];
+                    for (const part of parts) {
+                      if (part.thought && part.text) {
+                        ctrl.enqueue(`<think>\n${part.text}\n</think>\n`);
+                      } else if (part.text) {
+                        ctrl.enqueue(part.text);
+                      }
+                    }
                   } catch {}
                 }
               }
