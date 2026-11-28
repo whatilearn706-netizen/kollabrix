@@ -30,44 +30,49 @@ function createCodeMonitorTexture(accentHex = '#00F0FF'): THREE.CanvasTexture {
   c.height = 512;
   const ctx = c.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#040812';
+    ctx.fillStyle = '#061224';
     ctx.fillRect(0, 0, 1024, 512);
 
     // Subtle terminal scanlines
-    ctx.fillStyle = 'rgba(0, 240, 255, 0.04)';
+    ctx.fillStyle = 'rgba(0, 240, 255, 0.08)';
     for (let y = 0; y < 512; y += 6) {
       ctx.fillRect(0, y, 1024, 2);
     }
 
+    // Glowing outer bezel frame
+    ctx.strokeStyle = accentHex;
+    ctx.lineWidth = 8;
+    ctx.strokeRect(8, 8, 1008, 496);
+
     // Header bar
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-    ctx.fillRect(24, 20, 976, 56);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
+    ctx.fillRect(24, 24, 976, 60);
     ctx.strokeStyle = accentHex;
     ctx.lineWidth = 3;
-    ctx.strokeRect(24, 20, 976, 56);
+    ctx.strokeRect(24, 24, 976, 60);
 
     ctx.fillStyle = accentHex;
-    ctx.font = 'bold 28px monospace';
-    ctx.fillText('KΛ ARENA // LIVE COMPILER CORE', 48, 57);
+    ctx.font = 'bold 30px monospace';
+    ctx.fillText('KΛ ARENA // LIVE COMPILER CORE', 48, 64);
 
-    ctx.fillStyle = '#10B981';
-    ctx.font = 'bold 22px monospace';
-    ctx.fillText('● JUDGE0 READY · 12ms', 670, 56);
+    ctx.fillStyle = '#34D399';
+    ctx.font = 'bold 24px monospace';
+    ctx.fillText('● JUDGE0 READY · 12ms', 660, 62);
 
     // Code lines
     const lines = [
-      { c: '#38BDF8', t: 'def optimize_breach(nodes: list[int], threshold: int) -> int:' },
-      { c: '#94A3B8', t: '    dp = [0] * (len(nodes) + 1)' },
-      { c: '#E2E8F0', t: '    for idx, weight in enumerate(nodes):' },
-      { c: '#F59E0B', t: '        dp[idx + 1] = max(dp[idx], dp[max(0, idx - 1)] + weight)' },
-      { c: '#10B981', t: '    return dp[-1]  # Verified O(N) Complexity · 10/10 Passed' },
-      { c: '#64748B', t: '----------------------------------------------------------------' },
-      { c: '#FF4655', t: '[SECURITY] ANTI-PASTE SHIELD: ARMED | ELO STAKES: +24 / -14' },
+      { c: '#38BDF8', t: 'def optimize_breach(nodes: list[int], k: int) -> int:' },
+      { c: '#CBD5E1', t: '    dp = [0] * (len(nodes) + 1)' },
+      { c: '#F8FAFC', t: '    for idx, weight in enumerate(nodes):' },
+      { c: '#FBBF24', t: '        dp[idx + 1] = max(dp[idx], dp[max(0, idx - 1)] + weight)' },
+      { c: '#34D399', t: '    return dp[-1]  # O(N) Optimal · 10/10 PASSED' },
+      { c: '#475569', t: '────────────────────────────────────────────────────────' },
+      { c: '#FB7185', t: '[SECURITY] ANTI-PASTE SHIELD: ARMED | ELO: +24 / -14' },
     ];
-    ctx.font = 'bold 24px monospace';
+    ctx.font = 'bold 26px monospace';
     lines.forEach((ln, idx) => {
       ctx.fillStyle = ln.c;
-      ctx.fillText(ln.t, 44, 136 + idx * 52);
+      ctx.fillText(ln.t, 44, 146 + idx * 52);
     });
   }
   const tex = new THREE.CanvasTexture(c);
@@ -283,25 +288,27 @@ export function Arena3DHangarWorld({
             for (const rawMat of matsArr) {
               const mat = rawMat as THREE.MeshStandardMaterial;
               if (mat.name === 'Arena_Monitors') {
+                mat.color?.setHex(0xffffff);
                 mat.map = monitorTex;
                 mat.emissiveMap = monitorTex;
                 mat.emissive?.setHex(0xffffff);
-                mat.emissiveIntensity = 1.6;
+                mat.emissiveIntensity = 1.35;
+                mat.toneMapped = false;
                 mat.needsUpdate = true;
               }
             }
           });
           stageRoot.add(stageScene);
 
-          // Exact Raycast downward onto the center of the raised cyber deck so Warrior boots rest flush
+          // Exact Raycast downward onto the open center-left landing of the raised cyber deck
           const raycaster = new THREE.Raycaster(
-            new THREE.Vector3(0, 6.0, 0.1),
+            new THREE.Vector3(-0.42, 6.0, 0.25),
             new THREE.Vector3(0, -1, 0)
           );
           stageRoot.updateMatrixWorld(true);
           const hits = raycaster.intersectObject(stageScene, true);
           if (hits.length > 0) {
-            heroRoot.position.set(0, hits[0].point.y, 0.1);
+            heroRoot.position.set(-0.42, hits[0].point.y, 0.25);
           }
         },
         undefined,

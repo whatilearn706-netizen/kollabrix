@@ -61,18 +61,7 @@ for mat in bpy.data.materials:
             bsdf.inputs["Emission Color"].default_value = (1.0, 0.28, 0.33, 1.0)
             bsdf.inputs["Emission Strength"].default_value = 3.2
 
-# Generate clean box-projected UVs on Arena_Monitors (Object_11) so CanvasTexture code maps cleanly!
-mon = bpy.data.objects.get("Object_11")
-if mon and mon.type == "MESH":
-    bpy.context.view_layer.objects.active = mon
-    mon.select_set(True)
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.02)
-    bpy.ops.object.mode_set(mode="OBJECT")
-
-# Compute exact overall bounds and raycast the raised deck floor height at center (0, 0)
-deps = bpy.context.evaluated_depsgraph_get()
+# Compute exact overall bounds first so we work in final world coordinates
 min_z = 999.0
 for obj in bpy.context.scene.objects:
     if obj.type == "MESH":
@@ -84,6 +73,62 @@ for obj in bpy.context.scene.objects:
 # Shift wrapper so bottom rests cleanly on Z=0
 wrapper.location.z -= min_z
 bpy.context.view_layer.update()
+
+# Remove loose cocktail glasses / barware on top of the right-side counter (Object_12 faces at z > 2.15 and y < 0.0)
+glass_obj = bpy.data.objects.get("Object_12")
+if glass_obj and glass_obj.type == "MESH":
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(glass_obj.data)
+    to_del = []
+    for f in bm.faces:
+        wc = glass_obj.matrix_world @ f.calc_center_median()
+        if wc.z > 2.15 and wc.y < 0.0:
+            to_del.append(f)
+    if to_del:
+        bmesh.ops.delete(bm, geom=to_del, context="FACES")
+        bm.to_mesh(glass_obj.data)
+    bm.free()
+    print(f"Cleaned {len(to_del)} barware faces from Object_12")
+
+# Generate exact planar [0..1, 0..1] UVs per screen quad on Arena_Monitors (Object_11)
+# so all 3 overhead screens render the full live coding terminal texture crisply right-side-up!
+mon = bpy.data.objects.get("Object_11")
+if mon and mon.type == "MESH":
+    if not mon.data.uv_layers:
+        mon.data.uv_layers.new(name="UVMap")
+    uv_layer = mon.data.uv_layers.active.data
+    polys = list(mon.data.polygons)
+    # Pair consecutive triangles into each monitor screen (0+1 center, 2+3 right, 4+5 left)
+    for pair_start in range(0, len(polys), 2):
+        group = polys[pair_start:pair_start + 2]
+        world_pts = []
+        for p in group:
+            for li in p.loop_indices:
+                v_idx = mon.data.loops[li].vertex_index
+                world_pts.append(mon.matrix_world @ mon.data.vertices[v_idx].co)
+        # Screen normal pointing toward viewer, right vector horizontal-right when facing viewer
+        n = (mon.matrix_world.to_3x3() @ group[0].normal).normalized()
+        world_up = mathutils.Vector((0.0, 0.0, 1.0))
+        right = world_up.cross(n).normalized()
+        if right.length < 1e-4:
+            right = mathutils.Vector((1.0, 0.0, 0.0))
+        screen_up = n.cross(right).normalized()
+        u_vals = [pt.dot(right) for pt in world_pts]
+        v_vals = [pt.dot(screen_up) for pt in world_pts]
+        u_min, u_max = min(u_vals), max(u_vals)
+        v_min, v_max = min(v_vals), max(v_vals)
+        du = max(1e-5, u_max - u_min)
+        dv = max(1e-5, v_max - v_min)
+        for p in group:
+            for li in p.loop_indices:
+                v_idx = mon.data.loops[li].vertex_index
+                wpt = mon.matrix_world @ mon.data.vertices[v_idx].co
+                u = (wpt.dot(right) - u_min) / du
+                v = (wpt.dot(screen_up) - v_min) / dv
+                uv_layer[li].uv = (u, v)
+
+deps = bpy.context.evaluated_depsgraph_get()
 
 if mon and mon.type == "MESH":
     p = mon.data.polygons[0]
