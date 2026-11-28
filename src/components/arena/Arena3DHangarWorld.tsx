@@ -24,51 +24,62 @@ interface Arena3DHangarWorldProps {
   paused?: boolean;
 }
 
-function createBeamTexture(): THREE.CanvasTexture {
+function createCodeMonitorTexture(accentHex = '#00F0FF'): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 256;
+  c.width = 1024;
   c.height = 512;
   const ctx = c.getContext('2d');
   if (ctx) {
-    const grad = ctx.createLinearGradient(0, 0, 0, 512);
-    // Cool ice-blue & crisp white stadium floodlight cone (pin.it/2r437XD0o)
-    grad.addColorStop(0, 'rgba(224, 242, 254, 0.34)');
-    grad.addColorStop(0.5, 'rgba(56, 189, 248, 0.14)');
-    grad.addColorStop(1, 'rgba(3, 7, 18, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 256, 512);
-  }
-  return new THREE.CanvasTexture(c);
-}
+    ctx.fillStyle = '#040812';
+    ctx.fillRect(0, 0, 1024, 512);
 
-function createRadialGlowTexture(
-  innerRgba: string,
-  midRgba: string,
-  outerRgba = 'rgba(0,0,0,0)'
-): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  if (ctx) {
-    const g = ctx.createRadialGradient(128, 128, 6, 128, 128, 128);
-    g.addColorStop(0, innerRgba);
-    g.addColorStop(0.42, midRgba);
-    g.addColorStop(1, outerRgba);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 256, 256);
+    // Subtle terminal scanlines
+    ctx.fillStyle = 'rgba(0, 240, 255, 0.04)';
+    for (let y = 0; y < 512; y += 6) {
+      ctx.fillRect(0, y, 1024, 2);
+    }
+
+    // Header bar
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.fillRect(24, 20, 976, 56);
+    ctx.strokeStyle = accentHex;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(24, 20, 976, 56);
+
+    ctx.fillStyle = accentHex;
+    ctx.font = 'bold 28px monospace';
+    ctx.fillText('KΛ ARENA // LIVE COMPILER CORE', 48, 57);
+
+    ctx.fillStyle = '#10B981';
+    ctx.font = 'bold 22px monospace';
+    ctx.fillText('● JUDGE0 READY · 12ms', 670, 56);
+
+    // Code lines
+    const lines = [
+      { c: '#38BDF8', t: 'def optimize_breach(nodes: list[int], threshold: int) -> int:' },
+      { c: '#94A3B8', t: '    dp = [0] * (len(nodes) + 1)' },
+      { c: '#E2E8F0', t: '    for idx, weight in enumerate(nodes):' },
+      { c: '#F59E0B', t: '        dp[idx + 1] = max(dp[idx], dp[max(0, idx - 1)] + weight)' },
+      { c: '#10B981', t: '    return dp[-1]  # Verified O(N) Complexity · 10/10 Passed' },
+      { c: '#64748B', t: '----------------------------------------------------------------' },
+      { c: '#FF4655', t: '[SECURITY] ANTI-PASTE SHIELD: ARMED | ELO STAKES: +24 / -14' },
+    ];
+    ctx.font = 'bold 24px monospace';
+    lines.forEach((ln, idx) => {
+      ctx.fillStyle = ln.c;
+      ctx.fillText(ln.t, 44, 136 + idx * 52);
+    });
   }
-  return new THREE.CanvasTexture(c);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 /**
- * Kollabrix KΛ ARENA Stadium Stage (adapted from https://pin.it/2r437XD0o):
- * - Deep midnight navy-black enclosed indoor arena amphitheater bowl
- * - Curved upper seating tiers with glowing ice-white / pale-blue LED ribbon panels
- * - Concentric curved overhead banks of bright stadium floodlights with soft misty beams
- * - Central dark arena portal monolith & vivid cobalt-blue atmospheric horizon bloom
- * - Glossy midnight reflective court floor with crisp white sweeping court arcs & center circle
- * - Interactive 3D Boy Character standing on a sleek dark obsidian & ice-blue pedestal dais
+ * Kollabrix KΛ ARENA AAA 3D Cyber Stage + Animated Mixamo Warrior:
+ * - Loads full cleaned Cyber War-Room Stage (`cyber-stage.glb`) from Blender 5.3.0
+ * - Binds live dark syntax-highlighted KΛ ARENA code telemetry to wall monitors
+ * - Auto-raycasts exact raised deck elevation to plant the Mixamo Fighter (`hero-warrior.glb`)
  */
 export function Arena3DHangarWorld({
   avatarId,
@@ -123,12 +134,12 @@ export function Arena3DHangarWorld({
       const height = container.clientHeight || window.innerHeight;
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x020306);
-      scene.fog = new THREE.FogExp2(0x020306, 0.052);
+      scene.background = new THREE.Color(0x03050a);
+      scene.fog = new THREE.FogExp2(0x03050a, 0.045);
 
-      const camera = new THREE.PerspectiveCamera(47, width / height, 0.1, 90);
-      camera.position.set(0, 1.38, 4.95);
-      camera.lookAt(0, 0.92, -4.0);
+      const camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 90);
+      camera.position.set(0, 3.35, 7.6);
+      camera.lookAt(0, 2.25, -0.4);
 
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'default' });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -155,272 +166,82 @@ export function Arena3DHangarWorld({
         return m;
       };
 
-      // --- STADIUM FLOODLIGHT & COBALT HORIZON LIGHTING ---
-      scene.add(new THREE.HemisphereLight(0xdbeafe, 0x050914, 0.96));
+      // --- AAA STUDIO & CYBER STAGE LIGHTING ---
+      scene.add(new THREE.HemisphereLight(0xdbeafe, 0x040711, 1.05));
 
-      const topKey = new THREE.DirectionalLight(0xf0f7ff, 2.0);
-      topKey.position.set(-1.6, 5.4, 3.8);
+      const topKey = new THREE.DirectionalLight(0xf8fafc, 2.2);
+      topKey.position.set(-2.2, 7.5, 5.2);
       scene.add(topKey);
 
-      const frontFill = new THREE.DirectionalLight(0xe0f2fe, 1.0);
-      frontFill.position.set(2.2, 2.2, 4.6);
+      const frontFill = new THREE.DirectionalLight(0xbae6fd, 1.15);
+      frontFill.position.set(3.2, 3.8, 6.2);
       scene.add(frontFill);
 
-      const centerPortalLight = new THREE.PointLight(0x2563eb, 14.0, 26, 1.4);
-      centerPortalLight.position.set(0, 1.8, -11.2);
-      scene.add(centerPortalLight);
+      const stageGlowLight = new THREE.PointLight(0x00f0ff, 10.0, 18, 1.3);
+      stageGlowLight.position.set(0, 4.2, -0.5);
+      scene.add(stageGlowLight);
 
-      const leftIceRim = new THREE.PointLight(0x60a5fa, 5.0, 16);
-      leftIceRim.position.set(-3.4, 2.2, -2.0);
-      scene.add(leftIceRim);
-
-      const rightIceRim = new THREE.PointLight(0x38bdf8, 5.0, 16);
-      rightIceRim.position.set(3.4, 2.2, -2.0);
-      scene.add(rightIceRim);
-
-      // --- GLOSSY KOLLABRIX OBSIDIAN FLOOR + ARCHITECTURAL BLUEPRINT GRID ---
+      // Matte Obsidian Reflective Floor beneath Cyber Stage
       const mirrorFloor = new Reflector(tg(new THREE.PlaneGeometry(48, 48)), {
         clipBias: 0.003,
         textureWidth: Math.min(512, width),
         textureHeight: Math.min(512, height),
-        color: 0x0b101b,
+        color: 0x070a12,
       });
       mirrorFloor.rotation.x = -Math.PI / 2;
-      mirrorFloor.position.y = 0;
+      mirrorFloor.position.y = -0.01;
       scene.add(mirrorFloor);
 
-      // Signature Kollabrix dark architectural grid matching KaEcosystemShowcase (#020306)
-      const blueprintGrid = new THREE.GridHelper(48, 48, 0x1e293b, 0x0f172a);
-      blueprintGrid.position.y = 0.005;
+      const blueprintGrid = new THREE.GridHelper(48, 48, 0x162033, 0x0b101b);
+      blueprintGrid.position.y = 0.0;
       scene.add(blueprintGrid);
 
-      // Subtle Concentric Obsidian Floor Horizon Rings (No basketball lines!)
-      const subtleRingMat = tm(
-        new THREE.MeshBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.32 })
-      );
-      [3.1, 5.4, 8.6].forEach((r) => {
-        const ring = new THREE.Mesh(tg(new THREE.RingGeometry(r, r + 0.02, 72)), subtleRingMat);
-        ring.rotation.x = -Math.PI / 2;
-        ring.position.set(0, 0.006, 0);
-        scene.add(ring);
-      });
-
-      // --- KOLLABRIX ARCHITECTURAL OBSIDIAN MONOLITH CATHEDRAL (No sky blobs!) ---
-      const pylonMat = tm(
-        new THREE.MeshStandardMaterial({
-          color: 0x05080f,
-          roughness: 0.35,
-          metalness: 0.72,
-        })
-      );
-      const pylonCyanTrimMat = tm(
-        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42 })
-      );
-      const pylonAmberTrimMat = tm(
-        new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.35 })
-      );
-
-      // Symmetrical flanking obsidian glass monolith columns
-      const pylonGeo = tg(new THREE.BoxGeometry(1.15, 7.2, 0.75));
-      const trimStripGeo = tg(new THREE.BoxGeometry(0.03, 7.0, 0.04));
-      [-1, 1].forEach((side) => {
-        [1, 2, 3].forEach((tier) => {
-          const angle = side * (0.28 + tier * 0.24);
-          const dist = 10.8 + tier * 0.9;
-          const px = Math.sin(angle) * dist;
-          const pz = -3.0 - Math.cos(angle) * dist;
-
-          const col = new THREE.Mesh(pylonGeo, pylonMat);
-          col.position.set(px, 3.6, pz);
-          col.lookAt(0, 3.6, 0);
-          scene.add(col);
-
-          const strip = new THREE.Mesh(trimStripGeo, tier % 2 === 0 ? pylonAmberTrimMat : pylonCyanTrimMat);
-          strip.position.set(px * 0.965, 3.6, pz * 0.965);
-          strip.lookAt(0, 3.6, 0);
-          scene.add(strip);
-        });
-      });
-
-      // --- CENTER-BACK KΛ ARCHITECTURAL MONOLITH & SUBTLE OBSIDIAN GLOW ---
-      const monolith = new THREE.Mesh(
-        tg(new THREE.BoxGeometry(3.4, 8.0, 1.0)),
-        tm(
-          new THREE.MeshStandardMaterial({
-            color: 0x04070e,
-            roughness: 0.32,
-            metalness: 0.78,
-          })
-        )
-      );
-      monolith.position.set(0, 4.0, -14.2);
-      scene.add(monolith);
-
-      const portalTrimMat = tm(
-        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 })
-      );
-      [-1.72, 1.72].forEach((mx) => {
-        const edge = new THREE.Mesh(tg(new THREE.BoxGeometry(0.035, 7.8, 0.05)), portalTrimMat);
-        edge.position.set(mx, 3.9, -13.68);
-        scene.add(edge);
-      });
-
-      const bloomTex = createRadialGlowTexture(
-        'rgba(56, 189, 248, 0.42)',
-        'rgba(15, 23, 42, 0.22)'
-      );
-      textures.push(bloomTex);
-      const portalBloom = new THREE.Mesh(
-        tg(new THREE.PlaneGeometry(12.0, 8.5)),
-        tm(
-          new THREE.MeshBasicMaterial({
-            map: bloomTex,
-            transparent: true,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-          })
-        )
-      );
-      portalBloom.position.set(0, 2.2, -13.2);
-      scene.add(portalBloom);
-
-      // Subtle low slate ground glow in front of center monolith
-      const floorMist = new THREE.Mesh(
-        tg(new THREE.PlaneGeometry(12.0, 5.0)),
-        tm(
-          new THREE.MeshBasicMaterial({
-            map: bloomTex,
-            transparent: true,
-            opacity: 0.35,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-          })
-        )
-      );
-      floorMist.rotation.x = -Math.PI / 2;
-      floorMist.position.set(0, 0.02, -10.5);
-      scene.add(floorMist);
-
-      // Sleek Diagonal Atmospheric Light Shafts (clean, minimal luxury)
-      const beamTex = createBeamTexture();
-      textures.push(beamTex);
-      const beamMat = tm(
-        new THREE.MeshBasicMaterial({
-          map: beamTex,
-          transparent: true,
-          opacity: 0.18,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        })
-      );
-
-      [-1, 1].forEach((side) => {
-        const beamMain = new THREE.Mesh(tg(new THREE.PlaneGeometry(3.0, 11.0)), beamMat);
-        beamMain.position.set(side * 4.6, 4.3, -8.2);
-        beamMain.rotation.z = side * 0.52;
-        scene.add(beamMain);
-      });
-
-      // --- CENTER OBSIDIAN + RANK-REACTIVE ROTATING ESPORTS PEDESTAL ---
-      const rankRingHex =
-        eloRef.current >= 1800 ? 0xc026d3 : eloRef.current >= 1300 ? 0xf59e0b : 0x38bdf8;
-      const rankSubHex =
-        eloRef.current >= 1800 ? 0xf43f5e : eloRef.current >= 1300 ? 0xfde047 : 0x67e8f9;
-
-      const padBase = new THREE.Mesh(
-        tg(new THREE.CylinderGeometry(1.12, 1.24, 0.06, 48)),
-        tm(
-          new THREE.MeshStandardMaterial({
-            color: 0x070b14,
-            metalness: 0.85,
-            roughness: 0.22,
-          })
-        )
-      );
-      padBase.position.y = 0.03;
-      scene.add(padBase);
-
-      const padRing = new THREE.Mesh(
-        tg(new THREE.TorusGeometry(1.14, 0.022, 10, 64)),
-        tm(new THREE.MeshBasicMaterial({ color: rankRingHex }))
-      );
-      padRing.rotation.x = Math.PI / 2;
-      padRing.position.y = 0.062;
-      scene.add(padRing);
-
-      // Spinning Outer Segmented Tech Ring & Counter-Rotating Rank Halo
-      const outerTechRing = new THREE.Mesh(
-        tg(new THREE.TorusGeometry(1.48, 0.015, 6, 36)),
-        tm(
-          new THREE.MeshBasicMaterial({
-            color: rankSubHex,
-            wireframe: true,
-            transparent: true,
-            opacity: 0.55,
-          })
-        )
-      );
-      outerTechRing.rotation.x = Math.PI / 2;
-      outerTechRing.position.y = 0.04;
-      scene.add(outerTechRing);
-
-      const innerSpinHalo = new THREE.Mesh(
-        tg(new THREE.RingGeometry(1.22, 1.28, 32, 1, 0, Math.PI * 1.4)),
-        tm(
-          new THREE.MeshBasicMaterial({
-            color: rankRingHex,
-            transparent: true,
-            opacity: 0.72,
-            side: THREE.DoubleSide,
-          })
-        )
-      );
-      innerSpinHalo.rotation.x = -Math.PI / 2;
-      innerSpinHalo.position.y = 0.045;
-      scene.add(innerSpinHalo);
-
-      // Rising Cyber Sparks / Embers around Pedestal
-      const emberCount = 70;
+      // Rising Cyber Sparks / Embers around Stage
+      const emberCount = 65;
       const emberPositions = new Float32Array(emberCount * 3);
       for (let i = 0; i < emberCount; i++) {
         const a = Math.random() * Math.PI * 2;
-        const r = 0.8 + Math.random() * 1.6;
+        const r = 1.6 + Math.random() * 3.8;
         emberPositions[i * 3] = Math.cos(a) * r;
-        emberPositions[i * 3 + 1] = 0.08 + Math.random() * 2.5;
+        emberPositions[i * 3 + 1] = 0.4 + Math.random() * 4.5;
         emberPositions[i * 3 + 2] = Math.sin(a) * r;
       }
       const emberGeo = tg(new THREE.BufferGeometry());
       emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPositions, 3));
       const emberMat = tm(
         new THREE.PointsMaterial({
-          color: rankSubHex,
-          size: 0.038,
+          color: 0x38bdf8,
+          size: 0.042,
           transparent: true,
-          opacity: 0.72,
+          opacity: 0.65,
         })
       );
       const embers = new THREE.Points(emberGeo, emberMat);
       scene.add(embers);
 
-      // Load Blender 5.3.0 Gunmetal PBR Championship Pedestal (.glb) + Sculpted Mixamo Warrior (.glb) + Relics
+      // Load Blender 5.3.0 Cyber War-Room Stage (.glb) + Sculpted Mixamo Warrior (.glb)
       const gltfLoader = new GLTFLoader();
       let assetDisposed = false;
+      const stageRoot = new THREE.Group();
+      scene.add(stageRoot);
 
       const heroRoot = new THREE.Group();
-      heroRoot.position.set(0, 0.22, 0);
+      heroRoot.position.set(0, 1.47, 0.05);
       scene.add(heroRoot);
 
-      const heroRimLight = new THREE.PointLight(0xff4655, 7.5, 10);
-      heroRimLight.position.set(-1.8, 2.3, -1.2);
+      const heroRimLight = new THREE.PointLight(0xff4655, 8.5, 11);
+      heroRimLight.position.set(-2.2, 3.8, -1.6);
       scene.add(heroRimLight);
 
-      const heroFillLight = new THREE.PointLight(0x00f0ff, 6.5, 10);
-      heroFillLight.position.set(1.8, 2.1, 1.5);
+      const heroFillLight = new THREE.PointLight(0x00f0ff, 6.8, 10);
+      heroFillLight.position.set(2.2, 3.6, 2.4);
       scene.add(heroFillLight);
 
       let heroScene: THREE.Group | null = null;
       let heroMixer: THREE.AnimationMixer | null = null;
+      let stageScene: THREE.Group | null = null;
+      const monitorTex = createCodeMonitorTexture('#00F0FF');
+      textures.push(monitorTex);
 
       const applyHeroSkin = (skinId: string) => {
         const pal = AVATAR_3D_PALETTES[skinId] || AVATAR_3D_PALETTES.walker;
@@ -436,7 +257,7 @@ export function Arena3DHangarWorld({
             if (n.includes('joint') || n.includes('visor') || n.includes('glow')) {
               mat.color?.setHex(pal.armorDark);
               mat.emissive?.setHex(pal.visorGlow);
-              mat.emissiveIntensity = 1.65;
+              mat.emissiveIntensity = 1.8;
               mat.metalness = 0.85;
               mat.roughness = 0.22;
             } else {
@@ -449,21 +270,45 @@ export function Arena3DHangarWorld({
       };
       applySkinFnRef.current = applyHeroSkin;
 
-      // Pedestal
+      // Full AAA Cyber Stage (cleaned & oriented in Blender 5.3.0)
       gltfLoader.load(
-        '/models/ka-trophy-pedestal.glb',
+        '/models/cyber-stage.glb',
         (gltf) => {
           if (assetDisposed) return;
-          const ped = gltf.scene;
-          ped.scale.setScalar(0.95);
-          ped.position.set(0, 0.01, 0);
-          scene.add(ped);
+          stageScene = gltf.scene;
+          stageScene.traverse((child) => {
+            const mesh = child as THREE.Mesh;
+            if (!mesh.isMesh || !mesh.material) return;
+            const matsArr = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            for (const rawMat of matsArr) {
+              const mat = rawMat as THREE.MeshStandardMaterial;
+              if (mat.name === 'Arena_Monitors') {
+                mat.map = monitorTex;
+                mat.emissiveMap = monitorTex;
+                mat.emissive?.setHex(0xffffff);
+                mat.emissiveIntensity = 1.6;
+                mat.needsUpdate = true;
+              }
+            }
+          });
+          stageRoot.add(stageScene);
+
+          // Exact Raycast downward onto the center of the raised cyber deck so Warrior boots rest flush
+          const raycaster = new THREE.Raycaster(
+            new THREE.Vector3(0, 6.0, 0.1),
+            new THREE.Vector3(0, -1, 0)
+          );
+          stageRoot.updateMatrixWorld(true);
+          const hits = raycaster.intersectObject(stageScene, true);
+          if (hits.length > 0) {
+            heroRoot.position.set(0, hits[0].point.y, 0.1);
+          }
         },
         undefined,
         () => {}
       );
 
-      // Center Sculpted Animated Warrior from Mixamo + Blender 5.3.0 Draco GLB
+      // Center Sculpted Animated Warrior from Mixamo + Blender 5.3.0
       gltfLoader.load(
         '/models/hero-warrior.glb',
         (gltf) => {
@@ -490,74 +335,29 @@ export function Arena3DHangarWorld({
         () => {}
       );
 
-      // Orbiting / Flanking Protocol Relics (Breach Vault / Deadzone Beacon / Titan Forge Halo)
-      const breachRelicGroup = new THREE.Group();
-      breachRelicGroup.position.set(1.45, 0.72, -0.55);
-      heroRoot.add(breachRelicGroup);
-
-      const deadzoneRelicGroup = new THREE.Group();
-      deadzoneRelicGroup.position.set(-1.45, 0.35, -0.55);
-      heroRoot.add(deadzoneRelicGroup);
-
-      const forgeHalo = new THREE.Mesh(
-        tg(new THREE.TorusGeometry(0.95, 0.025, 10, 48)),
-        tm(new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.78 }))
-      );
-      forgeHalo.rotation.x = Math.PI / 2.6;
-      forgeHalo.position.set(0, 1.45, 0);
-      heroRoot.add(forgeHalo);
-
-      gltfLoader.load(
-        '/models/ka-breach-vault.glb',
-        (gltf) => {
-          if (assetDisposed) return;
-          const v = gltf.scene;
-          v.scale.setScalar(0.58);
-          breachRelicGroup.add(v);
-        },
-        undefined,
-        () => {}
-      );
-
-      gltfLoader.load(
-        '/models/ka-deadzone-beacon.glb',
-        (gltf) => {
-          if (assetDisposed) return;
-          const d = gltf.scene;
-          d.scale.setScalar(0.55);
-          deadzoneRelicGroup.add(d);
-        },
-        undefined,
-        () => {}
-      );
-
       const applyProtocolScene = (proto: GameProtocolId) => {
-        breachRelicGroup.visible = proto === 'breach';
-        deadzoneRelicGroup.visible = proto === 'deadzone';
-        forgeHalo.visible = proto === 'titan_forge';
-
         if (proto === 'breach') {
           heroRimLight.color.setHex(0xff4655);
-          (padRing.material as THREE.MeshBasicMaterial).color.setHex(0xff4655);
-          (innerSpinHalo.material as THREE.MeshBasicMaterial).color.setHex(0xff4655);
+          stageGlowLight.color.setHex(0xff4655);
+          emberMat.color.setHex(0xff4655);
         } else if (proto === 'deadzone') {
           heroRimLight.color.setHex(0x10b981);
-          (padRing.material as THREE.MeshBasicMaterial).color.setHex(0x10b981);
-          (innerSpinHalo.material as THREE.MeshBasicMaterial).color.setHex(0x10b981);
+          stageGlowLight.color.setHex(0x10b981);
+          emberMat.color.setHex(0x10b981);
         } else {
           heroRimLight.color.setHex(0x00f0ff);
-          (padRing.material as THREE.MeshBasicMaterial).color.setHex(0x00f0ff);
-          (innerSpinHalo.material as THREE.MeshBasicMaterial).color.setHex(0x00f0ff);
+          stageGlowLight.color.setHex(0x00f0ff);
+          emberMat.color.setHex(0x00f0ff);
         }
       };
       applyProtocolFnRef.current = applyProtocolScene;
       applyProtocolScene(protocolRef.current);
 
       // --- INTERACTIVE 360 DRAG & CAMERA PARALLAX ---
-      let targetYaw = 0.12;
-      let currentYaw = 0.12;
+      let targetYaw = 0.08;
+      let currentYaw = 0.08;
       let targetCamX = 0;
-      let targetCamY = 1.48;
+      let targetCamY = 3.35;
       let isDragging = false;
       let prevX = 0;
 
@@ -575,8 +375,8 @@ export function Arena3DHangarWorld({
         }
         const nx = e.clientX / (window.innerWidth || 1) - 0.5;
         const ny = e.clientY / (window.innerHeight || 1) - 0.5;
-        targetCamX = nx * 0.5;
-        targetCamY = 1.48 - ny * 0.18;
+        targetCamX = nx * 0.65;
+        targetCamY = 3.35 - ny * 0.25;
       };
       const onPointerUp = () => {
         isDragging = false;
@@ -622,18 +422,11 @@ export function Arena3DHangarWorld({
         if (heroMixer) {
           heroMixer.update(delta);
         }
-        breachRelicGroup.rotation.y = t * 0.7;
-        breachRelicGroup.position.y = 0.72 + Math.sin(t * 1.8) * 0.08;
-        deadzoneRelicGroup.rotation.y = -t * 0.6;
-        forgeHalo.rotation.z = t * 1.1;
-
-        outerTechRing.rotation.z = t * 0.35;
-        innerSpinHalo.rotation.z = -t * 0.65;
-        embers.rotation.y = t * 0.18;
+        embers.rotation.y = t * 0.14;
 
         camera.position.x += (targetCamX - camera.position.x) * 0.06;
         camera.position.y += (targetCamY - camera.position.y) * 0.06;
-        camera.lookAt(0, 1.18, -3.5);
+        camera.lookAt(0, 2.25, -0.4);
 
         renderer?.render(scene, camera);
       };
