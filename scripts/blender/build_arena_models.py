@@ -183,75 +183,118 @@ def build_deadzone_beacon():
 
 def build_titan_mech():
     clear_scene()
-    armor_dark = make_pbr_mat("ArmorDark", (0.045, 0.055, 0.08), metallic=0.9, roughness=0.26)
-    armor_plate = make_pbr_mat("ArmorPlate", (0.16, 0.19, 0.26), metallic=0.92, roughness=0.2)
-    reactor_cyan = make_pbr_mat("ReactorCyan", (0.0, 0.94, 1.0), metallic=0.0, roughness=0.1, emission=(0.0, 0.94, 1.0), emission_strength=6.5)
-    visor_red = make_pbr_mat("VisorRed", (1.0, 0.27, 0.33), metallic=0.0, roughness=0.1, emission=(1.0, 0.27, 0.33), emission_strength=5.5)
+    armor_dark = make_pbr_mat("ArmorDark", (0.04, 0.048, 0.07), metallic=0.92, roughness=0.25)
+    armor_plate = make_pbr_mat("ArmorPlate", (0.15, 0.18, 0.24), metallic=0.94, roughness=0.18)
+    reactor_cyan = make_pbr_mat("ReactorCyan", (0.0, 0.94, 1.0), metallic=0.0, roughness=0.1, emission=(0.0, 0.94, 1.0), emission_strength=6.8)
+    visor_red = make_pbr_mat("VisorRed", (1.0, 0.27, 0.33), metallic=0.0, roughness=0.1, emission=(1.0, 0.27, 0.33), emission_strength=6.0)
     gold_accent = make_pbr_mat("GoldAccent", (0.96, 0.68, 0.16), metallic=0.95, roughness=0.2)
 
-    # Legs & Pelvis
-    for side, sx in [("Left", -0.26), ("Right", 0.26)]:
-        bpy.ops.mesh.primitive_cube_add(size=0.26, location=(sx, 0, 0.45))
+    # Legs, Knee Guards & Boots (wider athletic combat stance)
+    for side, sx, yaw in [("Left", -0.28, 0.12), ("Right", 0.28, -0.12)]:
+        bpy.ops.mesh.primitive_cube_add(size=0.24, location=(sx, 0.02, 0.52))
         leg = bpy.context.active_object
-        leg.scale = (0.75, 0.85, 3.2)
+        leg.scale = (0.82, 0.92, 3.4)
+        leg.rotation_euler = (0, math.radians(-4 if sx < 0 else 4), yaw)
         leg.name = f"Leg_{side}"
         leg.data.materials.append(armor_dark)
         add_bevel(leg, 0.015, 2)
 
-        bpy.ops.mesh.primitive_cube_add(size=0.32, location=(sx, -0.05, 0.09))
+        bpy.ops.mesh.primitive_cube_add(size=0.18, location=(sx, -0.13, 0.56))
+        knee = bpy.context.active_object
+        knee.scale = (0.9, 0.45, 0.95)
+        knee.name = f"Knee_{side}"
+        knee.data.materials.append(armor_plate)
+        add_bevel(knee, 0.012, 2)
+
+        bpy.ops.mesh.primitive_cube_add(size=0.32, location=(sx * 1.04, -0.06, 0.09))
         boot = bpy.context.active_object
-        boot.scale = (0.85, 1.35, 0.5)
+        boot.scale = (0.88, 1.45, 0.52)
+        boot.rotation_euler = (0, 0, yaw)
         boot.name = f"Boot_{side}"
         boot.data.materials.append(armor_plate)
-        add_bevel(boot, 0.015, 2)
+        add_bevel(boot, 0.018, 2)
 
-    # Torso Chassis
-    bpy.ops.mesh.primitive_cube_add(size=0.68, location=(0, 0, 1.25))
+    # Waist / Tactical Belt
+    bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.34, depth=0.18, location=(0, 0, 0.95))
+    waist = bpy.context.active_object
+    waist.scale = (1.15, 0.78, 1.0)
+    waist.name = "Mech_Waist"
+    waist.data.materials.append(armor_dark)
+    add_bevel(waist, 0.015, 2)
+
+    # Angled V-Taper Chest Chassis
+    bpy.ops.mesh.primitive_cube_add(size=0.68, location=(0, 0, 1.32))
     torso = bpy.context.active_object
-    torso.scale = (1.15, 0.72, 1.15)
+    torso.scale = (1.22, 0.76, 1.18)
     torso.name = "Mech_Torso"
     torso.data.materials.append(armor_dark)
-    add_bevel(torso, 0.03, 2)
+    add_bevel(torso, 0.032, 2)
 
-    # Chest Reactor Core (illuminates with testcases)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.16, depth=0.08, location=(0, -0.26, 1.32), rotation=(math.radians(90), 0, 0))
+    # Chest Armor Collar & Vents
+    bpy.ops.mesh.primitive_cube_add(size=0.48, location=(0, -0.14, 1.46))
+    chest_plate = bpy.context.active_object
+    chest_plate.scale = (1.42, 0.45, 0.55)
+    chest_plate.rotation_euler = (math.radians(-12), 0, 0)
+    chest_plate.name = "Chest_Plate"
+    chest_plate.data.materials.append(armor_plate)
+    add_bevel(chest_plate, 0.02, 2)
+
+    # Glowing Hex Reactor Core
+    bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.16, depth=0.09, location=(0, -0.28, 1.34), rotation=(math.radians(90), 0, 0))
     core = bpy.context.active_object
     core.name = "Reactor_Core"
     core.data.materials.append(reactor_cyan)
 
-    # Helmet & Tactical Visor
-    bpy.ops.mesh.primitive_cube_add(size=0.32, location=(0, 0, 1.84))
+    # Sleek Tactical Helmet + Angular V-Visor
+    bpy.ops.mesh.primitive_cube_add(size=0.30, location=(0, -0.02, 1.90))
     head = bpy.context.active_object
-    head.scale = (0.92, 0.98, 1.0)
+    head.scale = (0.94, 1.05, 1.02)
     head.name = "Mech_Head"
     head.data.materials.append(armor_plate)
-    add_bevel(head, 0.02, 2)
+    add_bevel(head, 0.024, 2)
 
-    bpy.ops.mesh.primitive_cube_add(size=0.24, location=(0, -0.15, 1.86))
+    bpy.ops.mesh.primitive_cube_add(size=0.24, location=(0, -0.17, 1.91))
     visor = bpy.context.active_object
-    visor.scale = (1.02, 0.25, 0.3)
+    visor.scale = (1.06, 0.25, 0.28)
     visor.name = "Mech_Visor"
     visor.data.materials.append(visor_red)
 
-    # Modular Pauldrons & Arms (snap/glow per tier)
-    for side, sx in [("Left", -0.58), ("Right", 0.58)]:
-        bpy.ops.mesh.primitive_cube_add(size=0.34, location=(sx, 0, 1.54))
+    # Rear Jet Thruster Wings (Valorant / Gundam tactical silhouette)
+    for side, sx, ang in [("Left", -0.38, 22), ("Right", 0.38, -22)]:
+        bpy.ops.mesh.primitive_cube_add(size=0.55, location=(sx, 0.30, 1.56))
+        wing = bpy.context.active_object
+        wing.scale = (0.14, 0.65, 1.65)
+        wing.rotation_euler = (math.radians(14), math.radians(ang), 0)
+        wing.name = f"Wing_{side}"
+        wing.data.materials.append(armor_dark)
+        add_bevel(wing, 0.012, 2)
+
+        bpy.ops.mesh.primitive_cube_add(size=0.50, location=(sx * 1.05, 0.34, 1.58))
+        wing_led = bpy.context.active_object
+        wing_led.scale = (0.05, 0.14, 1.55)
+        wing_led.rotation_euler = (math.radians(14), math.radians(ang), 0)
+        wing_led.name = f"Wing_LED_{side}"
+        wing_led.data.materials.append(reactor_cyan)
+
+    # Modular Pauldrons, Combat Arms & Dual Shoulder Cannons
+    for side, sx in [("Left", -0.62), ("Right", 0.62)]:
+        bpy.ops.mesh.primitive_cube_add(size=0.36, location=(sx, 0, 1.58))
         pauldron = bpy.context.active_object
-        pauldron.scale = (1.0, 1.0, 0.75)
-        pauldron.rotation_euler = (0, math.radians(-18 if sx < 0 else 18), 0)
+        pauldron.scale = (1.05, 1.05, 0.78)
+        pauldron.rotation_euler = (0, math.radians(-22 if sx < 0 else 22), 0)
         pauldron.name = f"Armor_{side}"
         pauldron.data.materials.append(armor_plate)
-        add_bevel(pauldron, 0.02, 2)
+        add_bevel(pauldron, 0.022, 2)
 
-        bpy.ops.mesh.primitive_cube_add(size=0.22, location=(sx * 1.05, 0, 1.05))
+        bpy.ops.mesh.primitive_cube_add(size=0.22, location=(sx * 1.05, -0.04, 1.08))
         arm = bpy.context.active_object
-        arm.scale = (0.75, 0.85, 2.2)
+        arm.scale = (0.78, 0.88, 2.25)
+        arm.rotation_euler = (math.radians(8), 0, math.radians(5 if sx < 0 else -5))
         arm.name = f"Arm_{side}"
         arm.data.materials.append(armor_dark)
-        add_bevel(arm, 0.012, 2)
+        add_bevel(arm, 0.014, 2)
 
-        # Shoulder-mounted Orbital Cannon
-        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.075, depth=0.58, location=(sx * 0.75, -0.12, 1.78), rotation=(math.radians(90), 0, 0))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.075, depth=0.66, location=(sx * 0.74, -0.14, 1.82), rotation=(math.radians(90), 0, 0))
         cannon = bpy.context.active_object
         cannon.name = f"Cannon_{side}"
         cannon.data.materials.append(gold_accent)

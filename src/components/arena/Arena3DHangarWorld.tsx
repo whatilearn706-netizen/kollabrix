@@ -5,12 +5,14 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
-import { buildCyberDuelist3D } from './Arena3DHangarCharacter';
+import { AVATAR_3D_PALETTES } from './Arena3DHangarCharacter';
+import type { GameProtocolId } from './arenaTypes';
 
 interface Arena3DHangarWorldProps {
   avatarId: string;
   algoLanguage: string;
   combatMode?: string;
+  gameProtocol?: GameProtocolId;
   playerName?: string;
   playerCollege?: string;
   tier?: string;
@@ -72,6 +74,7 @@ export function Arena3DHangarWorld({
   avatarId,
   algoLanguage,
   combatMode = 'blitz',
+  gameProtocol = 'breach',
   playerName = 'Builder',
   playerCollege = 'KOLLABRIX',
   tier = 'SILVER I',
@@ -85,6 +88,8 @@ export function Arena3DHangarWorld({
   const mountRef = useRef<HTMLDivElement | null>(null);
   const avatarIdRef = useRef(avatarId);
   avatarIdRef.current = avatarId;
+  const protocolRef = useRef<GameProtocolId>(gameProtocol);
+  protocolRef.current = gameProtocol;
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   const eloRef = useRef(elo);
@@ -93,35 +98,16 @@ export function Arena3DHangarWorld({
   winsRef.current = wins;
   const streakRef = useRef(winStreak);
   streakRef.current = winStreak;
-  const duelistInstanceRef = useRef<ReturnType<typeof buildCyberDuelist3D> | null>(null);
-  const profileSnapshotRef = useRef({
-    avatarId,
-    playerName,
-    playerCollege,
-    tier,
-    elo,
-    wins,
-    losses,
-    winStreak,
-    algoLanguage,
-    combatMode,
-  });
-  profileSnapshotRef.current = {
-    avatarId,
-    playerName,
-    playerCollege,
-    tier,
-    elo,
-    wins,
-    losses,
-    winStreak,
-    algoLanguage,
-    combatMode,
-  };
+  const applySkinFnRef = useRef<((id: string) => void) | null>(null);
+  const applyProtocolFnRef = useRef<((proto: GameProtocolId) => void) | null>(null);
 
   useEffect(() => {
-    duelistInstanceRef.current?.updateProfile(profileSnapshotRef.current);
-  }, [avatarId, algoLanguage, combatMode, playerName, playerCollege, tier, elo, wins, losses, winStreak]);
+    applySkinFnRef.current?.(avatarId);
+  }, [avatarId]);
+
+  useEffect(() => {
+    applyProtocolFnRef.current?.(gameProtocol);
+  }, [gameProtocol]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -417,15 +403,56 @@ export function Arena3DHangarWorld({
       const embers = new THREE.Points(emberGeo, emberMat);
       scene.add(embers);
 
-      // Load Blender 5.3.0 Gunmetal PBR Championship Pedestal (.glb)
-      const pedestalLoader = new GLTFLoader();
-      let pedestalDisposed = false;
-      pedestalLoader.load(
+      // Load Blender 5.3.0 Gunmetal PBR Championship Pedestal (.glb) + 3D Hero Titan Mech + Live Protocol Relic
+      const gltfLoader = new GLTFLoader();
+      let assetDisposed = false;
+
+      const heroRoot = new THREE.Group();
+      heroRoot.position.set(0, 0.22, 0);
+      scene.add(heroRoot);
+
+      const heroRimLight = new THREE.PointLight(0xff4655, 6.5, 9);
+      heroRimLight.position.set(-1.8, 2.2, -1.2);
+      scene.add(heroRimLight);
+
+      const heroFillLight = new THREE.PointLight(0x00f0ff, 5.5, 9);
+      heroFillLight.position.set(1.8, 2.0, 1.5);
+      scene.add(heroFillLight);
+
+      let mechScene: THREE.Group | null = null;
+      const mechNodes: Record<string, THREE.Object3D> = {};
+
+      const applyHeroSkin = (skinId: string) => {
+        const pal = AVATAR_3D_PALETTES[skinId] || AVATAR_3D_PALETTES.walker;
+        heroFillLight.color.setHex(pal.visorGlow);
+        if (!mechScene) return;
+        mechScene.traverse((child) => {
+          const mesh = child as THREE.Mesh;
+          if (!mesh.isMesh || !mesh.material) return;
+          const mat = mesh.material as THREE.MeshStandardMaterial;
+          const n = mesh.name;
+          if (n.includes('Visor') || n.includes('Reactor') || n.includes('Wing_LED')) {
+            mat.color?.setHex(pal.visorGlow);
+            mat.emissive?.setHex(pal.visorGlow);
+            mat.emissiveIntensity = 5.5;
+          } else if (n.includes('Cannon')) {
+            mat.color?.setHex(pal.accentTrim);
+          } else if (n.includes('Armor_') || n.includes('Chest_Plate') || n.includes('Head') || n.includes('Boot_') || n.includes('Knee_')) {
+            mat.color?.setHex(pal.armorMain);
+          } else {
+            mat.color?.setHex(pal.armorDark);
+          }
+        });
+      };
+      applySkinFnRef.current = applyHeroSkin;
+
+      // Pedestal
+      gltfLoader.load(
         '/models/ka-trophy-pedestal.glb',
         (gltf) => {
-          if (pedestalDisposed) return;
+          if (assetDisposed) return;
           const ped = gltf.scene;
-          ped.scale.setScalar(0.86);
+          ped.scale.setScalar(0.95);
           ped.position.set(0, 0.01, 0);
           scene.add(ped);
         },
@@ -433,18 +460,94 @@ export function Arena3DHangarWorld({
         () => {}
       );
 
-      // --- CENTER 3D FLOATING HOLOGRAPHIC PROFILE TABLET ---
-      const duelist = buildCyberDuelist3D(avatarIdRef.current, profileSnapshotRef.current);
-      duelistInstanceRef.current = duelist;
-      duelist.root.position.set(0, 0.06, 0);
-      duelist.root.scale.setScalar(1.06);
-      scene.add(duelist.root);
+      // Center Hero 3D Titan Mech (replaces old flat vertical rectangle tablet!)
+      gltfLoader.load(
+        '/models/ka-titan-mech.glb',
+        (gltf) => {
+          if (assetDisposed) return;
+          mechScene = gltf.scene;
+          mechScene.traverse((obj) => {
+            if (obj.name) mechNodes[obj.name] = obj;
+          });
+          const box = new THREE.Box3().setFromObject(mechScene);
+          const center = box.getCenter(new THREE.Vector3());
+          mechScene.position.set(-center.x, -box.min.y, -center.z);
+          mechScene.scale.setScalar(1.18);
+          heroRoot.add(mechScene);
+          applyHeroSkin(avatarIdRef.current);
+        },
+        undefined,
+        () => {}
+      );
+
+      // Orbiting / Flanking Protocol Relics (Breach Vault / Deadzone Beacon / Titan Forge Halo)
+      const breachRelicGroup = new THREE.Group();
+      breachRelicGroup.position.set(1.45, 0.72, -0.55);
+      heroRoot.add(breachRelicGroup);
+
+      const deadzoneRelicGroup = new THREE.Group();
+      deadzoneRelicGroup.position.set(-1.45, 0.35, -0.55);
+      heroRoot.add(deadzoneRelicGroup);
+
+      const forgeHalo = new THREE.Mesh(
+        tg(new THREE.TorusGeometry(0.95, 0.025, 10, 48)),
+        tm(new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.78 }))
+      );
+      forgeHalo.rotation.x = Math.PI / 2.6;
+      forgeHalo.position.set(0, 1.45, 0);
+      heroRoot.add(forgeHalo);
+
+      gltfLoader.load(
+        '/models/ka-breach-vault.glb',
+        (gltf) => {
+          if (assetDisposed) return;
+          const v = gltf.scene;
+          v.scale.setScalar(0.58);
+          breachRelicGroup.add(v);
+        },
+        undefined,
+        () => {}
+      );
+
+      gltfLoader.load(
+        '/models/ka-deadzone-beacon.glb',
+        (gltf) => {
+          if (assetDisposed) return;
+          const d = gltf.scene;
+          d.scale.setScalar(0.55);
+          deadzoneRelicGroup.add(d);
+        },
+        undefined,
+        () => {}
+      );
+
+      const applyProtocolScene = (proto: GameProtocolId) => {
+        breachRelicGroup.visible = proto === 'breach';
+        deadzoneRelicGroup.visible = proto === 'deadzone';
+        forgeHalo.visible = proto === 'titan_forge';
+
+        if (proto === 'breach') {
+          heroRimLight.color.setHex(0xff4655);
+          (padRing.material as THREE.MeshBasicMaterial).color.setHex(0xff4655);
+          (innerSpinHalo.material as THREE.MeshBasicMaterial).color.setHex(0xff4655);
+        } else if (proto === 'deadzone') {
+          heroRimLight.color.setHex(0x10b981);
+          (padRing.material as THREE.MeshBasicMaterial).color.setHex(0x10b981);
+          (innerSpinHalo.material as THREE.MeshBasicMaterial).color.setHex(0x10b981);
+        } else {
+          heroRimLight.color.setHex(0x00f0ff);
+          (padRing.material as THREE.MeshBasicMaterial).color.setHex(0x00f0ff);
+          (innerSpinHalo.material as THREE.MeshBasicMaterial).color.setHex(0x00f0ff);
+        }
+      };
+      applyProtocolFnRef.current = applyProtocolScene;
+      applyProtocolScene(protocolRef.current);
 
       // --- INTERACTIVE 360 DRAG & CAMERA PARALLAX ---
-      let targetYaw = 0.0;
-      let currentYaw = 0.0;
+      let targetYaw = 0.12;
+      let currentYaw = 0.12;
       let targetCamX = 0;
-      let targetCamY = 1.38;
+      let targetCamY = 1.48;
       let isDragging = false;
       let prevX = 0;
 
@@ -463,7 +566,7 @@ export function Arena3DHangarWorld({
         const nx = e.clientX / (window.innerWidth || 1) - 0.5;
         const ny = e.clientY / (window.innerHeight || 1) - 0.5;
         targetCamX = nx * 0.5;
-        targetCamY = 1.38 - ny * 0.18;
+        targetCamY = 1.48 - ny * 0.18;
       };
       const onPointerUp = () => {
         isDragging = false;
@@ -493,8 +596,7 @@ export function Arena3DHangarWorld({
           return;
         }
 
-        // Throttle idle cadence (~30fps) when not dragging to keep laptop cool; 60fps while dragging
-        const minInterval = isDragging ? 15 : 32;
+        const minInterval = isDragging ? 15 : 30;
         if (nowMs - lastRenderTime < minInterval) {
           return;
         }
@@ -502,8 +604,19 @@ export function Arena3DHangarWorld({
 
         const t = clock.getElapsedTime();
         currentYaw += (targetYaw - currentYaw) * 0.1;
-        duelist.root.rotation.y = currentYaw;
-        duelist.update(t);
+        heroRoot.rotation.y = currentYaw + Math.sin(t * 0.4) * 0.06;
+
+        // Hero breathing & wing idle stance
+        if (mechScene) {
+          mechScene.position.y = Math.sin(t * 2.1) * 0.025;
+        }
+        if (mechNodes['Reactor_Core']) {
+          mechNodes['Reactor_Core'].rotation.y = t * 1.4;
+        }
+        breachRelicGroup.rotation.y = t * 0.7;
+        breachRelicGroup.position.y = 0.72 + Math.sin(t * 1.8) * 0.08;
+        deadzoneRelicGroup.rotation.y = -t * 0.6;
+        forgeHalo.rotation.z = t * 1.1;
 
         outerTechRing.rotation.z = t * 0.35;
         innerSpinHalo.rotation.z = -t * 0.65;
@@ -511,21 +624,21 @@ export function Arena3DHangarWorld({
 
         camera.position.x += (targetCamX - camera.position.x) * 0.06;
         camera.position.y += (targetCamY - camera.position.y) * 0.06;
-        camera.lookAt(0, 1.08, -4.0);
+        camera.lookAt(0, 1.18, -3.5);
 
         renderer?.render(scene, camera);
       };
       rafId = requestAnimationFrame(animate);
 
       return () => {
-        pedestalDisposed = true;
+        assetDisposed = true;
+        applySkinFnRef.current = null;
+        applyProtocolFnRef.current = null;
         cancelAnimationFrame(rafId);
         window.removeEventListener('pointerdown', onPointerDown);
         window.removeEventListener('pointermove', onPointerMove);
         window.removeEventListener('pointerup', onPointerUp);
         window.removeEventListener('resize', onResize);
-        duelistInstanceRef.current = null;
-        duelist.dispose();
         geos.forEach((g) => g.dispose());
         mats.forEach((m) => m.dispose());
         textures.forEach((tx) => tx.dispose());

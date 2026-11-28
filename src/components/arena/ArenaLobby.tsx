@@ -58,6 +58,7 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
           avatarId={engine.selectedAvatarId}
           algoLanguage={engine.algoLanguage}
           combatMode={engine.combatMode}
+          gameProtocol={engine.gameProtocol}
           playerName={engine.playerName}
           playerCollege={engine.playerCollege}
           tier={engine.stats.tier}
