@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useArenaEngine } from './useArenaEngine';
 import type { TopDuelistEntry } from '@/app/api/arena/top-duelists/route';
-import { AVATAR_CLASS_META, ColoredMechBadge } from './ArenaIdentitySetupModal';
+import { ModelAvatar } from './ArenaIdentitySetupModal';
 
 export interface InvitedFriendStage {
   id: string;
@@ -29,9 +29,12 @@ interface ArenaRightFriendsWingProps {
   onNotify?: (msg: string) => void;
 }
 
-const AVATAR_KEYS = Object.keys(AVATAR_CLASS_META);
+const AVATAR_KEYS = ['walker', 'ronin', 'sentinel', 'coder', 'architect'];
 
-function pickAvatarForUser(userId: string, idx: number): string {
+function pickAvatarForUser(userId: string, idx: number, persistedAvatarId?: string): string {
+  if (persistedAvatarId && AVATAR_KEYS.includes(persistedAvatarId)) {
+    return persistedAvatarId;
+  }
   let hash = idx;
   for (let i = 0; i < userId.length; i++) {
     hash = (hash * 31 + userId.charCodeAt(i)) >>> 0;
@@ -84,7 +87,7 @@ export function ArenaRightFriendsWing({
       onInviteFriend(null);
       return;
     }
-    const avatarId = pickAvatarForUser(d.userId, idx);
+    const avatarId = pickAvatarForUser(d.userId, idx, d.avatarId);
     onInviteFriend({
       id: d.userId,
       name: d.name,
@@ -206,8 +209,7 @@ export function ArenaRightFriendsWing({
             </p>
           ) : (
             duelists.slice(0, 5).map((b, i) => {
-              const avId = pickAvatarForUser(b.userId, i);
-              const meta = AVATAR_CLASS_META[avId] || AVATAR_CLASS_META.sentinel;
+              const avId = pickAvatarForUser(b.userId, i, b.avatarId);
               const isJoined = invitedFriend?.id === b.userId;
               const isBusy = i === 1 && !isJoined;
 
@@ -220,14 +222,8 @@ export function ArenaRightFriendsWing({
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     {tab === 'friends' ? (
-                      <div className="relative w-8 h-8 border border-white/15 bg-[#120D22] flex items-center justify-center shrink-0">
-                        <ColoredMechBadge
-                          armorHex={meta.armorHex}
-                          armorDarkHex={meta.armorDarkHex}
-                          jointHex={meta.jointHex}
-                          uid={`fr-${b.userId}`}
-                          size="sm"
-                        />
+                      <div className="relative w-8 h-8 border border-white/15 bg-[#120D22] overflow-hidden shrink-0">
+                        <ModelAvatar avatarId={avId} alt={b.name} />
                         <span
                           className={`absolute -bottom-0.5 -right-0.5 w-2 h-2 border border-[#07050E] ${
                             isBusy ? 'bg-amber-400' : 'bg-emerald-400'

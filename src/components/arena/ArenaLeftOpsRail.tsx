@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useArenaEngine } from './useArenaEngine';
-import { AVATAR_CLASS_META, ColoredMechBadge } from './ArenaIdentitySetupModal';
+import { ModelAvatar } from './ArenaIdentitySetupModal';
 
 type Engine = ReturnType<typeof useArenaEngine>;
 type OpsTabId = 'bounties' | 'armory' | 'track' | 'brackets';
@@ -235,19 +235,17 @@ export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
               <div className="flex items-center justify-between pb-1">
                 <span className="font-mono text-[10px] text-zinc-300 flex items-center gap-1.5">
                   <Shield className="w-3.5 h-3.5 text-fuchsia-300" />
-                  FIGHTER MODELS (3D)
+                  FIGHTER MODELS
                 </span>
-                <span className="font-mono text-[9px] text-emerald-300">FRIEND SYNCED</span>
               </div>
               <div className="space-y-1.5 max-h-[260px] overflow-y-auto pr-0.5">
                 {FIGHTER_MODELS.map((model) => {
-                  const meta = AVATAR_CLASS_META[model.id] || AVATAR_CLASS_META.walker;
                   const active = engine.selectedAvatarId === model.id;
                   return (
                     <button
                       key={model.id}
                       type="button"
-                      onClick={() => engine.setSelectedAvatarId(model.id)}
+                      onClick={() => engine.selectAvatarModel(model.id)}
                       className={`w-full flex items-center justify-between gap-2.5 p-2 border transition-all cursor-pointer text-left ${
                         active
                           ? 'bg-gradient-to-r from-fuchsia-500/20 to-cyan-500/10 border-cyan-400/60 text-white'
@@ -255,14 +253,8 @@ export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 border border-white/15 bg-[#0C0918] flex items-center justify-center shrink-0">
-                          <ColoredMechBadge
-                            armorHex={meta.armorHex}
-                            armorDarkHex={meta.armorDarkHex}
-                            jointHex={meta.jointHex}
-                            uid={`armory-${model.id}`}
-                            size="sm"
-                          />
+                        <div className="w-9 h-9 border border-white/15 bg-[#0C0918] overflow-hidden shrink-0">
+                          <ModelAvatar avatarId={model.id} alt={model.name} />
                         </div>
                         <div className="min-w-0">
                           <div className="font-mono text-[10px] font-black truncate">{model.name}</div>
@@ -282,9 +274,6 @@ export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
                   );
                 })}
               </div>
-              <p className="font-mono text-[9px] text-zinc-400 pt-1">
-                Friends in 1v1 lobby see your equipped fighter live.
-              </p>
             </div>
           )}
 

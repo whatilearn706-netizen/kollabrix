@@ -206,6 +206,41 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
     [user?.id]
   );
 
+  const selectAvatarModel = useCallback(
+    async (avatarId: string) => {
+      setSelectedAvatarId(avatarId);
+      if (!user?.id) {
+        try {
+          localStorage.setItem('kollabrix_arena_guest_avatar', avatarId);
+        } catch {}
+        return;
+      }
+      const clean = sanitizeCallsign(playerName);
+      try {
+        localStorage.setItem(
+          `kollabrix_arena_identity_${user.id}`,
+          JSON.stringify({ callsign: clean, avatarId })
+        );
+      } catch {}
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData?.session?.access_token;
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          'x-user-id': user.id,
+        };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        await fetch('/api/arena/identity', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ userId: user.id, callsign: clean, avatarId }),
+        });
+        window.dispatchEvent(new CustomEvent('kollabrix:arena-elo-updated'));
+      } catch {}
+    },
+    [user?.id, playerName]
+  );
+
   const rollGuestPreviewId = useCallback(() => {
     if (!user?.id) {
       setPlayerName(generateGuestCallsign());
@@ -1473,6 +1508,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
     activeAvatarUrl,
     selectedAvatarId,
     setSelectedAvatarId,
+    selectAvatarModel,
     customAvatarUrl,
     setCustomAvatarUrl,
     hasCompletedIdentitySetup,

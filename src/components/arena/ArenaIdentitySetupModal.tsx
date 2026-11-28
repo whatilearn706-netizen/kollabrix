@@ -9,6 +9,35 @@ import {
   sanitizeCallsign,
 } from './arenaTypes';
 
+export const MODEL_AVATAR_IMAGES: Record<string, string> = {
+  walker: '/models/avatars/walker.png',
+  ronin: '/models/avatars/ronin.png',
+  sentinel: '/models/avatars/sentinel.png',
+  coder: '/models/avatars/coder.png',
+  architect: '/models/avatars/architect.png',
+};
+
+export function ModelAvatar({
+  avatarId,
+  alt = 'Fighter Avatar',
+  className = 'w-full h-full object-cover',
+}: {
+  avatarId?: string | null;
+  alt?: string;
+  className?: string;
+}) {
+  const key = avatarId && MODEL_AVATAR_IMAGES[avatarId] ? avatarId : 'walker';
+  return (
+    <img
+      src={MODEL_AVATAR_IMAGES[key]}
+      alt={alt}
+      className={className}
+      loading="eager"
+      decoding="async"
+    />
+  );
+}
+
 export const AVATAR_CLASS_META: Record<
   string,
   {
@@ -51,6 +80,14 @@ export const AVATAR_CLASS_META: Record<
     armorHex: '#114B3F',
     armorDarkHex: '#061915',
     jointHex: '#34D399',
+  },
+  architect: {
+    title: 'Shadow Crawler',
+    specialty: 'Stealth Stalker × Crawling',
+    badge: 'CRAWLER',
+    armorHex: '#18181B',
+    armorDarkHex: '#09090B',
+    jointHex: '#22D3EE',
   },
   glitch: {
     title: 'Glitch Viper',

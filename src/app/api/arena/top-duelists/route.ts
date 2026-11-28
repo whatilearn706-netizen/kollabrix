@@ -20,6 +20,7 @@ export interface TopDuelistEntry {
   college: string;
   elo: number;
   wins: number;
+  avatarId?: string;
 }
 
 function getAdminClient() {
@@ -64,7 +65,7 @@ export async function GET() {
   try {
     const [allRatings, allIdentities] = await Promise.all([
       getMasterControlSubkey<Record<string, UserArenaStats>>('arena_user_ratings', {}, true),
-      getMasterControlSubkey<Record<string, StoredArenaIdentity>>('arena_identities', {}, true),
+      getMasterControlSubkey<Record<string, StoredArenaIdentity>>('arena_user_identities', {}, true),
     ]);
 
     let profiles: Array<{
@@ -133,6 +134,7 @@ export async function GET() {
         college: formatCollegeShort(p.college),
         elo,
         wins,
+        avatarId: identity?.avatarId,
         _hasRating: hasCustomRating ? 1 : 0,
         _verified: p.college_verified ? 1 : 0,
       };
@@ -152,6 +154,7 @@ export async function GET() {
           college: 'Collegiate Institution',
           elo: rating.elo,
           wins: rating.wins || 0,
+          avatarId: identity?.avatarId,
           _hasRating: 1,
           _verified: 0,
         });
@@ -166,12 +169,13 @@ export async function GET() {
         return b._verified - a._verified;
       })
       .slice(0, 5)
-      .map(({ userId, name, college, elo, wins }) => ({
+      .map(({ userId, name, college, elo, wins, avatarId }) => ({
         userId,
         name,
         college,
         elo,
         wins,
+        avatarId,
       }));
 
     return NextResponse.json(

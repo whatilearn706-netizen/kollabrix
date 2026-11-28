@@ -12,7 +12,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useArenaEngine } from './useArenaEngine';
-import { AVATAR_CLASS_META, ColoredMechBadge } from './ArenaIdentitySetupModal';
+import { ModelAvatar } from './ArenaIdentitySetupModal';
 
 type Engine = ReturnType<typeof useArenaEngine>;
 
@@ -64,7 +64,6 @@ export function ArenaTopHudBar({
   onOpenJoinModal,
 }: ArenaTopHudBarProps) {
   const [inboxOpen, setInboxOpen] = useState(false);
-  const activeMeta = AVATAR_CLASS_META[engine.selectedAvatarId] || AVATAR_CLASS_META.walker;
   const { targetElo, nextTier, pct } = getRankProgress(engine.stats.elo);
 
   const combatLevel = Math.max(
@@ -94,14 +93,8 @@ export function ArenaTopHudBar({
           className="group relative flex items-center gap-2.5 pl-2.5 pr-4 bg-gradient-to-r from-[#2A103D]/90 via-[#150B24]/88 to-[#0B0714]/85 hover:from-[#381652] border-r border-white/12 transition-all cursor-pointer text-left"
         >
           {/* Square Avatar Portrait */}
-          <div className="relative w-10 h-10 bg-[#0A0714] border border-fuchsia-400/50 flex items-center justify-center shrink-0">
-            <ColoredMechBadge
-              armorHex={activeMeta.armorHex}
-              armorDarkHex={activeMeta.armorDarkHex}
-              jointHex={activeMeta.jointHex}
-              uid={`hud-${engine.selectedAvatarId}`}
-              size="sm"
-            />
+          <div className="relative w-10 h-10 bg-[#0A0714] border border-fuchsia-400/50 overflow-hidden shrink-0">
+            <ModelAvatar avatarId={engine.selectedAvatarId} alt={engine.playerName} />
             <span className="absolute -bottom-0.5 -right-0.5 px-1 py-[1px] bg-[#07050E] border border-cyan-400/60 font-mono text-[8px] font-black text-cyan-300 leading-none">
               {combatLevel}
             </span>
