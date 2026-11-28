@@ -3,7 +3,6 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { AVATAR_3D_PALETTES } from './Arena3DHangarCharacter';
@@ -405,10 +404,7 @@ export function Arena3DHangarWorld({
       scene.add(embers);
 
       // Load Blender 5.3.0 Gunmetal PBR Championship Pedestal (.glb) + Sculpted Mixamo Warrior (.glb) + Relics
-      const dracoLoader = new DRACOLoader();
-      dracoLoader.setDecoderPath('/draco/');
       const gltfLoader = new GLTFLoader();
-      gltfLoader.setDRACOLoader(dracoLoader);
       let assetDisposed = false;
 
       const heroRoot = new THREE.Group();
@@ -645,7 +641,6 @@ export function Arena3DHangarWorld({
 
       return () => {
         assetDisposed = true;
-        dracoLoader.dispose();
         applySkinFnRef.current = null;
         applyProtocolFnRef.current = null;
         cancelAnimationFrame(rafId);

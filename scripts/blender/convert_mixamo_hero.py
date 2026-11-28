@@ -43,7 +43,6 @@ bpy.ops.export_scene.gltf(
     export_format="GLB",
     export_materials="EXPORT",
     export_animations=True,
-    export_draco_mesh_compression_enable=True,
-    export_draco_mesh_compression_level=6,
+    export_draco_mesh_compression_enable=False,
 )
 print(f"EXPORTED: {OUT_GLB} ({os.path.getsize(OUT_GLB)} bytes)")
