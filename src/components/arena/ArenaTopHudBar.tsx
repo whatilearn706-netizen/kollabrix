@@ -94,7 +94,7 @@ export function ArenaTopHudBar({
         >
           {/* Square Avatar Portrait */}
           <div className="relative w-10 h-10 bg-[#0A0714] border border-fuchsia-400/50 overflow-hidden shrink-0">
-            <ModelAvatar avatarId={engine.selectedAvatarId} alt={engine.playerName} />
+            <ModelAvatar avatarId={engine.selectedAvatarId} customUrl={engine.customAvatarUrl} alt={engine.playerName} />
             <span className="absolute -bottom-0.5 -right-0.5 px-1 py-[1px] bg-[#07050E] border border-cyan-400/60 font-mono text-[8px] font-black text-cyan-300 leading-none">
               {combatLevel}
             </span>

@@ -79,7 +79,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
   );
   const [selectedAvatarId, setSelectedAvatarId] = useState<string>('walker');
   const [binaryUid, setBinaryUid] = useState<string>('');
-  const [customAvatarUrl, setCustomAvatarUrl] = useState<string>(user?.id ? (currentUser?.avatarUrl || '') : '');
+  const [customAvatarUrl, setCustomAvatarUrl] = useState<string>('');
   const [hasCompletedIdentitySetup, setHasCompletedIdentitySetup] = useState<boolean>(true);
   const [audioEnabled, setAudioEnabled] = useState<boolean>(true);
   const playerCollege = user?.id ? ((profile as any)?.college || (profile as any)?.university || 'DTU') : 'GUEST';
@@ -109,6 +109,9 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
         const parsed = JSON.parse(raw);
         if (parsed?.callsign) setPlayerName(sanitizeCallsign(parsed.callsign));
         if (parsed?.avatarId) setSelectedAvatarId(parsed.avatarId);
+        if (typeof parsed?.customAvatarUrl === 'string') {
+          setCustomAvatarUrl(parsed.customAvatarUrl);
+        }
         setHasCompletedIdentitySetup(true);
       } else {
         setPlayerName(fallbackCallsign);
@@ -126,11 +129,16 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
         if (d?.identity?.callsign) {
           const clean = sanitizeCallsign(d.identity.callsign);
           const avId = d.identity.avatarId || 'walker';
+          const customUrl = typeof d.identity.customAvatarUrl === 'string' ? d.identity.customAvatarUrl : '';
           setPlayerName(clean);
           setSelectedAvatarId(avId);
+          setCustomAvatarUrl(customUrl);
           setHasCompletedIdentitySetup(true);
           try {
-            localStorage.setItem(storageKey, JSON.stringify({ callsign: clean, avatarId: avId }));
+            localStorage.setItem(
+              storageKey,
+              JSON.stringify({ callsign: clean, avatarId: avId, customAvatarUrl: customUrl })
+            );
           } catch {}
         } else {
           let hasCached = false;
@@ -151,14 +159,15 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
 
   const saveGamerIdentity = useCallback(
     async (callsign: string, avatarId: string, customUrl?: string): Promise<{ ok: boolean; error?: string }> => {
+      const normalizedCustomUrl = typeof customUrl === 'string' ? customUrl.trim() : '';
       if (!user?.id) {
-        // Guests can preview Mech skins & roll another random alphanumeric ID locally until tab switch/leave
+        // Guests can preview Battle Arena skins or custom '+' uploads locally until reload/tab switch
         const safeGuestId = /^G-[A-Z0-9]{8}$/.test(callsign.trim())
           ? callsign.trim()
           : generateGuestCallsign();
         setPlayerName(safeGuestId);
         setSelectedAvatarId(avatarId);
-        setCustomAvatarUrl('');
+        setCustomAvatarUrl(normalizedCustomUrl);
         setHasCompletedIdentitySetup(true);
         return { ok: true };
       }
@@ -178,7 +187,12 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
         const res = await fetch('/api/arena/identity', {
           method: 'POST',
           headers,
-          body: JSON.stringify({ userId: user.id, callsign: clean, avatarId }),
+          body: JSON.stringify({
+            userId: user.id,
+            callsign: clean,
+            avatarId,
+            customAvatarUrl: normalizedCustomUrl,
+          }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data?.success) {
@@ -195,14 +209,14 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
 
       setPlayerName(clean);
       setSelectedAvatarId(avatarId);
-      setCustomAvatarUrl(customUrl || '');
+      setCustomAvatarUrl(normalizedCustomUrl);
       setHasCompletedIdentitySetup(true);
       setUsernameStatus('available');
       setUsernameMessage('Exclusive callsign locked to your account');
       try {
         localStorage.setItem(
           `kollabrix_arena_identity_${user.id}`,
-          JSON.stringify({ callsign: clean, avatarId })
+          JSON.stringify({ callsign: clean, avatarId, customAvatarUrl: normalizedCustomUrl })
         );
       } catch {}
       return { ok: true };
@@ -213,6 +227,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
   const selectAvatarModel = useCallback(
     async (avatarId: string) => {
       setSelectedAvatarId(avatarId);
+      setCustomAvatarUrl('');
       if (!user?.id) {
         try {
           localStorage.setItem('kollabrix_arena_guest_avatar', avatarId);
@@ -223,7 +238,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
       try {
         localStorage.setItem(
           `kollabrix_arena_identity_${user.id}`,
-          JSON.stringify({ callsign: clean, avatarId })
+          JSON.stringify({ callsign: clean, avatarId, customAvatarUrl: '' })
         );
       } catch {}
       try {
@@ -237,7 +252,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
         await fetch('/api/arena/identity', {
           method: 'POST',
           headers,
-          body: JSON.stringify({ userId: user.id, callsign: clean, avatarId }),
+          body: JSON.stringify({ userId: user.id, callsign: clean, avatarId, customAvatarUrl: '' }),
         });
         window.dispatchEvent(new CustomEvent('kollabrix:arena-elo-updated'));
       } catch {}

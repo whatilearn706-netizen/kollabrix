@@ -20,6 +20,7 @@ export const revalidate = 0;
 export interface StoredArenaIdentity {
   callsign: string;
   avatarId: string;
+  customAvatarUrl?: string;
   binaryUid?: string;
   updatedAt: string;
 }
@@ -152,6 +153,13 @@ export async function POST(request: NextRequest) {
     const userId = String(body?.userId || '').trim();
     const rawCallsign = String(body?.callsign || '').trim();
     const avatarId = String(body?.avatarId || 'walker').trim() || 'walker';
+    const rawCustomUrl =
+      typeof body?.customAvatarUrl === 'string' ? body.customAvatarUrl.trim() : '';
+    const customAvatarUrl =
+      (rawCustomUrl.startsWith('data:image/') || rawCustomUrl.startsWith('https://')) &&
+      rawCustomUrl.length <= 200000
+        ? rawCustomUrl
+        : '';
 
     if (isGuestUserId(userId)) {
       return NextResponse.json(
@@ -261,6 +269,10 @@ export async function POST(request: NextRequest) {
     const identity: StoredArenaIdentity = {
       callsign: rawCallsign,
       avatarId,
+      customAvatarUrl:
+        body?.customAvatarUrl === undefined
+          ? allIdentities[userId]?.customAvatarUrl || ''
+          : customAvatarUrl,
       binaryUid: existingBinaryUid,
       updatedAt: new Date().toISOString(),
     };

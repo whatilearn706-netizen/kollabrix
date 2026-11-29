@@ -3,7 +3,8 @@
 import React, { useState } from 'react';
 import { ArrowLeft, Check, Copy, Loader2, Play, Radio, Share2, Swords } from 'lucide-react';
 import { useArenaEngine } from './useArenaEngine';
-import { AVATAR_CLASS_META, ColoredMechBadge } from './ArenaIdentitySetupModal';
+import { ModelAvatar } from './ArenaIdentitySetupModal';
+import { PROVING_GROUNDS_AVATARS } from './arenaTypes';
 
 interface MatchmakingFaceOffProps {
   engine: ReturnType<typeof useArenaEngine>;
@@ -147,20 +148,13 @@ export function MatchmakingFaceOff({ engine }: MatchmakingFaceOffProps) {
             <span className="text-[9px] font-mono font-bold uppercase tracking-[0.2em] text-sky-300">
               CHALLENGER 01
             </span>
-            {(() => {
-              const meta = AVATAR_CLASS_META[engine.selectedAvatarId] || AVATAR_CLASS_META.walker;
-              return (
-                <div className="w-20 h-20 rounded-2xl mx-auto border border-sky-400/40 bg-gradient-to-b from-[#131D30] to-[#060911] flex items-center justify-center shadow-lg">
-                  <ColoredMechBadge
-                    armorHex={meta.armorHex}
-                    armorDarkHex={meta.armorDarkHex}
-                    jointHex={meta.jointHex}
-                    uid={`faceoff-${engine.selectedAvatarId}`}
-                    size="md"
-                  />
-                </div>
-              );
-            })()}
+            <div className="w-20 h-20 rounded-2xl mx-auto border border-sky-400/40 bg-gradient-to-b from-[#131D30] to-[#060911] overflow-hidden flex items-center justify-center shadow-lg">
+              <ModelAvatar
+                avatarId={engine.selectedAvatarId}
+                customUrl={engine.customAvatarUrl}
+                alt={engine.playerName}
+              />
+            </div>
             <div className="font-sans font-black text-white text-lg truncate">{engine.playerName}</div>
             <div className="text-[11px] font-mono text-sky-200/80">
               {engine.playerCollege} &bull; <strong className="text-amber-300">{engine.stats.elo.toLocaleString()} ELO</strong>
@@ -218,13 +212,14 @@ export function MatchmakingFaceOff({ engine }: MatchmakingFaceOffProps) {
             </span>
             {isLocked ? (
               <>
-                <div className="w-20 h-20 rounded-2xl bg-gradient-to-b from-[#2A111A] to-[#09070C] border border-rose-400/40 mx-auto flex items-center justify-center shadow-lg">
-                  <ColoredMechBadge
-                    armorHex="#5F1322"
-                    armorDarkHex="#14070B"
-                    jointHex="#F43F5E"
-                    uid="faceoff-rival"
-                    size="md"
+                <div className="w-20 h-20 rounded-2xl bg-gradient-to-b from-[#2A111A] to-[#09070C] border border-rose-400/40 mx-auto overflow-hidden flex items-center justify-center shadow-lg">
+                  <ModelAvatar
+                    avatarId={
+                      PROVING_GROUNDS_AVATARS[
+                        Math.abs(engine.rivalProfile.avatarIdx || 0) % PROVING_GROUNDS_AVATARS.length
+                      ].id
+                    }
+                    alt={engine.rivalProfile.name}
                   />
                 </div>
                 <div className="font-sans font-black text-white text-lg truncate">{engine.rivalProfile.name}</div>

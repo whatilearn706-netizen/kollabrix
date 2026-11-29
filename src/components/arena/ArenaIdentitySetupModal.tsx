@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { AlertCircle, Check, Dices, Loader2, Lock, Shield, Sparkles, Terminal, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AlertCircle, Check, Dices, Loader2, Lock, Plus, Shield, Sparkles, Terminal, X } from 'lucide-react';
 import {
   PROVING_GROUNDS_AVATARS,
   RANDOM_CALLSIGNS,
@@ -19,23 +19,54 @@ export const MODEL_AVATAR_IMAGES: Record<string, string> = {
 
 export function ModelAvatar({
   avatarId,
+  customUrl,
   alt = 'Fighter Avatar',
   className = 'w-full h-full object-cover',
 }: {
   avatarId?: string | null;
+  customUrl?: string | null;
   alt?: string;
   className?: string;
 }) {
+  const safeCustom = customUrl?.trim() || '';
   const key = avatarId && MODEL_AVATAR_IMAGES[avatarId] ? avatarId : 'walker';
   return (
     <img
-      src={MODEL_AVATAR_IMAGES[key]}
+      src={safeCustom || MODEL_AVATAR_IMAGES[key]}
       alt={alt}
       className={className}
       loading="eager"
       decoding="async"
     />
   );
+}
+
+/**
+ * Center-crops and compresses an uploaded avatar file into a 256x256 JPEG data URL
+ * so custom Battle Arena avatars persist cleanly across storage and reloads.
+ */
+async function compressAvatarFile(file: File): Promise<string> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Unsupported or unreadable image file.'));
+      el.src = objectUrl;
+    });
+    const side = Math.max(1, Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height));
+    const sx = Math.floor(((img.naturalWidth || img.width) - side) / 2);
+    const sy = Math.floor(((img.naturalHeight || img.height) - side) / 2);
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas unavailable.');
+    ctx.drawImage(img, sx, sy, side, side, 0, 0, 256, 256);
+    return canvas.toDataURL('image/jpeg', 0.86);
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 export const AVATAR_CLASS_META: Record<
@@ -50,49 +81,49 @@ export const AVATAR_CLASS_META: Record<
   }
 > = {
   walker: {
-    title: 'Y-Bot Cyber',
-    specialty: 'Cyber Fighter · Fighting Idle',
-    badge: 'Y-BOT CYBER',
+    title: 'Phantom',
+    specialty: 'Tactical Duelist · Stealth',
+    badge: 'PHANTOM',
     armorHex: '#1E293B',
     armorDarkHex: '#0B101B',
     jointHex: '#38BDF8',
   },
   ronin: {
-    title: 'Cyber Dancer',
-    specialty: 'Groove Striker · Hip Hop',
-    badge: 'CYBER DANCER',
+    title: 'Eclipse',
+    specialty: 'Portal Striker · Precision',
+    badge: 'ECLIPSE',
     armorHex: '#1D3B72',
     armorDarkHex: '#091326',
     jointHex: '#60A5FA',
   },
   sentinel: {
-    title: 'Vanguard Entry',
-    specialty: 'Tactical Entry · Combat',
+    title: 'Vanguard',
+    specialty: 'Exo Bruiser · Frontline',
     badge: 'VANGUARD',
     armorHex: '#5F1322',
     armorDarkHex: '#14070B',
     jointHex: '#F43F5E',
   },
   coder: {
-    title: 'Drunk Stalker',
-    specialty: 'Chaos Coder · Drunk Walk',
-    badge: 'DRUNK STALKER',
+    title: 'Cipher',
+    specialty: 'Systems Operative · Visor',
+    badge: 'CIPHER',
     armorHex: '#114B3F',
     armorDarkHex: '#061915',
     jointHex: '#34D399',
   },
   architect: {
-    title: 'Shadow Crawler',
-    specialty: 'Stealth Stalker · Crawling',
-    badge: 'CRAWLER',
+    title: 'Pulse',
+    specialty: 'Neural Core · Overclock',
+    badge: 'PULSE',
     armorHex: '#18181B',
     armorDarkHex: '#09090B',
     jointHex: '#22D3EE',
   },
   glitch: {
-    title: 'Shadow Crawler',
-    specialty: 'Stealth Stalker · Crawling',
-    badge: 'CRAWLER',
+    title: 'Pulse',
+    specialty: 'Neural Core · Overclock',
+    badge: 'PULSE',
     armorHex: '#3B1E6D',
     armorDarkHex: '#120822',
     jointHex: '#FACC15',
@@ -213,6 +244,7 @@ interface ArenaIdentitySetupModalProps {
 export function ArenaIdentitySetupModal({
   initialCallsign,
   initialAvatarId,
+  initialCustomUrl = '',
   binaryUid = '',
   isFirstEntry,
   isGuest = false,
@@ -225,6 +257,8 @@ export function ArenaIdentitySetupModal({
     isGuest ? initialCallsign || generateGuestCallsign() : initialCallsign || ''
   );
   const [avatarId, setAvatarId] = useState<string>(initialAvatarId || 'walker');
+  const [customUrl, setCustomUrl] = useState<string>(initialCustomUrl || '');
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [checkState, setCheckState] = useState<'idle' | 'checking' | 'available' | 'taken'>(
     isGuest ? 'available' : 'idle'
   );
@@ -237,6 +271,23 @@ export function ArenaIdentitySetupModal({
   const selectedAvatar =
     PROVING_GROUNDS_AVATARS.find((a) => a.id === avatarId) || PROVING_GROUNDS_AVATARS[0];
   const meta = AVATAR_CLASS_META[selectedAvatar.id] || AVATAR_CLASS_META.walker;
+
+  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setSaveError('Please select a PNG, JPG, or WebP image file.');
+      return;
+    }
+    try {
+      setSaveError('');
+      const compressed = await compressAvatarFile(file);
+      setCustomUrl(compressed);
+    } catch (err: any) {
+      setSaveError(err?.message || 'Could not process image file.');
+    }
+  };
 
   useEffect(() => {
     if (isGuest) {
@@ -291,7 +342,7 @@ export function ArenaIdentitySetupModal({
     setIsSaving(true);
     setSaveError('');
     try {
-      const result = await onConfirm(callsign, avatarId, '');
+      const result = await onConfirm(callsign, avatarId, customUrl);
       if (result && result.ok === false) {
         setSaveError(result.error || 'Could not claim this name.');
         setCheckState('taken');
@@ -343,15 +394,19 @@ export function ArenaIdentitySetupModal({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-            {/* Left Live Colored Mech Skin Showcase */}
+            {/* Left Live Arena Avatar Showcase */}
             <div className="md:col-span-5 rounded-2xl bg-[#07090E] border border-zinc-400/20 p-5 flex flex-col items-center text-center space-y-3 relative overflow-hidden">
               <div className="absolute -top-14 left-1/2 -translate-x-1/2 w-40 h-40 rounded-full bg-zinc-200/10 blur-3xl pointer-events-none" />
               <span className="px-3 py-0.5 rounded-full bg-white/[0.06] border border-zinc-400/30 text-[10px] font-mono font-bold text-zinc-200 tracking-widest">
-                {meta.badge}
+                {customUrl ? 'CUSTOM AVATAR' : meta.badge}
               </span>
 
               <div className="w-36 h-36 rounded-2xl border border-zinc-300/35 bg-gradient-to-b from-[#171A23] to-[#080A0F] shadow-[0_0_30px_rgba(226,232,240,0.12)] overflow-hidden flex items-center justify-center">
-                <ModelAvatar avatarId={selectedAvatar.id} alt={meta.title} />
+                <ModelAvatar
+                  avatarId={selectedAvatar.id}
+                  customUrl={customUrl}
+                  alt={customUrl ? 'Custom Arena Avatar' : meta.title}
+                />
               </div>
 
               <div>
@@ -364,12 +419,12 @@ export function ArenaIdentitySetupModal({
                   </p>
                 )}
                 <p className="text-[11px] font-mono text-zinc-400 mt-0.5">
-                  {meta.title} &bull; {meta.specialty}
+                  {customUrl ? 'Custom Loadout · Arena Exclusive' : `${meta.title} • ${meta.specialty}`}
                 </p>
               </div>
             </div>
 
-            {/* Right Callsign + Colored Mech Skins Grid (No '+' button) */}
+            {/* Right Callsign + Arena Avatar Picker Grid + Custom '+' Upload */}
             <div className="md:col-span-7 space-y-5">
               {isGuest && onOpenAuth && (
                 <div className="rounded-xl bg-amber-500/10 border border-amber-400/30 p-3 flex flex-wrap items-center justify-between gap-2">
@@ -445,17 +500,28 @@ export function ArenaIdentitySetupModal({
 
               <div className="space-y-2.5">
                 <span className="block text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-300">
-                  Choose Fighter Model (Changeable Later in Mesh)
+                  Choose Arena Avatar or Upload Custom (+)
                 </span>
-                <div className="grid grid-cols-5 gap-2.5">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={handleAvatarFileChange}
+                  className="hidden"
+                  data-testid="custom-avatar-file-input"
+                />
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                   {PROVING_GROUNDS_AVATARS.map((av) => {
-                    const active = avatarId === av.id;
+                    const active = !customUrl && avatarId === av.id;
                     const avMeta = AVATAR_CLASS_META[av.id] || AVATAR_CLASS_META.walker;
                     return (
                       <button
                         key={av.id}
                         type="button"
-                        onClick={() => setAvatarId(av.id)}
+                        onClick={() => {
+                          setCustomUrl('');
+                          setAvatarId(av.id);
+                        }}
                         title={`${avMeta.title} (${avMeta.specialty})`}
                         className={`group relative rounded-xl p-1.5 border transition-all cursor-pointer bg-[#07090E] flex flex-col items-center ${
                           active
@@ -477,6 +543,44 @@ export function ArenaIdentitySetupModal({
                       </button>
                     );
                   })}
+
+                  {/* '+' Custom Arena Avatar Upload Tile */}
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    title="Upload your own custom Battle Arena avatar"
+                    data-testid="custom-avatar-upload-btn"
+                    className={`group relative rounded-xl p-1.5 border transition-all cursor-pointer bg-[#07090E] flex flex-col items-center ${
+                      customUrl
+                        ? 'border-cyan-300 ring-2 ring-cyan-400/40 shadow-[0_0_20px_rgba(34,211,238,0.25)] scale-[1.04]'
+                        : 'border-dashed border-white/25 opacity-85 hover:opacity-100 hover:border-zinc-200/60'
+                    }`}
+                  >
+                    <div className="w-12 h-12 rounded-lg overflow-hidden border border-white/10 bg-[#111520] flex items-center justify-center relative">
+                      {customUrl ? (
+                        <>
+                          <img
+                            src={customUrl}
+                            alt="Custom Arena Avatar"
+                            className="w-full h-full object-cover"
+                          />
+                          <span className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <Plus className="w-4 h-4 text-white stroke-[2.5]" />
+                          </span>
+                        </>
+                      ) : (
+                        <Plus className="w-5 h-5 text-zinc-300 group-hover:text-white group-hover:scale-110 transition-all stroke-[2.2]" />
+                      )}
+                    </div>
+                    <p className="text-[8.5px] font-mono text-center text-zinc-300 truncate w-full mt-1">
+                      {customUrl ? 'CUSTOM' : 'ADD +'}
+                    </p>
+                    {customUrl && (
+                      <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-cyan-400 text-[#07090E] flex items-center justify-center shadow">
+                        <Check className="w-2.5 h-2.5 stroke-[3]" />
+                      </span>
+                    )}
+                  </button>
                 </div>
               </div>
             </div>

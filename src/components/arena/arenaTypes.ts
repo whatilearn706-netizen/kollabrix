@@ -71,11 +71,11 @@ export const COLLEGIATE_BOT_PROFILES: BotProfile[] = [
 ];
 
 export const PROVING_GROUNDS_AVATARS = [
-  { id: 'walker', name: 'Y-Bot Cyber', image: '/models/avatars/walker.png' },
-  { id: 'ronin', name: 'Cyber Dancer', image: '/models/avatars/ronin.png' },
-  { id: 'sentinel', name: 'Vanguard Entry', image: '/models/avatars/sentinel.png' },
-  { id: 'coder', name: 'Drunk Stalker', image: '/models/avatars/coder.png' },
-  { id: 'architect', name: 'Shadow Crawler', image: '/models/avatars/architect.png' },
+  { id: 'walker', name: 'Phantom', image: '/models/avatars/walker.png' },
+  { id: 'ronin', name: 'Eclipse', image: '/models/avatars/ronin.png' },
+  { id: 'sentinel', name: 'Vanguard', image: '/models/avatars/sentinel.png' },
+  { id: 'coder', name: 'Cipher', image: '/models/avatars/coder.png' },
+  { id: 'architect', name: 'Pulse', image: '/models/avatars/architect.png' },
 ] as const;
 
 export const RANDOM_CALLSIGNS = [

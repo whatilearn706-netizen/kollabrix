@@ -27,11 +27,11 @@ const FIGHTER_MODELS: Array<{
   role: string;
   status: 'READY' | 'SYNCED';
 }> = [
-  { id: 'walker', name: 'Y-BOT CYBER', role: 'Cyber Fighter · Fighting Idle', status: 'READY' },
-  { id: 'ronin', name: 'CYBER DANCER', role: 'Groove Striker · Hip Hop', status: 'SYNCED' },
-  { id: 'sentinel', name: 'VANGUARD ENTRY', role: 'Tactical Entry · Combat', status: 'SYNCED' },
-  { id: 'coder', name: 'DRUNK STALKER', role: 'Chaos Coder · Drunk Walk', status: 'SYNCED' },
-  { id: 'architect', name: 'SHADOW CRAWLER', role: 'Stealth Stalker · Crawling', status: 'SYNCED' },
+  { id: 'walker', name: 'PHANTOM', role: 'Tactical Duelist · Stealth', status: 'READY' },
+  { id: 'ronin', name: 'ECLIPSE', role: 'Portal Striker · Precision', status: 'SYNCED' },
+  { id: 'sentinel', name: 'VANGUARD', role: 'Exo Bruiser · Frontline', status: 'SYNCED' },
+  { id: 'coder', name: 'CIPHER', role: 'Systems Operative · Visor', status: 'SYNCED' },
+  { id: 'architect', name: 'PULSE', role: 'Neural Core · Overclock', status: 'SYNCED' },
 ];
 
 interface ArenaLeftOpsRailProps {
