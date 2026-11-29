@@ -25,6 +25,7 @@ import { EditorTab, formatClock, getVisibleWebTabs, isWebArenaQuestion } from '.
 import { buildWebPreviewDoc, FOG_SYNTAX_LINES } from './arenaHelpers';
 import { EditorHintItem, getEditorHints } from './editorSnippets';
 import { useArenaEngine } from './useArenaEngine';
+import { useArenaCombat } from './useArenaCombat';
 import { useResizableSplit } from './useResizableSplit';
 import { ArenaBattle3DCanvas } from './ArenaBattle3DCanvas';
 import { SparkExplainErrorButton } from '@/components/spark/SparkExplainErrorButton';
@@ -47,6 +48,7 @@ const AUTO_CLOSE_PAIRS: Record<string, string> = {
  * and an Anti-Copy-Paste fair-play shield inside the compiler editor.
  */
 export function BattleWorkspace({ engine }: BattleWorkspaceProps) {
+  const combat = useArenaCombat(engine);
   const q = engine.activeQuestion;
   const isWeb = isWebArenaQuestion(q, engine.combatMode);
   const visibleWebTabs = useMemo(() => (isWeb ? getVisibleWebTabs(q) : []), [q, isWeb]);
@@ -525,7 +527,14 @@ export function BattleWorkspace({ engine }: BattleWorkspaceProps) {
             </div>
           </div>
 
-          <div className="relative flex-1 min-h-0 flex bg-[#060A12] overflow-hidden">
+          <div className={`relative flex-1 min-h-0 flex bg-[#060A12] overflow-hidden ${combat.empActive ? 'blur-[2.5px] opacity-75 transition-all' : ''}`}>
+            {combat.empActive && (
+              <div className="absolute inset-0 z-30 pointer-events-none flex items-center justify-center bg-amber-500/10">
+                <span className="px-3 py-1 bg-black/85 border border-amber-400 text-amber-300 font-mono text-xs font-black uppercase tracking-wider">
+                  ⚡ EMP GLITCH ACTIVE — RIVAL SCRAMBLED EDITOR!
+                </span>
+              </div>
+            )}
             <div
               ref={gutterRef}
               className={`w-11 py-3.5 pr-2.5 text-right font-mono ${fontSizeClass} leading-[1.75] text-slate-500 select-none border-r border-white/[0.07] bg-[#04060B] overflow-hidden`}
@@ -759,16 +768,16 @@ export function BattleWorkspace({ engine }: BattleWorkspaceProps) {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                disabled={engine.isCompiling || engine.isSubmitting}
+                disabled={engine.isCompiling || engine.isSubmitting || combat.freezeActive}
                 onClick={() => engine.runOrSubmit(false)}
                 className="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/15 text-xs font-mono font-bold text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 {engine.isCompiling && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>Run Tests ⌘↵</span>
+                <span>{combat.freezeActive ? '❄️ FROZEN' : 'Run Tests ⌘↵'}</span>
               </button>
               <button
                 type="button"
-                disabled={engine.isCompiling || engine.isSubmitting}
+                disabled={engine.isCompiling || engine.isSubmitting || combat.freezeActive}
                 onClick={() => engine.runOrSubmit(true)}
                 className="px-4 py-2 rounded-xl bg-gradient-to-r from-slate-100 via-white to-slate-200 hover:brightness-105 text-slate-950 text-xs font-mono font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
@@ -804,27 +813,56 @@ export function BattleWorkspace({ engine }: BattleWorkspaceProps) {
             <span className="text-slate-400">YOU {yourPct}% vs {rivalPct}%</span>
           </div>
 
-          {/* Live Interactive 3D Blender .glb Combat Viewport */}
+          {/* Live Interactive 3D Code-to-Combat Viewport */}
           <div className="relative border-b border-white/10 shrink-0">
             <ArenaBattle3DCanvas
               protocol={engine.gameProtocol}
+              combatMode={engine.combatMode}
               yourPct={yourPct}
               rivalPct={rivalPct}
-              timeLeft={engine.timeLeft}
-              timeLimit={engine.timeLimit}
-              empActive={empActive}
-              stealthActive={stealthActive}
+              yourHp={combat.yourHp}
+              rivalHp={combat.rivalHp}
+              beamBalance={combat.beamBalance}
+              stormRadiusPct={combat.stormRadiusPct}
+              firewallActive={combat.firewallActive}
+              empActive={combat.empActive}
+              freezeActive={combat.freezeActive}
+              burstSignal={combat.burstSignal}
+              koWinner={combat.koWinner}
             />
-            <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/70 border border-white/15 font-mono text-[9px] text-zinc-300 backdrop-blur-md">
-              {engine.gameProtocol === 'breach'
-                ? yourPct >= 100
-                  ? '⚡ SPIKE ARMED · SUBMIT TO DETONATE'
-                  : `VAULT RINGS: ${yourPct >= 100 ? 3 : yourPct >= 60 ? 2 : yourPct >= 25 ? 1 : 0}/3 CRACKED`
-                : engine.gameProtocol === 'deadzone'
-                  ? yourPct >= rivalPct
-                    ? '🟢 INSIDE SAFE HIGH-GROUND'
-                    : '🔴 STORM CLOSING — PASS TESTS!'
-                  : `TITAN FORGE: ${yourPct >= 100 ? '4/4 OVERDRIVE' : yourPct >= 80 ? '3/4 CANNONS' : yourPct >= 50 ? '2/4 ARMOR' : yourPct >= 20 ? '1/4 CORE' : '0/4 CHASSIS'}`}
+          </div>
+
+          {/* Combat Feed + Attack Spells (EMP / Freeze / Firewall) */}
+          <div className="px-3 py-2 border-b border-white/10 bg-[#060910] space-y-2">
+            <div className="flex items-center justify-between gap-2 text-[9.5px] font-mono">
+              <span className="text-cyan-300 truncate">{combat.combatLog}</span>
+              <span className="text-amber-300 font-black shrink-0">⚡ {combat.spellCharge}%</span>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                disabled={combat.spellCharge < 35}
+                onClick={() => combat.castSpell('emp')}
+                className="px-1.5 py-1.5 rounded border border-amber-400/40 bg-amber-500/15 hover:bg-amber-500/25 disabled:opacity-35 font-mono text-[9px] font-black text-amber-200 cursor-pointer disabled:cursor-not-allowed"
+              >
+                ⚡ EMP (35)
+              </button>
+              <button
+                type="button"
+                disabled={combat.spellCharge < 35}
+                onClick={() => combat.castSpell('freeze')}
+                className="px-1.5 py-1.5 rounded border border-sky-400/40 bg-sky-500/15 hover:bg-sky-500/25 disabled:opacity-35 font-mono text-[9px] font-black text-sky-200 cursor-pointer disabled:cursor-not-allowed"
+              >
+                ❄️ FREEZE (35)
+              </button>
+              <button
+                type="button"
+                disabled={combat.spellCharge < 35 || combat.firewallActive}
+                onClick={() => combat.castSpell('firewall')}
+                className="px-1.5 py-1.5 rounded border border-emerald-400/40 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-35 font-mono text-[9px] font-black text-emerald-200 cursor-pointer disabled:cursor-not-allowed"
+              >
+                {combat.firewallActive ? '🛡️ ARMED' : '🛡️ SHIELD (35)'}
+              </button>
             </div>
           </div>
 

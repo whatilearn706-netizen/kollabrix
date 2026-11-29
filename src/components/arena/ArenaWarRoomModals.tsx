@@ -1,0 +1,347 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { CheckCircle2, Copy, Check, Plus, Search, Swords, Trophy, Users, X } from 'lucide-react';
+import { useArenaEngine } from './useArenaEngine';
+import type { InvitedFriendStage } from './ArenaRightFriendsWing';
+import type { TopDuelistEntry } from '@/app/api/arena/top-duelists/route';
+import {
+  getArenaDateKey,
+  getBountiesForDate,
+  type ArenaBountyDef,
+} from '@/lib/arena/bountyCatalog';
+
+type Engine = ReturnType<typeof useArenaEngine>;
+export type WarRoomModalType = 'challenges' | 'leaderboard' | 'history' | 'invite' | null;
+
+interface ArenaWarRoomModalsProps {
+  activeModal: WarRoomModalType;
+  onClose: () => void;
+  engine: Engine;
+  invitedFriend: InvitedFriendStage | null;
+  onInviteFriend: (friend: InvitedFriendStage | null) => void;
+  onOpenJoinModal: () => void;
+  onStartDuelNow: () => void;
+}
+
+const RANK_TIERS = [
+  { tier: 'BRONZE', minElo: 800, badge: 'Starter Kernel' },
+  { tier: 'SILVER I', minElo: 1050, badge: '+150 K-BITS' },
+  { tier: 'GOLD II', minElo: 1300, badge: 'Prism Aura' },
+  { tier: 'DIAMOND', minElo: 1500, badge: '+400 K-BITS' },
+  { tier: 'OBSIDIAN', minElo: 1800, badge: 'Obsidian Crest' },
+  { tier: 'APEX', minElo: 2000, badge: 'Season 01 Sovereign' },
+];
+
+/**
+ * Clean dark-obsidian modal overlays for CHALLENGES, LEADERBOARD, HISTORY, and INVITE CHALLENGER.
+ */
+export function ArenaWarRoomModals({
+  activeModal,
+  onClose,
+  engine,
+  invitedFriend,
+  onInviteFriend,
+  onOpenJoinModal,
+  onStartDuelNow,
+}: ArenaWarRoomModalsProps) {
+  const [bounties, setBounties] = useState<ArenaBountyDef[]>(
+    () => getBountiesForDate(getArenaDateKey(0)).bounties
+  );
+  const [bountyProgress, setBountyProgress] = useState<Record<string, number>>({});
+  const [duelists, setDuelists] = useState<TopDuelistEntry[]>([]);
+  const [searchQ, setSearchQ] = useState('');
+  const [candidates, setCandidates] = useState<Array<{ userId: string; name: string; college: string; elo: number; avatarId: string }>>([]);
+  const [createdCode, setCreatedCode] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (activeModal === 'challenges') {
+      fetch(`/api/arena/bounties?userId=${encodeURIComponent(engine.userId || '')}&_t=${Date.now()}`, {
+        cache: 'no-store',
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.success && Array.isArray(d.bounties) && d.bounties.length > 0) {
+            setBounties(d.bounties);
+          }
+          if (d?.progress) setBountyProgress(d.progress);
+        })
+        .catch(() => {});
+    } else if (activeModal === 'leaderboard') {
+      fetch(`/api/arena/top-duelists?_t=${Date.now()}`, { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.success && Array.isArray(d.duelists)) setDuelists(d.duelists.slice(0, 10));
+        })
+        .catch(() => {});
+    } else if (activeModal === 'invite') {
+      fetch(
+        `/api/arena/friends?userId=${encodeURIComponent(engine.userId || '')}&q=${encodeURIComponent(searchQ)}&_t=${Date.now()}`,
+        { cache: 'no-store' }
+      )
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          const list = [...(d?.friends || []), ...(d?.recommended || [])];
+          setCandidates(list.slice(0, 8));
+        })
+        .catch(() => {});
+    }
+  }, [activeModal, engine.userId, searchQ]);
+
+  if (!activeModal) return null;
+
+  const handleGenerateRoomLink = async () => {
+    const code = await engine.createCustomRoom({ autoStartOnJoin: false });
+    if (code) setCreatedCode(code);
+  };
+
+  return (
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-[9993] bg-black/75 backdrop-blur-md flex items-center justify-center p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-lg rounded-2xl bg-[#0c0f15]/95 border border-white/15 p-5 sm:p-6 shadow-[0_24px_80px_rgba(0,0,0,0.9)] text-zinc-100 max-h-[85vh] overflow-y-auto"
+      >
+        <div className="flex items-center justify-between pb-3.5 border-b border-white/10">
+          <h3 className="font-heading text-base sm:text-lg font-bold uppercase tracking-[0.12em] text-white">
+            {activeModal === 'challenges' && 'Daily Arena Challenges'}
+            {activeModal === 'leaderboard' && 'Arena ELO Leaderboard'}
+            {activeModal === 'history' && 'Combat Record & Rank Ladder'}
+            {activeModal === 'invite' && 'Invite Opponent / Teammate'}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] text-zinc-400 hover:text-white cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {activeModal === 'challenges' && (
+          <div className="mt-4 space-y-3">
+            {bounties.slice(0, 5).map((b) => {
+              const cur = Math.min(b.target, Number(bountyProgress[b.metric] || 0));
+              const pct = Math.min(100, Math.round((cur / Math.max(1, b.target)) * 100));
+              return (
+                <div
+                  key={b.id}
+                  className="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-white">{b.title}</span>
+                    <span className="text-xs font-mono text-amber-300">+{b.rewardKbits} K-BITS</span>
+                  </div>
+                  <p className="text-xs text-zinc-400">Reward: {b.reward}</p>
+                  <div className="flex items-center gap-3">
+                    <div className="flex-1 h-2 rounded-full bg-white/[0.08] overflow-hidden">
+                      <div
+                        style={{ width: `${pct}%` }}
+                        className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-lime-300 to-amber-200"
+                      />
+                    </div>
+                    <span className="text-xs font-mono text-zinc-300">
+                      {cur}/{b.target}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onStartDuelNow();
+              }}
+              className="w-full mt-2 py-3 rounded-xl bg-white text-zinc-950 font-heading text-sm font-bold uppercase tracking-wider hover:bg-zinc-200 transition-colors cursor-pointer"
+            >
+              Launch Challenge Duel Now →
+            </button>
+          </div>
+        )}
+
+        {activeModal === 'leaderboard' && (
+          <div className="mt-4 space-y-2.5">
+            <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/15 text-xs">
+              <span className="text-zinc-300">
+                Your Rating: <strong className="text-white font-mono">{engine.stats.elo.toLocaleString()}</strong>
+              </span>
+              <span className="font-mono uppercase text-zinc-300">{engine.stats.tier}</span>
+            </div>
+            {duelists.length === 0 ? (
+              <p className="py-6 text-center text-xs text-zinc-400">Loading top arena contenders...</p>
+            ) : (
+              duelists.map((d, idx) => (
+                <div
+                  key={d.userId || idx}
+                  className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-white/10"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-6 text-xs font-mono font-bold text-zinc-400">#{idx + 1}</span>
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-white truncate">{d.name}</div>
+                      <div className="text-[11px] text-zinc-400 truncate">{d.college || 'Collegiate Contender'}</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 font-mono text-xs font-bold text-amber-200 shrink-0">
+                    <Trophy className="w-3.5 h-3.5 text-amber-300" />
+                    <span>{d.elo}</span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {activeModal === 'history' && (
+          <div className="mt-4 space-y-4">
+            <div className="grid grid-cols-3 gap-2.5 text-center">
+              <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10">
+                <div className="text-lg font-mono font-black text-white">{engine.stats.wins}</div>
+                <div className="text-[11px] text-zinc-400 uppercase">Wins</div>
+              </div>
+              <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10">
+                <div className="text-lg font-mono font-black text-white">{engine.stats.losses}</div>
+                <div className="text-[11px] text-zinc-400 uppercase">Losses</div>
+              </div>
+              <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10">
+                <div className="text-lg font-mono font-black text-emerald-300">{engine.stats.winStreak}</div>
+                <div className="text-[11px] text-zinc-400 uppercase">Streak</div>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <div className="text-xs font-heading uppercase tracking-wider text-zinc-400">Season Rank Ladder</div>
+              {RANK_TIERS.map((r) => {
+                const unlocked = engine.stats.elo >= r.minElo;
+                return (
+                  <div
+                    key={r.tier}
+                    className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border ${
+                      unlocked
+                        ? 'bg-white/[0.06] border-white/20 text-white'
+                        : 'bg-white/[0.02] border-white/[0.07] text-zinc-500'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className={`w-4 h-4 ${unlocked ? 'text-emerald-400' : 'text-zinc-600'}`} />
+                      <span className="text-xs font-mono font-bold">{r.tier}</span>
+                      <span className="text-[11px] text-zinc-400">({r.minElo}+ ELO)</span>
+                    </div>
+                    <span className="text-[11px] font-mono">{r.badge}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {activeModal === 'invite' && (
+          <div className="mt-4 space-y-4">
+            {invitedFriend && (
+              <div className="flex items-center justify-between p-3 rounded-xl bg-emerald-950/40 border border-emerald-400/35">
+                <div className="text-xs">
+                  <span className="text-emerald-300 font-semibold">{invitedFriend.name}</span> is staged on your Challenger Pad
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onInviteFriend(null)}
+                  className="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-[11px] text-white cursor-pointer"
+                >
+                  Remove
+                </button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={handleGenerateRoomLink}
+                className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-white text-zinc-950 font-heading text-xs font-bold uppercase tracking-wider hover:bg-zinc-200 cursor-pointer"
+              >
+                <Swords className="w-3.5 h-3.5" />
+                <span>Create 1v1 Room Code</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenJoinModal();
+                }}
+                className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/15 text-white font-heading text-xs font-bold uppercase tracking-wider cursor-pointer"
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>Enter Room Code</span>
+              </button>
+            </div>
+
+            {createdCode && (
+              <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.05] border border-white/15">
+                <span className="font-mono text-sm font-bold tracking-widest text-white">{createdCode}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(createdCode);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1800);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-white cursor-pointer"
+                >
+                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copied ? 'Copied' : 'Copy Code'}</span>
+                </button>
+              </div>
+            )}
+
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQ}
+                onChange={(e) => setSearchQ(e.target.value)}
+                placeholder="Search contenders by name or Binary UID..."
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-black/50 border border-white/12 text-xs text-white outline-none focus:border-white/35"
+              />
+            </div>
+
+            <div className="space-y-2 max-h-48 overflow-y-auto">
+              {candidates.map((c) => (
+                <div
+                  key={c.userId}
+                  className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.03] border border-white/10"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-white truncate">{c.name}</div>
+                    <div className="text-[11px] text-zinc-400 truncate">
+                      {c.college || 'Contender'} · {c.elo} ELO
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onInviteFriend({
+                        id: c.userId,
+                        name: c.name,
+                        college: c.college || '1v1 Squad',
+                        elo: c.elo,
+                        avatarId: c.avatarId || 'sentinel',
+                        ready: true,
+                      });
+                      onClose();
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white shrink-0 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Stage</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

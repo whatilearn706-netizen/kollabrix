@@ -43,9 +43,9 @@ interface RadialModeItem {
 const RADIAL_MODES: RadialModeItem[] = [
   {
     id: 'blitz',
-    title: '1V1 BLITZ',
-    tag: 'RANKED · +24 ELO',
-    subtitle: 'HEAD-TO-HEAD ALGORITHMIC SPEED DUEL — REAL TESTCASES',
+    title: 'CODE STRIKE',
+    tag: '100 HP LASER DUEL',
+    subtitle: 'PASSED TESTS FIRE 3D PLASMA BOLTS (-30 HP) & CRIT BEAMS TO KO RIVAL',
     cardBg: 'bg-gradient-to-br from-[#1C120B] via-[#120D0A] to-[#090B10]',
     borderClass: 'border border-amber-500/45 shadow-[0_24px_70px_rgba(234,88,12,0.22)]',
     arcAngle: -16,
@@ -55,9 +55,9 @@ const RADIAL_MODES: RadialModeItem[] = [
   },
   {
     id: 'bug_hunt',
-    title: 'BUG HUNT',
-    tag: '60S SPRINT',
-    subtitle: 'RAPID CODE & WEB UI PATCH — FIXED 60 SECOND BLITZ',
+    title: 'CYBER SABOTAGE',
+    tag: 'HACK RIVAL SCREEN',
+    subtitle: 'PASS TESTS TO CHARGE EMP GLITCH, FREEZE RUN & FIREWALL SPELLS',
     cardBg: 'bg-gradient-to-br from-[#EA580C] via-[#C2410C] to-[#7C2D12]',
     borderClass: 'border border-amber-300/40 shadow-[0_24px_70px_rgba(234,88,12,0.3)]',
     arcAngle: -5,
@@ -67,9 +67,9 @@ const RADIAL_MODES: RadialModeItem[] = [
   },
   {
     id: 'web_clash',
-    title: 'Web Pixel',
-    tag: 'WEB PIXEL CLASH',
-    subtitle: 'LIVE HTML, CSS & JS SPEEDRUN TARGET BUILD',
+    title: 'ENERGY CLASH',
+    tag: 'TUG-OF-WAR BEAM',
+    subtitle: 'COLLIDING CYAN VS CRIMSON BEAMS — PASS TESTS TO SHATTER RIVAL',
     cardBg: 'bg-gradient-to-br from-[#181B26] via-[#10131C] to-[#08090F]',
     borderClass: 'border border-amber-400/35 shadow-[0_24px_70px_rgba(0,0,0,0.8)]',
     arcAngle: 6,
@@ -79,9 +79,9 @@ const RADIAL_MODES: RadialModeItem[] = [
   },
   {
     id: 'custom',
-    title: 'CUSTOM ROOM',
-    tag: 'KBX PRIVATE',
-    subtitle: 'INVITE-ONLY 1V1 OR 2V2 CAMPUS SQUAD MATCH',
+    title: 'CRIMSON STORM',
+    tag: 'SHRINKING ZONE',
+    subtitle: 'CLOSING STORM DRAINS HP — PASS TESTS TO PUSH ZONE & HEAL +15 HP',
     cardBg: 'bg-gradient-to-br from-[#141720] via-[#0D1017] to-[#07090E]',
     borderClass: 'border border-white/20 shadow-[0_24px_70px_rgba(0,0,0,0.85)]',
     arcAngle: 17,
@@ -158,11 +158,11 @@ function ModeTileGraphic({ item, large = false }: { item: RadialModeItem; large?
           <Icon className="w-5 h-5 text-amber-300" />
         </div>
         <div className="my-auto relative z-10">
-          <div className={`${large ? 'text-4xl' : 'text-[30px]'} font-black tracking-tight bg-gradient-to-r from-white via-amber-200 to-amber-400 bg-clip-text text-transparent leading-none`}>
-            Web Pixel
+          <div className={`${large ? 'text-4xl' : 'text-[28px]'} font-black tracking-tight bg-gradient-to-r from-white via-amber-200 to-amber-400 bg-clip-text text-transparent leading-none uppercase`}>
+            {item.title}
           </div>
           <p className="text-[11px] font-mono font-black uppercase text-amber-300 mt-1.5">
-            UI CLASH
+            {item.tag}
           </p>
         </div>
         <p className="text-[9px] font-mono font-bold text-zinc-400 uppercase relative z-10">

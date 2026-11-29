@@ -19,6 +19,7 @@ interface UseArenaSocketArgs {
   onRivalSolution: (sol: OpponentSolutionBuffer) => void;
   onRoomClosed: (msg: string) => void;
   onNotice: (msg: string) => void;
+  onCombatAttack?: (payload: any) => void;
 }
 
 /**
@@ -39,6 +40,7 @@ export function useArenaSocket({
   onRivalSolution,
   onRoomClosed,
   onNotice,
+  onCombatAttack,
 }: UseArenaSocketArgs) {
   const channelRef = useRef<any>(null);
   const callbacksRef = useRef({
@@ -49,6 +51,7 @@ export function useArenaSocket({
     onRivalSolution,
     onRoomClosed,
     onNotice,
+    onCombatAttack,
   });
   callbacksRef.current = {
     onRoomSync,
@@ -58,6 +61,7 @@ export function useArenaSocket({
     onRivalSolution,
     onRoomClosed,
     onNotice,
+    onCombatAttack,
   };
 
   useEffect(() => {
@@ -116,6 +120,11 @@ export function useArenaSocket({
               javaCode: payload.javaCode,
               cppCode: payload.cppCode,
             });
+          }
+        })
+        .on('broadcast', { event: 'combat_attack' }, ({ payload }) => {
+          if (mounted && payload && payload.senderId !== myPlayerId) {
+            callbacksRef.current.onCombatAttack?.(payload);
           }
         })
         .subscribe((status) => {

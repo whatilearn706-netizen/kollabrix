@@ -30,9 +30,8 @@ function ArenaPageContent() {
   const { user, profile, openAuthModal } = useAuth();
   const isAdmin = user?.email?.toLowerCase() === 'goyalmayank142@gmail.com';
 
-  // Starts ASLEEP (0% GPU/CPU Three.js footprint) until the user enters KΛ ARENA.
-  // Exits back to Kollabrix (/) unmount WebGL and return Arena to sleep on next visit.
-  const [showPlayLobby, setShowPlayLobby] = useState<boolean>(Boolean(roomParam));
+  // Opens directly into the dark-obsidian KΛ ARENA War-Room Lobby (zero interstitial login wall).
+  const [showPlayLobby, setShowPlayLobby] = useState<boolean>(true);
   const [pendingWakeAfterAuth, setPendingWakeAfterAuth] = useState<boolean>(false);
 
   const [isLive, setIsLive] = useState<boolean>(true);

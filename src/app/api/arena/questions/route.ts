@@ -28,7 +28,8 @@ export async function GET(request: NextRequest) {
     const seenQuestionIds = seenParam ? seenParam.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean) : [];
 
     const storedQuestions = await getMasterControlSubkey<DuelQuestion[]>('arena_duel_questions', []);
-    const combined: DuelQuestion[] = Array.isArray(storedQuestions) ? storedQuestions.filter((q) => Boolean(q && q.id)) : [];
+    const storedValid = Array.isArray(storedQuestions) ? storedQuestions.filter((q) => Boolean(q && q.id)) : [];
+    const combined: DuelQuestion[] = storedValid.length > 0 ? storedValid : DEFAULT_ARENA_QUESTIONS;
 
     if (isSummary) {
       return NextResponse.json(

@@ -4,184 +4,31 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion, useScroll, useTransform } from 'motion/react';
-import {
-  Play,
-  Users,
-  Zap,
-  CheckCircle2,
-  Clock,
-  Crown,
-  Sparkles,
-  Swords,
-  Trophy,
-} from 'lucide-react';
+import { Play, Users, Sparkles } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { StudioLightRig } from './StudioLightRig';
+import { ArenaGateCanvas } from './ArenaGateCanvas';
 
-// =========================================================================
-// SIMULTANEOUS 1V1 COMPETITIVE PROGRAMMING DUEL ENGINE
-// Both coders type code concurrently in real-time, racing for the knockout.
-// Dynamic alternating/random winner cycle (Left -> Right -> Left -> Right -> Right...)
-// Static module-level constants to guarantee rock-solid timer & effect stability.
-// =========================================================================
-const DUEL_PROBLEMS = [
-  {
-    title: 'Two Sum',
-    pyFile: 'two_sum.py',
-    cppFile: 'two_sum.cpp',
-    py: [
-      'def two_sum(nums, target):',
-      '    seen = {}',
-      '    for i, n in enumerate(nums):',
-      '        if target - n in seen:',
-      '            return [seen[target - n], i]',
-      '        seen[n] = i',
-    ],
-    cpp: [
-      'vector<int> solve(vector<int>& v, int t) {',
-      '    unordered_map<int, int> m;',
-      '    for (int i = 0; i < v.size(); i++) {',
-      '        if (m.count(t - v[i])) return {m[t-v[i]], i};',
-      '        m[v[i]] = i;',
-      '    }',
-      '}',
-    ],
-  },
-  {
-    title: 'Max Subarray',
-    pyFile: 'kadane.py',
-    cppFile: 'kadane.cpp',
-    py: [
-      'def max_sub(nums):',
-      '    curr = best = nums[0]',
-      '    for x in nums[1:]:',
-      '        curr = max(x, curr + x)',
-      '        best = max(best, curr)',
-      '    return best',
-    ],
-    cpp: [
-      'int maxSub(vector<int>& nums) {',
-      '    int cur = nums[0], best = nums[0];',
-      '    for (int i = 1; i < nums.size(); i++) {',
-      '        cur = max(nums[i], cur + nums[i]);',
-      '        best = max(best, cur);',
-      '    }',
-      '    return best;',
-      '}',
-    ],
-  },
-  {
-    title: 'Valid Parentheses',
-    pyFile: 'valid_parens.py',
-    cppFile: 'valid_parens.cpp',
-    py: [
-      'def is_valid(s):',
-      '    stk, m = [], {")": "(", "}": "{", "]": "["}',
-      '    for c in s:',
-      '        if c in m:',
-      '            if not stk or stk.pop() != m[c]: return False',
-      '        else: stk.append(c)',
-      '    return not stk',
-    ],
-    cpp: [
-      'bool isValid(string s) {',
-      '    stack<char> st;',
-      '    for (char c : s) {',
-      '        if (c == \'(\' || c == \'{\') st.push(c);',
-      '        else if (st.empty() || st.top() != c) return false;',
-      '        else st.pop();',
-      '    }',
-      '    return st.empty();',
-      '}',
-    ],
-  },
-];
-
-// Alternating / unpredictable winner sequence so it feels 100% human and live
-const WINNER_SEQUENCE: ('left' | 'right')[] = [
-  'left',
-  'right',
-  'left',
-  'right',
-  'right',
-  'left',
-  'left',
-  'right',
-];
-
-const sliceCodeLines = (lines: string[], charCount: number) => {
-  return lines.join('\n').slice(0, charCount).split('\n');
-};
-
-// Robust line syntax highlighter
-const renderCodeTokens = (line: string, lang: 'py' | 'cpp') => {
-  if (!line) return '';
-  const tokenRegex =
-    lang === 'py'
-      ? /\b(def|return|for|in|if|else|not|and|or)\b|\b(two_sum|max_sub|is_valid|enumerate|max)\b|(\d+)|([{}()[\],:;.<>|&+\-*\/!=%])|([a-zA-Z_]\w*)|(\s+)|(.)/g
-      : /\b(vector|int|unordered_map|return|for|if|else|bool|string|stack|auto)\b|\b(solve|maxSub|isValid|count|size|max|push|pop|empty)\b|(\d+)|([{}()[\],:;.<>|&+\-*\/!=%])|([a-zA-Z_]\w*)|(\s+)|(.)/g;
-
-  const parts: React.ReactNode[] = [];
-  let match: RegExpExecArray | null;
-  let key = 0;
-
-  while ((match = tokenRegex.exec(line)) !== null) {
-    const [full, kw, fn, num, punct, ident] = match;
-    if (kw) {
-      parts.push(
-        <span key={key++} className="text-pink-400 font-bold">
-          {kw}
-        </span>
-      );
-    } else if (fn) {
-      parts.push(
-        <span key={key++} className="text-amber-300 font-medium">
-          {fn}
-        </span>
-      );
-    } else if (num) {
-      parts.push(
-        <span key={key++} className="text-purple-300">
-          {num}
-        </span>
-      );
-    } else if (punct) {
-      parts.push(
-        <span key={key++} className="text-slate-400">
-          {punct}
-        </span>
-      );
-    } else if (ident) {
-      parts.push(
-        <span
-          key={key++}
-          className={lang === 'py' ? 'text-cyan-200' : 'text-purple-200'}
-        >
-          {ident}
-        </span>
-      );
-    } else {
-      parts.push(<span key={key++}>{full}</span>);
-    }
-  }
-
-  return parts.length > 0 ? parts : line;
-};
-
+/**
+ * Centered Kollabrix Studio Hero preserving the overhead StudioLightRig,
+ * monolithic headline, Start Battle / Find Squad actions, and showcasing
+ * the larger Blender-sculpted 3D Monochrome Royal Gothic Gate.
+ */
 export function LandingHero() {
   const router = useRouter();
   const { user, isLoading: isAuthLoading } = useAuth();
   const wasLoggedOutRef = useRef(false);
+  const heroRef = useRef<HTMLElement>(null);
+  const navTimerRef = useRef<number | null>(null);
+
   const [triggerLightPowerOn, setTriggerLightPowerOn] = useState(false);
   const [heroEntranceKey, setHeroEntranceKey] = useState(0);
+  const [isEnteringGate, setIsEnteringGate] = useState(false);
 
-  // Eagerly prefetch the KΛ ARENA route and preload its visual background for instant navigation
   useEffect(() => {
     try {
       router.prefetch('/arena');
       router.prefetch('/explore');
-
-      // Preload the arena's high-res background image so the transition is instant with zero asset flash
       if (typeof window !== 'undefined') {
         const bgImg = new window.Image();
         bgImg.src = '/images/arena-cosmic-fog-bg.webp';
@@ -189,208 +36,61 @@ export function LandingHero() {
         colosseumImg.src = '/images/arena-proving-grounds-colosseum.jpg';
       }
     } catch {}
+
+    return () => {
+      if (navTimerRef.current !== null) {
+        window.clearTimeout(navTimerRef.current);
+      }
+    };
   }, [router]);
 
   useEffect(() => {
     if (!isAuthLoading && !user) {
       wasLoggedOutRef.current = true;
     } else if (wasLoggedOutRef.current && user) {
-      // Replay the full Light -> Slow Laptop -> Heading -> Buttons reveal on fresh login
       wasLoggedOutRef.current = false;
       setTriggerLightPowerOn(true);
       setHeroEntranceKey((prev) => prev + 1);
     }
   }, [user, isAuthLoading]);
 
-  const heroRef = useRef<HTMLElement>(null);
-
-  // Live 3D cursor tilt on the physical centered MacBook for authentic Awwwards depth
-  const [tilt, setTilt] = useState({ x: 0, y: -2 });
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
-    if (!heroRef.current) return;
-    const rect = heroRef.current.getBoundingClientRect();
-    const xPct = (e.clientX - rect.left) / rect.width - 0.5;
-    const yPct = (e.clientY - rect.top) / rect.height - 0.5;
-    setTilt({
-      x: xPct * 7, // Subtle interactive 3D yaw rotation (-3.5deg to +3.5deg)
-      y: -2 - yPct * 4, // Subtle interactive 3D pitch rotation
-    });
-  };
-
-  const handleMouseLeave = () => {
-    setTilt({ x: 0, y: -2 });
-  };
-
-  const isNavigatingRef = useRef(false);
-  const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
-
-  const navigateToArena = (e?: React.SyntheticEvent | MouseEvent) => {
-    if (isNavigatingRef.current) return;
-    isNavigatingRef.current = true;
+  const handleEnterArenaThroughGate = (e?: React.SyntheticEvent | MouseEvent) => {
     if (e && 'preventDefault' in e) {
       e.preventDefault();
     }
-    router.push('/arena');
+    if (isEnteringGate) return;
+    setIsEnteringGate(true);
+    try {
+      router.prefetch('/arena');
+    } catch {}
+    navTimerRef.current = window.setTimeout(() => {
+      router.push('/arena');
+    }, 1520);
   };
-
-  const handleLaptopPointerDown = (e: React.PointerEvent) => {
-    pointerStartRef.current = { x: e.clientX, y: e.clientY };
-  };
-
-  const handleLaptopPointerUp = (e: React.PointerEvent) => {
-    if (!pointerStartRef.current) return;
-    const dx = Math.abs(e.clientX - pointerStartRef.current.x);
-    const dy = Math.abs(e.clientY - pointerStartRef.current.y);
-    pointerStartRef.current = null;
-    if (dx < 12 && dy < 12) {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      navigateToArena(e);
-    }
-  };
-
-  const [timerSeconds, setTimerSeconds] = useState(172); // 02:52 match clock
-  const [roundCount, setRoundCount] = useState(0);
-  const [roundPhase, setRoundPhase] = useState<'duel' | 'win'>('duel');
-  const [currentWinner, setCurrentWinner] = useState<'left' | 'right'>('left');
-  const [adityaChars, setAdityaChars] = useState(0);
-  const [rohanChars, setRohanChars] = useState(0);
-  const [adityaPassedTests, setAdityaPassedTests] = useState(false);
-  const [rohanPassedTests, setRohanPassedTests] = useState(false);
-  const [adityaElo, setAdityaElo] = useState(1480);
-  const [rohanElo, setRohanElo] = useState(1420);
-
-  const currentProblem = DUEL_PROBLEMS[roundCount % DUEL_PROBLEMS.length];
-
-  // Match clock ticking continuously
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setTimerSeconds((prev) => (prev <= 10 ? 172 : prev - 1));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  // Continuous simultaneous dual coding timeloop
-  useEffect(() => {
-    const winnerThisRound = WINNER_SEQUENCE[roundCount % WINNER_SEQUENCE.length];
-    setCurrentWinner(winnerThisRound);
-    setRoundPhase('duel');
-    setAdityaChars(0);
-    setRohanChars(0);
-    setAdityaPassedTests(false);
-    setRohanPassedTests(false);
-
-    const problem = DUEL_PROBLEMS[roundCount % DUEL_PROBLEMS.length];
-    const pyTotal = problem.py.join('\n').length;
-    const cppTotal = problem.cpp.join('\n').length;
-
-    const DUEL_MS = 7500;
-    const CELEBRATE_MS = 3500;
-    const startTime = Date.now();
-
-    const interval = setInterval(() => {
-      const elapsed = Date.now() - startTime;
-
-      if (elapsed < DUEL_MS) {
-        // Active duel: BOTH are typing concurrently in real-time!
-        const progress = elapsed / DUEL_MS;
-
-        // Winner finishes at ~92% of duel time; runner-up finishes ~82% of code
-        const leftTarget = winnerThisRound === 'left' ? 1.0 : 0.82;
-        const rightTarget = winnerThisRound === 'right' ? 1.0 : 0.82;
-
-        const leftPct = Math.min(1.0, progress * (1.0 / 0.90) * leftTarget);
-        const rightPct = Math.min(1.0, progress * (1.0 / 0.90) * rightTarget);
-
-        setAdityaChars(Math.floor(leftPct * pyTotal));
-        setRohanChars(Math.floor(rightPct * cppTotal));
-
-        // When winner finishes tests just before knockout call
-        if (elapsed > DUEL_MS - 800) {
-          if (winnerThisRound === 'left') setAdityaPassedTests(true);
-          else setRohanPassedTests(true);
-        }
-      } else if (elapsed < DUEL_MS + CELEBRATE_MS) {
-        // Celebration phase
-        setRoundPhase('win');
-        if (winnerThisRound === 'left') {
-          setAdityaChars(pyTotal);
-          setAdityaPassedTests(true);
-        } else {
-          setRohanChars(cppTotal);
-          setRohanPassedTests(true);
-        }
-      } else {
-        // Round concluded -> advance to next round!
-        clearInterval(interval);
-        if (winnerThisRound === 'left') {
-          setAdityaElo((prev) => prev + 24);
-        } else {
-          setRohanElo((prev) => prev + 26);
-        }
-        setRoundCount((prev) => prev + 1);
-      }
-    }, 45);
-
-    return () => clearInterval(interval);
-  }, [roundCount]);
-
-  const formatTimer = (secs: number) => {
-    const m = Math.floor(secs / 60);
-    const s = secs % 60;
-    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-  };
-
-  const adityaRendered = sliceCodeLines(currentProblem.py, adityaChars);
-  const rohanRendered = sliceCodeLines(currentProblem.cpp, rohanChars);
-  const adityaLinesPadded = Array.from({ length: 5 }, (_, i) => adityaRendered[i] || '');
-  const rohanLinesPadded = Array.from({ length: 5 }, (_, i) => rohanRendered[i] || '');
-  const adityaActiveLine = Math.min(4, Math.max(0, adityaRendered.length - 1));
-  const rohanActiveLine = Math.min(4, Math.max(0, rohanRendered.length - 1));
 
   const { scrollYProgress } = useScroll({
     target: heroRef,
     offset: ['start start', 'end start'],
   });
-  // Do NOT fade out while in the hero viewport; only gently dim when exiting at the very bottom
   const contentOpacity = useTransform(scrollYProgress, [0.85, 1], [1, 0.4]);
   const contentY = useTransform(scrollYProgress, [0, 1], [0, -20]);
 
   return (
     <section
       ref={heroRef}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      className="relative min-h-[92vh] lg:min-h-screen flex flex-col justify-center pt-16 sm:pt-20 pb-8 sm:pb-12 px-4 sm:px-8 lg:px-14 overflow-hidden bg-black text-white select-none"
+      className="relative min-h-[92vh] lg:min-h-screen flex flex-col justify-center pt-16 sm:pt-20 pb-6 sm:pb-10 px-4 sm:px-8 lg:px-14 overflow-hidden bg-black text-white select-none"
     >
-      {/* =========================================================================
-          MINIMAL OVERHEAD STUDIO LIGHT RIG (Triopixels Reference pin.it/7psDal0Aw)
-          - Sleek horizontal linear light tube (━)
-          - Conical downward volumetric light beam (theatrical stage spotlight)
-          - Photorealistic power-on flicker sequence on login & initial load
-         ========================================================================= */}
       <StudioLightRig triggerPowerOn={triggerLightPowerOn} />
 
-      {/* =========================================================================
-          CLEAN DARK OBSIDIAN STUDIO BACKGROUND (Apple / Linear Ultra-Minimalist Style)
-         ========================================================================= */}
+      {/* Clean Dark Obsidian Studio Background */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden z-0 bg-black">
-        {/* Subtle Liquid Platinum / Silver Glow Centered above Headline */}
         <div className="absolute top-[5%] left-1/2 -translate-x-1/2 w-[720px] h-[340px] bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.08),rgba(226,232,240,0.03),transparent_70%)] blur-[120px] pointer-events-none" />
-
-        {/* Subtle Neutral Obsidian / Silver Atmosphere behind Centered 3D MacBook */}
-        <div className="absolute top-[38%] left-1/2 -translate-x-1/2 w-[880px] h-[520px] bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.03),rgba(148,163,184,0.02),transparent_70%)] blur-[140px] pointer-events-none" />
-
-        {/* Soft Radial Vignette for Contrast */}
+        <div className="absolute top-[38%] left-1/2 -translate-x-1/2 w-[960px] h-[560px] bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.05),rgba(148,163,184,0.025),transparent_70%)] blur-[140px] pointer-events-none" />
         <div className="absolute inset-0 bg-radial-gradient from-transparent via-black/30 to-black pointer-events-none" />
-
-        {/* Bottom Cinematic Dissolve */}
         <div className="absolute bottom-0 inset-x-0 h-32 bg-gradient-to-t from-black via-black/90 to-transparent pointer-events-none" />
       </div>
 
-      {/* =========================================================================
-          MAIN HERO CONTAINER (Centered Architecture)
-         ========================================================================= */}
+      {/* Main Centered Hero Container */}
       <motion.div
         key={heroEntranceKey}
         style={{ opacity: contentOpacity, y: contentY }}
@@ -411,26 +111,23 @@ export function LandingHero() {
           </span>
         </motion.h1>
 
-        {/* Action Buttons: Start Battle & Challenge a Friend */}
+        {/* Action Buttons: Start Battle & Find Squad */}
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, delay: 1.5, ease: [0.16, 1, 0.3, 1] }}
-          className="mt-6 sm:mt-8 flex flex-wrap items-center justify-center gap-3.5 sm:gap-4 will-change-transform"
+          className="mt-5 sm:mt-7 flex flex-wrap items-center justify-center gap-3.5 sm:gap-4 will-change-transform"
         >
-          {/* Primary Button */}
-          <Link
-            href="/arena"
-            prefetch={true}
-            onMouseEnter={() => { try { router.prefetch('/arena'); } catch {} }}
-            onTouchStart={() => { try { router.prefetch('/arena'); } catch {} }}
-            className="group relative inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-gradient-to-b from-white via-zinc-100 to-zinc-200 hover:from-white hover:to-white text-zinc-950 border border-white/70 font-extrabold text-sm sm:text-base transition-all duration-200 hover:scale-[1.03] active:scale-[0.96] shadow-[0_0_28px_rgba(255,255,255,0.3)] cursor-pointer"
+          <button
+            type="button"
+            onClick={handleEnterArenaThroughGate}
+            disabled={isEnteringGate}
+            className="group relative inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-gradient-to-b from-white via-zinc-100 to-zinc-200 hover:from-white hover:to-white text-zinc-950 border border-white/70 font-extrabold text-sm sm:text-base transition-all duration-200 hover:scale-[1.03] active:scale-[0.96] shadow-[0_0_28px_rgba(255,255,255,0.3)] cursor-pointer disabled:opacity-70"
           >
             <Play className="w-3.5 h-3.5 fill-zinc-950 text-zinc-950" />
-            <span>Start Battle →</span>
-          </Link>
+            <span>{isEnteringGate ? 'Opening Gate...' : 'Start Battle →'}</span>
+          </button>
 
-          {/* Secondary Button: Find Squad */}
           <Link
             href="/explore"
             prefetch={true}
@@ -443,266 +140,35 @@ export function LandingHero() {
           </Link>
         </motion.div>
 
-        {/* ================= CENTERED PHOTOREALISTIC AWWWARDS MACBOOK (ELEVATED 3D STAGE) ================= */}
+        {/* Larger Centered 3D Blender Monochrome Royal Obsidian Gate */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.96, y: 32 }}
+          initial={{ opacity: 0, scale: 0.97, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ duration: 1.25, delay: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="relative z-20 w-full max-w-[940px] xl:max-w-[1040px] mt-4 sm:mt-6 transition-transform duration-300 ease-out mx-auto will-change-transform"
-          style={{
-            perspective: '1400px',
-          }}
+          transition={{ duration: 1.1, delay: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          className="relative z-20 w-full max-w-[1380px] -mt-1 sm:mt-0 mx-auto will-change-transform"
         >
-          {/* ================= 3D STAGE GROUNDING (Preserves overhead light beam cleanly) ================= */}
-          {/* Physical Ground Contact Shadow & Subtle Floor Rim */}
-          <div className="absolute -bottom-8 sm:-bottom-12 left-1/2 -translate-x-1/2 w-[92%] h-14 bg-black/95 rounded-[100%] blur-2xl pointer-events-none -z-10" />
-          <div className="absolute -bottom-3 sm:-bottom-5 left-1/2 -translate-x-1/2 w-[75%] h-6 bg-black/90 rounded-[100%] blur-md pointer-events-none -z-10" />
-
-          {/* Interactive 3D Cursor Tilt Container */}
-          <Link
-            href="/arena"
-            prefetch={true}
-            onClick={(e) => {
-              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-              navigateToArena(e);
-            }}
-            onPointerDown={handleLaptopPointerDown}
-            onPointerUp={handleLaptopPointerUp}
-            onMouseEnter={() => { try { router.prefetch('/arena'); } catch {} }}
-            onTouchStart={() => { try { router.prefetch('/arena'); } catch {} }}
-            title="Click to enter KΛ ARENA"
-            style={{
-              transform: `perspective(1400px) rotateY(${tilt.x}deg) rotateX(${tilt.y}deg)`,
-              transformStyle: 'preserve-3d',
-            }}
-            className="block relative w-full aspect-[1110/840] transition-all duration-300 group cursor-pointer active:scale-[0.99]"
-          >
-            {/* Full-coverage transparent click overlay ensuring 100% of the laptop surface reliably responds to clicks and taps */}
-            <div
-              className="absolute inset-0 z-40 cursor-pointer pointer-events-auto"
-              aria-label="Enter KΛ ARENA"
-            />
-
-            {/* Full-display dark obsidian backdrop so top corners beside the webcam notch stay seamless */}
-            <div className="absolute left-[13.51%] top-[6.19%] w-[72.97%] h-[61.19%] bg-[#0b0e17] rounded-t-[6px] pointer-events-none z-10" />
-
-            {/* 1. PHYSICAL MACBOOK DISPLAY: LIVE 3-MINUTE BATTLE TIMELOOP (screen content untouched) */}
-            <div className="absolute left-[13.51%] top-[7.95%] w-[72.97%] h-[59.43%] overflow-hidden bg-[#06080e] flex flex-col select-none shadow-inner text-left z-10 pointer-events-none">
-                  
-                  {/* Top HUD: Brand & Live Match Clock */}
-                  <div className="relative h-7 sm:h-9 bg-[#0b0e17] px-2.5 sm:px-3.5 flex items-center justify-between border-b border-neutral-800 text-[10px] sm:text-xs font-mono select-none z-10">
-                    <div className="flex items-center gap-1.5 text-slate-300 font-bold">
-                      <span className="text-amber-400 font-black">▲</span>
-                      <span>KOLLABRIX</span>
-                      <span className="text-neutral-600">/</span>
-                      <span className="text-amber-400/90 text-[9px] sm:text-[10px] px-1.5 py-0.2 rounded bg-amber-500/10 border border-amber-500/20">
-                        ROUND {roundCount + 1} • {currentProblem.title.toUpperCase()}
-                      </span>
-                    </div>
-
-                    <div className="sm:absolute sm:left-1/2 sm:-translate-x-1/2 flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-950/60 border border-red-500/40 text-red-400 text-[10px] sm:text-xs font-bold shadow-[0_0_10px_rgba(239,68,68,0.3)]">
-                      <Clock className="w-3 h-3 text-red-400 animate-pulse" />
-                      <span>{formatTimer(timerSeconds)}</span>
-                    </div>
-                  </div>
-
-                  {/* ARENA STAGE (DUAL SPLIT IDE OR KNOCKOUT WINNER BANNER) */}
-                  <div className="relative flex-1 bg-[#05070d] p-2 sm:p-3 overflow-hidden flex flex-col justify-between">
-                    
-                    {/* Centered VS Badge (Visible during active duels) */}
-                    {roundPhase === 'duel' && (
-                      <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center pointer-events-none">
-                        <span className="font-black font-mono text-sm sm:text-xl tracking-tighter bg-gradient-to-r from-cyan-400 via-white to-pink-500 bg-clip-text text-transparent drop-shadow-[0_0_15px_rgba(6,182,212,0.95)] animate-pulse">
-                          VS
-                        </span>
-                      </div>
-                    )}
-
-                    {/* DUAL SPLIT-SCREEN IDEs */}
-                    <div className="grid grid-cols-2 gap-2 sm:gap-3 flex-1 items-stretch">
-                      
-                      {/* ================= FIGHTER 1: Aditya Verma (IIT Delhi) ================= */}
-                      <div className={`flex flex-col rounded-lg bg-[#0c0f18] border p-2 text-[10px] transition-all duration-300 ${
-                        roundPhase === 'win' && currentWinner === 'left'
-                          ? 'border-amber-400/90 shadow-[0_0_20px_rgba(245,158,11,0.35)] ring-1 ring-amber-400/30'
-                          : 'border-neutral-800'
-                      }`}>
-                        {/* Header */}
-                        <div className="flex items-center justify-between pb-1 border-b border-neutral-800/80">
-                          <div className="flex items-center gap-1.5">
-                            <div className="relative">
-                              <img
-                                src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=60&h=60&fit=crop&crop=faces"
-                                alt="Aditya Verma"
-                                className="w-4 h-4 sm:w-5 sm:h-5 rounded-full border border-cyan-400/80 object-cover"
-                              />
-                              <Crown className="w-2.5 h-2.5 text-amber-400 fill-amber-400 absolute -top-1 -right-1" />
-                            </div>
-                            <div className="flex flex-col">
-                              <span className="text-[10px] sm:text-xs font-bold text-white leading-tight">Aditya Verma</span>
-                              <span className="text-[8px] sm:text-[9px] text-cyan-400 font-mono">IIT Delhi • {adityaElo}</span>
-                            </div>
-                          </div>
-                          <span className="text-[9px] sm:text-[10px] font-mono text-slate-400">{currentProblem.pyFile}</span>
-                        </div>
-
-                        {/* Code Body */}
-                        <div className="flex-1 font-mono text-[9px] sm:text-[10px] leading-relaxed pt-1 flex gap-1.5 text-slate-300 overflow-hidden">
-                          <div className="select-none text-neutral-600 text-right flex flex-col text-[8px] sm:text-[9px] w-3">
-                            <span className="h-[15px] sm:h-[16px] leading-[15px] sm:leading-[16px]">1</span>
-                            <span className="h-[15px] sm:h-[16px] leading-[15px] sm:leading-[16px]">2</span>
-                            <span className="h-[15px] sm:h-[16px] leading-[15px] sm:leading-[16px]">3</span>
-                            <span className="h-[15px] sm:h-[16px] leading-[15px] sm:leading-[16px]">4</span>
-                            <span className="h-[15px] sm:h-[16px] leading-[15px] sm:leading-[16px]">5</span>
-                          </div>
-                          <div className="flex-1 whitespace-pre overflow-hidden flex flex-col">
-                            {adityaLinesPadded.map((line, i) => (
-                              <div
-                                key={i}
-                                className="text-cyan-200 truncate h-[15px] sm:h-[16px] leading-[15px] sm:leading-[16px] flex items-center"
-                              >
-                                <span>{renderCodeTokens(line, 'py')}</span>
-                                {i === adityaActiveLine && roundPhase === 'duel' && (
-                                  <span className="inline-block w-1.5 h-3 bg-cyan-400 animate-pulse ml-0.5" />
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-
-                        {/* Status */}
-                        <div className="flex items-center gap-1 text-[8px] sm:text-[9px] font-mono pt-1">
-                          {adityaPassedTests ? (
-                            <span className="text-emerald-400 font-bold flex items-center gap-1">
-                              <CheckCircle2 className="w-2.5 h-2.5" />
-                              <span>✔ 3/3 Tests Passed (0.04s)</span>
-                            </span>
-                          ) : roundPhase === 'win' ? (
-                            <span className="text-slate-400 font-medium">⚡ Tests Running (2/3 Passed)</span>
-                          ) : (
-                            <span className="text-slate-400">⚡ Typing at 128 WPM...</span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* ================= FIGHTER 2: Rohan Sharma (DTU Delhi) ================= */}
-                      <div className={`flex flex-col rounded-lg bg-[#0c0f18] border p-2 text-[10px] transition-all duration-300 ${
-                        roundPhase === 'win' && currentWinner === 'right'
-                          ? 'border-purple-400/90 shadow-[0_0_20px_rgba(168,85,247,0.35)] ring-1 ring-purple-400/30'
-                          : 'border-neutral-800'
-                      }`}>
-                        {/* Header */}
-                        <div className="flex items-center justify-between pb-1 border-b border-neutral-800/80">
-                          <div className="flex items-center gap-1.5">
-                            <img
-                              src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=60&h=60&fit=crop&crop=faces"
-                              alt="Rohan Sharma"
-                              className="w-4 h-4 sm:w-5 sm:h-5 rounded-full border border-purple-400/80 object-cover"
-                            />
-                            <div className="flex flex-col">
-                              <span className="text-[10px] sm:text-xs font-bold text-white leading-tight">Rohan Sharma</span>
-                              <span className="text-[8px] sm:text-[9px] text-purple-400 font-mono">DTU Delhi • {rohanElo}</span>
-                            </div>
-                          </div>
-                          <span className="text-[9px] sm:text-[10px] font-mono text-slate-400">{currentProblem.cppFile}</span>
-                        </div>
-
-                        {/* Code Body */}
-                        <div className="flex-1 font-mono text-[9px] sm:text-[10px] leading-relaxed pt-1 flex gap-1.5 text-slate-300 overflow-hidden">
-                          <div className="select-none text-neutral-600 text-right flex flex-col text-[8px] sm:text-[9px] w-3">
-                            <span className="h-[15px] sm:h-[16px] leading-[15px] sm:leading-[16px]">1</span>
-                            <span className="h-[15px] sm:h-[16px] leading-[15px] sm:leading-[16px]">2</span>
-                            <span className="h-[15px] sm:h-[16px] leading-[15px] sm:leading-[16px]">3</span>
-                            <span className="h-[15px] sm:h-[16px] leading-[15px] sm:leading-[16px]">4</span>
-                            <span className="h-[15px] sm:h-[16px] leading-[15px] sm:leading-[16px]">5</span>
-                          </div>
-                          <div className="flex-1 whitespace-pre overflow-hidden flex flex-col">
-                            {rohanLinesPadded.map((line, i) => (
-                              <div
-                                key={i}
-                                className="text-purple-200 truncate h-[15px] sm:h-[16px] leading-[15px] sm:leading-[16px] flex items-center"
-                              >
-                                <span>{renderCodeTokens(line, 'cpp')}</span>
-                                {i === rohanActiveLine && roundPhase === 'duel' && (
-                                  <span className="inline-block w-1.5 h-3 bg-purple-400 animate-pulse ml-0.5" />
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-
-                        {/* Status */}
-                        <div className="flex items-center gap-1 text-[8px] sm:text-[9px] font-mono pt-1">
-                          {rohanPassedTests ? (
-                            <span className="text-emerald-400 font-bold flex items-center gap-1">
-                              <CheckCircle2 className="w-2.5 h-2.5" />
-                              <span>✔ 3/3 Tests Passed (0.03s)</span>
-                            </span>
-                          ) : roundPhase === 'win' ? (
-                            <span className="text-slate-400 font-medium">⚡ Tests Running (2/3 Passed)</span>
-                          ) : (
-                            <span className="text-slate-400">⚡ Typing at 122 WPM...</span>
-                          )}
-                        </div>
-                      </div>
-
-                    </div>
-
-                    {/* OVERLAY KNOCKOUT VICTORY BANNER (Dynamic winner alternation) */}
-                    {roundPhase === 'win' && currentWinner === 'left' && (
-                      <motion.div
-                        initial={{ opacity: 0, scale: 0.92, y: 8 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        className="absolute inset-x-2 bottom-2 bg-gradient-to-r from-amber-950/95 via-black to-amber-950/95 border border-amber-400/80 rounded-md p-2 flex items-center justify-between text-[9px] sm:text-xs z-30 shadow-[0_0_25px_rgba(245,158,11,0.5)] backdrop-blur-md"
-                      >
-                        <div className="flex items-center gap-1.5 font-bold text-amber-300">
-                          <Trophy className="w-3.5 h-3.5 text-amber-400 animate-bounce" />
-                          <span>🏆 ROUND {roundCount + 1} KNOCKOUT: Aditya Verma (IIT Delhi) WINS! (+24 ELO)</span>
-                        </div>
-                        <span className="font-mono text-emerald-400 font-bold">{adityaElo + 24} ELO</span>
-                      </motion.div>
-                    )}
-
-                    {roundPhase === 'win' && currentWinner === 'right' && (
-                      <motion.div
-                        initial={{ opacity: 0, scale: 0.92, y: 8 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        className="absolute inset-x-2 bottom-2 bg-gradient-to-r from-purple-950/95 via-black to-purple-950/95 border border-purple-400/80 rounded-md p-2 flex items-center justify-between text-[9px] sm:text-xs z-30 shadow-[0_0_25px_rgba(168,85,247,0.5)] backdrop-blur-md"
-                      >
-                        <div className="flex items-center gap-1.5 font-bold text-purple-300">
-                          <Swords className="w-3.5 h-3.5 text-purple-400 animate-bounce" />
-                          <span>⚔️ ROUND {roundCount + 1} KNOCKOUT: Rohan Sharma (DTU) COUNTERS! (+26 ELO)</span>
-                        </div>
-                        <span className="font-mono text-emerald-400 font-bold">{rohanElo + 26} ELO</span>
-                      </motion.div>
-                    )}
-
-                  </div>
-                </div>
-
-                {/* 2. PHOTOREALISTIC 3D FRONT-FACING SPACE BLACK MACBOOK PRO HARDWARE FRAME */}
-                <img
-                  src="/brand/hero-macbook-front-3d-v6.webp"
-                  alt="Apple MacBook Pro 3D Space Black Hardware Frame"
-                  loading="eager"
-                  decoding="sync"
-                  style={{ contentVisibility: 'visible' }}
-                  className="absolute inset-0 w-full h-full object-contain pointer-events-none z-20 drop-shadow-[0_40px_80px_rgba(0,0,0,0.98)]"
-                />
-
-                {/* 3. VOLUMETRIC SOFT SMOKE / MIST DRIFTING ACROSS BASE */}
-                <div className="absolute bottom-[8%] left-1/2 -translate-x-1/2 w-[85%] h-16 bg-gradient-to-t from-white/[0.04] via-slate-400/[0.02] to-transparent rounded-full blur-xl pointer-events-none z-30" />
-
-                {/* 4. FLOATING HOVER CALLOUT (Appears when hovering anywhere on the laptop) */}
-                <div className="absolute bottom-[10%] left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 group-hover:opacity-100 transition-all duration-300 transform group-hover:-translate-y-1">
-                  <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/90 border border-amber-400/50 text-amber-300 text-xs font-mono font-semibold shadow-[0_0_20px_rgba(245,158,11,0.45)] backdrop-blur-md">
-                    <Zap className="w-3.5 h-3.5 text-amber-400 fill-amber-400 animate-pulse" />
-                    <span>Click to enter KΛ ARENA →</span>
-                  </span>
-                </div>
-              </Link>
-            </motion.div>
+          <ArenaGateCanvas
+            isEntering={isEnteringGate}
+            onGateClick={handleEnterArenaThroughGate}
+          />
+        </motion.div>
       </motion.div>
+
+      {/* Bottom-right signature platinum 4-point sparkle accent */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none hidden sm:flex absolute bottom-6 right-8 z-20 items-center justify-center text-zinc-400/60"
+      >
+        <Sparkles className="w-6 h-6" />
+      </div>
+
+      {/* Natural Dark-Cinema Corridor Fade when walking deep inside the open Gate */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none fixed inset-0 z-[9999] bg-[radial-gradient(circle_at_center,rgba(15,18,26,0.92),rgba(0,0,0,0.99)_72%)] transition-opacity duration-500 ${
+          isEnteringGate ? 'opacity-100 delay-[1120ms]' : 'opacity-0'
+        }`}
+      />
     </section>
   );
 }

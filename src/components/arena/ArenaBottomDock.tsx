@@ -24,10 +24,10 @@ interface ArenaBottomDockProps {
 }
 
 const MODE_LABELS: Record<string, string> = {
-  blitz: '1V1 BLITZ',
-  bug_hunt: 'BUG HUNT',
-  web_clash: 'WEB CLASH',
-  custom: 'CUSTOM ROOM',
+  blitz: 'CODE STRIKE',
+  bug_hunt: 'CYBER SABOTAGE',
+  web_clash: 'ENERGY CLASH',
+  custom: 'CRIMSON STORM',
 };
 
 const LANG_SHORT: Record<StackLanguage, string> = {

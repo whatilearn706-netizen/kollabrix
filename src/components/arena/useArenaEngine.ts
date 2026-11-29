@@ -363,6 +363,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
   const [webEvaluation, setWebEvaluation] = useState<WebGraphEvaluation | null>(null);
   const [statusNotice, setStatusNotice] = useState<{ type: 'ok' | 'err' | 'info'; text: string } | null>(null);
   const [winnerSide, setWinnerSide] = useState<'you' | 'rival' | 'draw' | null>(null);
+  const [combatAttackEvent, setCombatAttackEvent] = useState<any>(null);
   const [rivalSolution, setRivalSolution] = useState<OpponentSolutionBuffer>({});
 
   // Fullscreen & Anti-cheat
@@ -673,6 +674,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
     onRivalSolution: setRivalSolution,
     onRoomClosed: () => setStage('lobby'),
     onNotice: (text) => setStatusNotice({ type: 'info', text }),
+    onCombatAttack: (payload) => setCombatAttackEvent({ ...payload, _ts: Date.now() }),
   });
 
   // Auto-hide rival toast after 4s
@@ -1632,5 +1634,8 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
     markPreviewInteraction,
     cancelMatchmaking,
     handleForfeit,
+    sendEvent,
+    combatAttackEvent,
+    finalizeMatchResult,
   };
 }
