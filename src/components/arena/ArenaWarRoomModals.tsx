@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Copy, Check, Plus, Search, Swords, Trophy, Users, X } from 'lucide-react';
+import { CheckCircle2, Loader2, Plus, Search, Trophy, UserCheck, Users, X } from 'lucide-react';
 import { useArenaEngine } from './useArenaEngine';
 import type { InvitedFriendStage } from './ArenaRightFriendsWing';
 import type { TopDuelistEntry } from '@/app/api/arena/top-duelists/route';
@@ -10,6 +10,7 @@ import {
   getBountiesForDate,
   type ArenaBountyDef,
 } from '@/lib/arena/bountyCatalog';
+import { supabase } from '@/lib/supabase/client';
 
 type Engine = ReturnType<typeof useArenaEngine>;
 export type WarRoomModalType = 'challenges' | 'leaderboard' | 'history' | 'invite' | null;
@@ -18,9 +19,10 @@ interface ArenaWarRoomModalsProps {
   activeModal: WarRoomModalType;
   onClose: () => void;
   engine: Engine;
+  youName: string;
+  youUidLabel: string;
   invitedFriend: InvitedFriendStage | null;
   onInviteFriend: (friend: InvitedFriendStage | null) => void;
-  onOpenJoinModal: () => void;
   onStartDuelNow: () => void;
 }
 
@@ -40,9 +42,10 @@ export function ArenaWarRoomModals({
   activeModal,
   onClose,
   engine,
+  youName,
+  youUidLabel,
   invitedFriend,
   onInviteFriend,
-  onOpenJoinModal,
   onStartDuelNow,
 }: ArenaWarRoomModalsProps) {
   const [bounties, setBounties] = useState<ArenaBountyDef[]>(
@@ -51,9 +54,12 @@ export function ArenaWarRoomModals({
   const [bountyProgress, setBountyProgress] = useState<Record<string, number>>({});
   const [duelists, setDuelists] = useState<TopDuelistEntry[]>([]);
   const [searchQ, setSearchQ] = useState('');
-  const [candidates, setCandidates] = useState<Array<{ userId: string; name: string; college: string; elo: number; avatarId: string }>>([]);
-  const [createdCode, setCreatedCode] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [candidates, setCandidates] = useState<
+    Array<{ userId: string; name: string; college: string; elo: number; avatarId: string; binaryUid?: string }>
+  >([]);
+  const [roomCodeInput, setRoomCodeInput] = useState('');
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [inviteStatus, setInviteStatus] = useState<string | null>(null);
 
   useEffect(() => {
     if (activeModal === 'challenges') {
@@ -76,6 +82,7 @@ export function ArenaWarRoomModals({
         })
         .catch(() => {});
     } else if (activeModal === 'invite') {
+      setLocalError(null);
       fetch(
         `/api/arena/friends?userId=${encodeURIComponent(engine.userId || '')}&q=${encodeURIComponent(searchQ)}&_t=${Date.now()}`,
         { cache: 'no-store' }
@@ -83,7 +90,13 @@ export function ArenaWarRoomModals({
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
           const list = [...(d?.friends || []), ...(d?.recommended || [])];
-          setCandidates(list.slice(0, 8));
+          const deduped = list.filter(
+            (item, idx, arr) =>
+              item?.userId &&
+              item.userId !== engine.userId &&
+              arr.findIndex((x) => x.userId === item.userId) === idx
+          );
+          setCandidates(deduped.slice(0, 10));
         })
         .catch(() => {});
     }
@@ -91,9 +104,76 @@ export function ArenaWarRoomModals({
 
   if (!activeModal) return null;
 
-  const handleGenerateRoomLink = async () => {
-    const code = await engine.createCustomRoom({ autoStartOnJoin: false });
-    if (code) setCreatedCode(code);
+  const handleJoinCodeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLocalError(null);
+    const clean = roomCodeInput.trim().toUpperCase();
+    if (!clean) {
+      setLocalError('Enter a room code (e.g. KBX-4821)');
+      return;
+    }
+    const ok = await engine.joinRoomByCode(clean);
+    if (ok) {
+      onClose();
+    }
+  };
+
+  const handleStageAndInvite = async (c: {
+    userId: string;
+    name: string;
+    college: string;
+    elo: number;
+    avatarId: string;
+  }) => {
+    onInviteFriend({
+      id: c.userId,
+      name: c.name,
+      college: c.college || '1v1 Squad',
+      elo: c.elo,
+      avatarId: c.avatarId || 'sentinel',
+      ready: true,
+    });
+
+    if (engine.userId) {
+      try {
+        const res = await fetch('/api/arena/friends', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'invite_lobby',
+            userId: engine.userId,
+            targetUserId: c.userId,
+            fromName: youName,
+            fromAvatarId: engine.selectedAvatarId || 'walker',
+            fromElo: engine.stats.elo,
+          }),
+        });
+        const data = await res.json().catch(() => null);
+        if (data?.inviteId) {
+          onInviteFriend({
+            id: c.userId,
+            name: c.name,
+            college: c.college || '1v1 Squad',
+            elo: c.elo,
+            avatarId: c.avatarId || 'sentinel',
+            inviteId: data.inviteId,
+            ready: false,
+          });
+          try {
+            const ch = supabase.channel(`arena_social_${c.userId}`);
+            ch.subscribe((s) => {
+              if (s === 'SUBSCRIBED') {
+                ch.send({ type: 'broadcast', event: 'social_refresh', payload: {} });
+                setTimeout(() => supabase.removeChannel(ch), 1500);
+              }
+            });
+          } catch {}
+        }
+      } catch {}
+    }
+
+    setInviteStatus(`Invited ${c.name} onto your Challenger Pad!`);
+    setTimeout(() => setInviteStatus(null), 2600);
   };
 
   return (
@@ -110,7 +190,7 @@ export function ArenaWarRoomModals({
             {activeModal === 'challenges' && 'Daily Arena Challenges'}
             {activeModal === 'leaderboard' && 'Arena ELO Leaderboard'}
             {activeModal === 'history' && 'Combat Record & Rank Ladder'}
-            {activeModal === 'invite' && 'Invite Opponent / Teammate'}
+            {activeModal === 'invite' && 'Invite Challenger & Squad'}
           </h3>
           <button
             type="button"
@@ -240,104 +320,114 @@ export function ArenaWarRoomModals({
 
         {activeModal === 'invite' && (
           <div className="mt-4 space-y-4">
-            {invitedFriend && (
-              <div className="flex items-center justify-between p-3 rounded-xl bg-emerald-950/40 border border-emerald-400/35">
-                <div className="text-xs">
-                  <span className="text-emerald-300 font-semibold">{invitedFriend.name}</span> is staged on your Challenger Pad
+            {/* Active Squad Roster so BOTH teammates see each other clearly */}
+            <div className="p-3.5 rounded-xl bg-white/[0.04] border border-white/12 space-y-2">
+              <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-cyan-300" />
+                <span>Active Arena Squad Roster</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="px-3 py-2 rounded-lg bg-cyan-950/35 border border-cyan-400/30">
+                  <div className="text-[10px] font-mono uppercase text-cyan-300">YOU (READY)</div>
+                  <div className="text-xs font-bold text-white truncate">{youName}</div>
+                  <div className="text-[10px] font-mono text-cyan-200/80">{youUidLabel}</div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onInviteFriend(null)}
-                  className="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-[11px] text-white cursor-pointer"
-                >
-                  Remove
-                </button>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={handleGenerateRoomLink}
-                className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-white text-zinc-950 font-heading text-xs font-bold uppercase tracking-wider hover:bg-zinc-200 cursor-pointer"
-              >
-                <Swords className="w-3.5 h-3.5" />
-                <span>Create 1v1 Room Code</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenJoinModal();
-                }}
-                className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/15 text-white font-heading text-xs font-bold uppercase tracking-wider cursor-pointer"
-              >
-                <Users className="w-3.5 h-3.5" />
-                <span>Enter Room Code</span>
-              </button>
-            </div>
-
-            {createdCode && (
-              <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.05] border border-white/15">
-                <span className="font-mono text-sm font-bold tracking-widest text-white">{createdCode}</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(createdCode);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 1800);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-white cursor-pointer"
-                >
-                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copied ? 'Copied' : 'Copy Code'}</span>
-                </button>
-              </div>
-            )}
-
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQ}
-                onChange={(e) => setSearchQ(e.target.value)}
-                placeholder="Search contenders by name or Binary UID..."
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-black/50 border border-white/12 text-xs text-white outline-none focus:border-white/35"
-              />
-            </div>
-
-            <div className="space-y-2 max-h-48 overflow-y-auto">
-              {candidates.map((c) => (
-                <div
-                  key={c.userId}
-                  className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.03] border border-white/10"
-                >
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-white truncate">{c.name}</div>
-                    <div className="text-[11px] text-zinc-400 truncate">
-                      {c.college || 'Contender'} · {c.elo} ELO
+                {invitedFriend ? (
+                  <div className="px-3 py-2 rounded-lg bg-emerald-950/35 border border-emerald-400/35 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-mono uppercase text-emerald-300">TEAMMATE / CHALLENGER</div>
+                      <div className="text-xs font-bold text-white truncate">{invitedFriend.name}</div>
+                      <div className="text-[10px] font-mono text-emerald-200/80">
+                        {invitedFriend.elo} ELO
+                      </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => onInviteFriend(null)}
+                      className="p-1 rounded bg-white/10 hover:bg-rose-950/70 text-zinc-300 hover:text-rose-200 cursor-pointer shrink-0"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onInviteFriend({
-                        id: c.userId,
-                        name: c.name,
-                        college: c.college || '1v1 Squad',
-                        elo: c.elo,
-                        avatarId: c.avatarId || 'sentinel',
-                        ready: true,
-                      });
-                      onClose();
-                    }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white shrink-0 cursor-pointer"
+                ) : (
+                  <div className="px-3 py-2 rounded-lg border border-dashed border-white/15 flex items-center text-[11px] text-zinc-400">
+                    No teammate staged yet — invite below or join by code
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Direct Room Code Input (replaces CREATE 1V1 ROOM CODE) */}
+            <form onSubmit={handleJoinCodeSubmit} className="space-y-2">
+              <label className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400 block">
+                Enter Teammate&apos;s Room Code
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={roomCodeInput}
+                  onChange={(e) => setRoomCodeInput(e.target.value.toUpperCase())}
+                  placeholder="Enter Room Code (e.g. KBX-4821)"
+                  className="flex-1 px-3.5 py-2.5 rounded-xl bg-black/60 border border-white/15 focus:border-white/40 font-mono text-xs text-white outline-none uppercase tracking-wider"
+                />
+                <button
+                  type="submit"
+                  disabled={engine.isJoiningRoom}
+                  className="px-4 py-2.5 rounded-xl bg-white text-zinc-950 hover:bg-zinc-200 font-heading text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 shrink-0"
+                >
+                  {engine.isJoiningRoom && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Join Code</span>
+                </button>
+              </div>
+              {(localError || engine.joinError) && (
+                <p className="text-[11px] font-mono text-rose-400">{localError || engine.joinError}</p>
+              )}
+            </form>
+
+            {inviteStatus && (
+              <div className="px-3 py-2 rounded-lg bg-emerald-950/50 border border-emerald-400/35 text-xs font-mono text-emerald-200 flex items-center gap-2">
+                <UserCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span>{inviteStatus}</span>
+              </div>
+            )}
+
+            {/* Live Contender Search + Invite */}
+            <div className="space-y-2">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQ}
+                  onChange={(e) => setSearchQ(e.target.value)}
+                  placeholder="Search contenders by name or Binary UID..."
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-black/50 border border-white/12 text-xs text-white outline-none focus:border-white/35"
+                />
+              </div>
+
+              <div className="space-y-2 max-h-44 overflow-y-auto">
+                {candidates.map((c) => (
+                  <div
+                    key={c.userId}
+                    className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.03] border border-white/10"
                   >
-                    <Plus className="w-3 h-3" />
-                    <span>Stage</span>
-                  </button>
-                </div>
-              ))}
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-white truncate">{c.name}</div>
+                      <div className="text-[11px] text-zinc-400 truncate">
+                        {c.binaryUid ? `ID:${c.binaryUid} · ` : ''}
+                        {c.college || 'Contender'} · {c.elo} ELO
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleStageAndInvite(c)}
+                      className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white shrink-0 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Invite</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         )}

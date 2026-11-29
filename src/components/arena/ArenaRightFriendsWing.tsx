@@ -50,6 +50,7 @@ interface ArenaRightFriendsWingProps {
   onInviteFriend: (friend: InvitedFriendStage | null) => void;
   onIncomingInvite?: (invite: LobbyInviteEntry | null) => void;
   onNotify?: (msg: string) => void;
+  variant?: 'cyber' | 'warroom';
 }
 
 const AVATAR_KEYS = ['walker', 'ronin', 'sentinel', 'coder', 'architect'];
@@ -90,7 +91,9 @@ export function ArenaRightFriendsWing({
   onInviteFriend,
   onIncomingInvite,
   onNotify,
+  variant = 'cyber',
 }: ArenaRightFriendsWingProps) {
+  const isWarRoom = variant === 'warroom';
   const [tab, setTab] = useState<'friends' | 'add' | 'requests' | 'duelists'>('friends');
   const [collapsed, setCollapsed] = useState(false);
   const [duelists, setDuelists] = useState<TopDuelistEntry[]>([]);
@@ -444,16 +447,20 @@ export function ArenaRightFriendsWing({
 
   if (collapsed) {
     return (
-      <aside className="hidden lg:flex items-center relative z-20 pointer-events-auto">
+      <aside className={`${isWarRoom ? 'flex justify-end' : 'hidden lg:flex'} items-center relative z-20 pointer-events-auto`}>
         <button
           type="button"
           onClick={() => setCollapsed(false)}
           title="Expand Friends & Duelists"
           aria-label="Expand Friends & Duelists"
-          className="flex flex-col items-center gap-2 py-4 px-2.5 bg-[#07050E]/82 hover:bg-[#141029] border-y border-l border-white/15 backdrop-blur-2xl text-zinc-300 hover:text-cyan-300 shadow-[0_16px_40px_rgba(0,0,0,0.85)] cursor-pointer transition-all"
+          className={`flex flex-col items-center gap-2 py-4 px-2.5 backdrop-blur-2xl shadow-[0_16px_40px_rgba(0,0,0,0.85)] cursor-pointer transition-all ${
+            isWarRoom
+              ? 'rounded-xl bg-[#0b0e13]/88 hover:bg-[#141822] border border-white/15 text-zinc-300 hover:text-white'
+              : 'bg-[#07050E]/82 hover:bg-[#141029] border-y border-l border-white/15 text-zinc-300 hover:text-cyan-300'
+          }`}
         >
           <ChevronLeft className="w-4 h-4" />
-          <Users className="w-4 h-4 text-fuchsia-300" />
+          <Users className={`w-4 h-4 ${isWarRoom ? 'text-white' : 'text-fuchsia-300'}`} />
           <span className="font-mono text-[8px] font-black tracking-widest [writing-mode:vertical-rl]">
             FRIENDS
           </span>
@@ -466,25 +473,41 @@ export function ArenaRightFriendsWing({
   const displayFriends: SocialFriendCard[] = friends;
 
   return (
-    <aside className="hidden lg:flex flex-col w-[288px] xl:w-[312px] shrink-0 relative z-20 pointer-events-auto">
+    <aside
+      className={`${
+        isWarRoom ? 'flex w-full lg:w-[292px] xl:w-[312px]' : 'hidden lg:flex w-[288px] xl:w-[312px]'
+      } flex-col shrink-0 relative z-20 pointer-events-auto`}
+    >
       <div
         style={{
-          transform: 'perspective(1000px) rotateY(-7deg)',
+          transform: isWarRoom ? 'perspective(1100px) rotateY(-6deg)' : 'perspective(1000px) rotateY(-7deg)',
           transformOrigin: 'right center',
         }}
-        className="relative bg-[#07050E]/78 border-y border-l border-white/15 backdrop-blur-2xl shadow-[-12px_20px_50px_rgba(0,0,0,0.85)] overflow-hidden"
+        className={`relative backdrop-blur-2xl overflow-hidden ${
+          isWarRoom
+            ? 'rounded-xl bg-[#0b0e13]/86 border border-white/12 shadow-[0_18px_50px_rgba(0,0,0,0.82)]'
+            : 'bg-[#07050E]/78 border-y border-l border-white/15 shadow-[-12px_20px_50px_rgba(0,0,0,0.85)]'
+        }`}
       >
-        <div className="absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-cyan-400 via-violet-400 to-fuchsia-500" />
+        <div
+          className={`absolute inset-x-0 top-0 h-[1.5px] ${
+            isWarRoom
+              ? 'bg-gradient-to-r from-transparent via-white/35 to-transparent'
+              : 'bg-gradient-to-r from-cyan-400 via-violet-400 to-fuchsia-500'
+          }`}
+        />
 
         {/* Header: 4 Compact Tabs + Collapse */}
         <div className="flex items-center justify-between gap-1 px-2.5 py-2.5 border-b border-white/12">
-          <div className="flex items-center gap-0.5 bg-white/[0.04] p-0.5 border border-white/10 flex-1">
+          <div className="flex items-center gap-0.5 bg-white/[0.04] p-0.5 border border-white/10 rounded-md flex-1">
             <button
               type="button"
               onClick={() => setTab('friends')}
-              className={`flex-1 py-1 px-1.5 font-mono text-[8.5px] font-black uppercase tracking-wider flex items-center justify-center gap-1 transition-all cursor-pointer ${
+              className={`flex-1 py-1 px-1.5 rounded font-mono text-[8.5px] font-black uppercase tracking-wider flex items-center justify-center gap-1 transition-all cursor-pointer ${
                 tab === 'friends'
-                  ? 'bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/40'
+                  ? isWarRoom
+                    ? 'bg-white/15 text-white border border-white/25'
+                    : 'bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/40'
                   : 'text-zinc-400 hover:text-white'
               }`}
             >
@@ -494,9 +517,11 @@ export function ArenaRightFriendsWing({
             <button
               type="button"
               onClick={() => setTab('add')}
-              className={`flex-1 py-1 px-1.5 font-mono text-[8.5px] font-black uppercase tracking-wider flex items-center justify-center gap-1 transition-all cursor-pointer ${
+              className={`flex-1 py-1 px-1.5 rounded font-mono text-[8.5px] font-black uppercase tracking-wider flex items-center justify-center gap-1 transition-all cursor-pointer ${
                 tab === 'add'
-                  ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/40'
+                  ? isWarRoom
+                    ? 'bg-white/15 text-white border border-white/25'
+                    : 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/40'
                   : 'text-zinc-400 hover:text-white'
               }`}
             >

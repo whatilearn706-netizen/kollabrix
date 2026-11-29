@@ -1,16 +1,17 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Check, ChevronDown, Plus } from 'lucide-react';
+import { Bug, ChevronDown, Globe, Swords, Zap } from 'lucide-react';
 import { useArenaEngine } from './useArenaEngine';
 import { ArenaIdentitySetupModal } from './ArenaIdentitySetupModal';
-import type { InvitedFriendStage } from './ArenaRightFriendsWing';
+import { ArenaRightFriendsWing, type InvitedFriendStage } from './ArenaRightFriendsWing';
 import { ArenaInvitePopup } from './ArenaInvitePopup';
 import type { LobbyInviteEntry } from '@/app/api/arena/friends/route';
 import { supabase } from '@/lib/supabase/client';
-import { ArenaWarRoomStage } from './ArenaWarRoomStage';
+import { ArenaWarRoomStage, type StagePadOccupant } from './ArenaWarRoomStage';
 import { ArenaWarRoomModals, type WarRoomModalType } from './ArenaWarRoomModals';
-import type { AlgoLanguage } from './arenaTypes';
+import { ArenaMatchPortalModal } from './ArenaMatchPortalModal';
+import { CombatModeId, PROVING_GROUNDS_AVATARS } from './arenaTypes';
 
 type Engine = ReturnType<typeof useArenaEngine>;
 
@@ -19,55 +20,61 @@ interface ArenaLobbyProps {
   onOpenJoinModal: () => void;
 }
 
-const PRESET_TRACKS = [
-  {
-    id: 'medium_algo',
-    label: 'Medium - Algorithms & DS',
-    difficulty: 'medium' as const,
-    mode: 'blitz' as const,
-    tags: ['Arrays', 'Dynamic Programming', '30 Min'],
+const GAME_MODE_META: Record<
+  CombatModeId,
+  { title: string; subtitle: string; icon: React.ComponentType<{ className?: string }> }
+> = {
+  blitz: {
+    title: 'CODE STRIKE',
+    subtitle: '100 HP Laser Duel · Pass tests to fire bolts',
+    icon: Zap,
   },
-  {
-    id: 'easy_arrays',
-    label: 'Easy - Arrays & Strings',
-    difficulty: 'easy' as const,
-    mode: 'blitz' as const,
-    tags: ['Arrays', 'Two Pointers', '15 Min'],
+  bug_hunt: {
+    title: 'CYBER SABOTAGE',
+    subtitle: 'Hack Rival Screen · EMP & Firewall spells',
+    icon: Bug,
   },
-  {
-    id: 'hard_graphs',
-    label: 'Hard - Graphs & DP',
-    difficulty: 'hard' as const,
-    mode: 'blitz' as const,
-    tags: ['Graphs', 'Dynamic Programming', '45 Min'],
+  web_clash: {
+    title: 'ENERGY CLASH',
+    subtitle: 'Tug-of-War Beam · Shatter rival core',
+    icon: Globe,
   },
-  {
-    id: 'web_clash',
-    label: 'Frontend - Live UI Clash',
-    difficulty: 'medium' as const,
-    mode: 'web_clash' as const,
-    tags: ['HTML/CSS', 'DOM Speed', '20 Min'],
+  custom: {
+    title: 'CRIMSON STORM',
+    subtitle: 'Shrinking Zone · Solve to heal & survive',
+    icon: Swords,
   },
-];
+};
+
+function getAvatarImageUrl(avatarId?: string, customUrl?: string): string | null {
+  if (customUrl) return customUrl;
+  const match = PROVING_GROUNDS_AVATARS.find((a) => a.id === avatarId);
+  return match?.image || PROVING_GROUNDS_AVATARS[0]?.image || null;
+}
 
 /**
- * Responsive 1:1 Dark-Obsidian KΛ ARENA War-Room Lobby.
- * Matches the industrial war-room & prism core aesthetic on desktop/laptop while adapting cleanly to mobile/tablet.
+ * Responsive 3D Dark-Obsidian KΛ ARENA War-Room Lobby.
+ * - Left Panel: MATCH SETUP (1v1 / Squad toggle + Game Mode selector opening full Language/Difficulty modal)
+ * - Center 3D Stage: Live Three.js rotating Prism + 3D perspective War Room + Player's own ID on Left Pad & Teammate on Right Pad
+ * - Right Panel: Live Friends / Add / Requests / Top-5 Wing (ArenaRightFriendsWing in monochrome war-room style)
  */
-export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
+export function ArenaLobby({ engine }: ArenaLobbyProps) {
   const [activeModal, setActiveModal] = useState<WarRoomModalType>(null);
   const [showIdentityModal, setShowIdentityModal] = useState(false);
-  const [duelType, setDuelType] = useState<'1v1' | 'squad'>('1v1');
-  const [selectedPresetId, setSelectedPresetId] = useState<string>('medium_algo');
-  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [showMatchPortal, setShowMatchPortal] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const [duelType, setDuelType] = useState<'1v1' | 'squad'>(
+    engine.teamSize === '2v2' ? 'squad' : '1v1'
+  );
   const [invitedFriend, setInvitedFriend] = useState<InvitedFriendStage | null>(null);
   const [incomingInvite, setIncomingInvite] = useState<LobbyInviteEntry | null>(null);
-  const [goalGraphDone, setGoalGraphDone] = useState(true);
-  const [goalEdgeCount, setGoalEdgeCount] = useState(2);
+  const [stageNotice, setStageNotice] = useState<string | null>(null);
 
-  const selectedPreset =
-    PRESET_TRACKS.find((p) => p.id === selectedPresetId) || PRESET_TRACKS[0];
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
+  // Sync ?invite=<friend> URL param onto right Challenger Pad
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
@@ -79,19 +86,38 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
         id: `invite-${cleanName.toLowerCase()}`,
         name: cleanName,
         college: '1v1 Squad Challenge',
-        elo: 1480,
+        elo: 1200,
         avatarId: inviterModel,
         ready: true,
       });
     }
   }, []);
 
-  const handleSelectPreset = (preset: (typeof PRESET_TRACKS)[number]) => {
-    setSelectedPresetId(preset.id);
-    engine.selectDifficulty(preset.difficulty);
-    engine.selectCombatMode(preset.mode);
-    setDropdownOpen(false);
-  };
+  // Sync teammate when joining/creating a room via Room Code so BOTH see who is on their team
+  useEffect(() => {
+    const rm: any = engine.roomData;
+    if (!rm) return;
+    const myName = (engine.playerName || '').toLowerCase();
+    const peer =
+      Array.isArray(rm.players)
+        ? rm.players.find((p: any) => p?.name && String(p.name).toLowerCase() !== myName)
+        : null;
+    const hostPeer =
+      !peer && rm.hostName && String(rm.hostName).toLowerCase() !== myName
+        ? { id: rm.hostId || rm.code, name: rm.hostName, elo: rm.hostElo || 1200, avatarId: 'sentinel' }
+        : null;
+    const matched = peer || hostPeer;
+    if (matched && !invitedFriend) {
+      setInvitedFriend({
+        id: matched.id || rm.code,
+        name: matched.name,
+        college: rm.code ? `Room ${rm.code}` : '1v1 Squad',
+        elo: matched.elo || 1200,
+        avatarId: matched.avatarId || 'sentinel',
+        ready: true,
+      });
+    }
+  }, [engine.roomData, engine.playerName, invitedFriend]);
 
   const handlePlayMatch = async () => {
     if (invitedFriend) {
@@ -131,39 +157,59 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
     }
   };
 
-  const displayCallsign =
-    engine.isGuest && (!engine.playerName || engine.playerName.startsWith('G-'))
-      ? 'Builder_01'
-      : engine.playerName || 'Builder_01';
+  // Every user entering Battle Arena sees THEIR OWN Callsign + Binary UID / ELO (hydrated client-side to avoid SSR mismatch)
+  const ownName = mounted
+    ? engine.playerName || (engine.userId ? 'CONTENDER' : 'GUEST_01')
+    : 'CONTENDER';
+  const ownUidLabel = !mounted
+    ? 'SYNCING ID...'
+    : engine.binaryUid
+    ? `ID:${engine.binaryUid} · ${engine.stats.elo} ELO`
+    : `${engine.stats.elo} ELO`;
 
-  const displayRating =
-    engine.isGuest && engine.stats.wins === 0 && engine.stats.losses === 0
-      ? '1,480'
-      : engine.stats.elo.toLocaleString();
+  const youPad: StagePadOccupant = {
+    name: ownName,
+    uidLabel: ownUidLabel,
+    avatarUrl: getAvatarImageUrl(engine.selectedAvatarId, engine.customAvatarUrl),
+  };
 
-  const winDuelDone = engine.stats.wins > 0;
-  const readyCount = invitedFriend ? '2/2 READY' : '1/2 READY';
+  const challengerPad: StagePadOccupant | null = invitedFriend
+    ? {
+        name: invitedFriend.name,
+        uidLabel: `${invitedFriend.college || 'CHALLENGER'} · ${invitedFriend.elo} ELO`,
+        avatarUrl: getAvatarImageUrl(invitedFriend.avatarId),
+      }
+    : null;
+
+  const activeModeMeta = GAME_MODE_META[engine.combatMode] || GAME_MODE_META.blitz;
+  const ActiveModeIcon = activeModeMeta.icon;
+  const langLabel =
+    engine.algoLanguage === 'cpp'
+      ? 'C++'
+      : engine.algoLanguage === 'python'
+      ? 'Python'
+      : engine.algoLanguage === 'java'
+      ? 'Java'
+      : 'Web';
+  const durationMins = Math.max(1, Math.round((engine.timeLimit || 300) / 60));
 
   return (
     <div className="relative min-h-screen w-full bg-[#07090d] text-zinc-100 flex flex-col justify-between overflow-x-hidden select-none">
-      {/* FULL-VIEWPORT BACKGROUND STAGE ON DESKTOP; DEDICATED HERO STAGE BLOCK ON MOBILE */}
+      {/* FULL-VIEWPORT 3D WAR-ROOM STAGE ON DESKTOP */}
       <div className="hidden lg:block fixed inset-0 z-0">
         <ArenaWarRoomStage
-          playerReadyLabel="YOU (READY)"
-          challengerLabel={
-            invitedFriend ? `${invitedFriend.name.toUpperCase()} (READY)` : '+ INVITE CHALLENGER'
-          }
-          hasChallenger={Boolean(invitedFriend)}
+          youPad={youPad}
+          challengerPad={challengerPad}
           onClickYouPad={() => setShowIdentityModal(true)}
           onClickChallengerPad={() => setActiveModal('invite')}
         />
       </div>
 
-      {/* TOP NAVIGATION HEADER + RIGHT USER PILL */}
+      {/* TOP NAVIGATION HEADER + LOGGED-IN USER'S OWN CALLSIGN/ID PILL */}
       <header className="relative z-30 w-full px-2.5 sm:px-5 pt-2.5 sm:pt-4 flex items-center justify-between gap-2 sm:gap-3">
         <nav
           aria-label="Arena navigation"
-          className="inline-flex items-center gap-2.5 sm:gap-7 px-2.5 sm:px-5 h-10 sm:h-12 rounded-lg bg-[#0c0e13]/85 border border-white/10 backdrop-blur-md shadow-[0_8px_32px_rgba(0,0,0,0.65)] min-w-0"
+          className="inline-flex items-center gap-2 sm:gap-7 px-2.5 sm:px-5 h-10 sm:h-12 rounded-lg bg-[#0c0e13]/85 border border-white/10 backdrop-blur-md shadow-[0_8px_32px_rgba(0,0,0,0.65)] min-w-0 max-w-[calc(100vw-104px)] sm:max-w-none overflow-x-auto"
         >
           <button
             type="button"
@@ -230,31 +276,44 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
           type="button"
           onClick={() => setShowIdentityModal(true)}
           title="Edit Callsign or Sign In"
-          className="h-10 sm:h-12 px-2.5 sm:px-6 rounded-lg bg-[#14171d]/85 hover:bg-[#1c2029]/90 border border-white/15 backdrop-blur-md text-[11px] sm:text-sm font-medium text-zinc-100 shadow-[0_8px_24px_rgba(0,0,0,0.55)] shrink-0 max-w-[96px] sm:max-w-none truncate transition-colors cursor-pointer"
+          className="h-10 sm:h-12 px-2.5 sm:px-5 rounded-lg bg-[#14171d]/85 hover:bg-[#1c2029]/90 border border-white/15 backdrop-blur-md text-[10.5px] sm:text-xs font-mono font-semibold text-zinc-100 shadow-[0_8px_24px_rgba(0,0,0,0.55)] shrink-0 max-w-[82px] sm:max-w-[220px] truncate transition-colors cursor-pointer inline-flex items-center gap-2"
         >
-          {displayCallsign}
+          <span className="truncate">{ownName}</span>
+          {engine.binaryUid && (
+            <span className="hidden sm:inline px-1.5 py-0.5 rounded bg-white/10 text-[10px] text-cyan-200">
+              ID:{engine.binaryUid}
+            </span>
+          )}
         </button>
       </header>
 
-      {/* MOBILE / TABLET STAGE PREVIEW (< 1024px) */}
+      {/* Live Stage Notice Toast (e.g. Friend Invited / Joined) */}
+      {stageNotice && (
+        <div className="relative z-30 mx-auto mt-2 px-4 py-1.5 rounded-full bg-[#0c0f16]/90 border border-emerald-400/35 text-xs font-mono text-emerald-200 shadow-lg backdrop-blur-md">
+          {stageNotice}
+        </div>
+      )}
+
+      {/* MOBILE / TABLET 3D STAGE PREVIEW (< 1024px) */}
       <div className="lg:hidden relative w-full aspect-[16/10] sm:aspect-[16/9] mt-2">
         <ArenaWarRoomStage
-          playerReadyLabel="YOU (READY)"
-          challengerLabel={
-            invitedFriend ? `${invitedFriend.name.toUpperCase()} (READY)` : '+ INVITE CHALLENGER'
-          }
-          hasChallenger={Boolean(invitedFriend)}
+          youPad={youPad}
+          challengerPad={challengerPad}
           onClickYouPad={() => setShowIdentityModal(true)}
           onClickChallengerPad={() => setActiveModal('invite')}
         />
       </div>
 
-      {/* LEFT ("MATCH SETUP") & RIGHT ("CHALLENGE BRIEF") FLOATING PANELS */}
+      {/* LEFT ("MATCH SETUP" with 3D tilt + Game Modes) & RIGHT ("FRIENDS / ADD / REQ / TOP 5" Wing) */}
       <main className="relative z-20 w-full flex-1 flex flex-col lg:flex-row items-stretch lg:items-start justify-between gap-4 px-3 sm:px-5 pt-3 lg:pt-8 pb-4 lg:pb-0 pointer-events-none">
-        {/* LEFT CARD: MATCH SETUP */}
+        {/* LEFT CARD: MATCH SETUP (Game Modes button opens full Mode/Language/Level modal; Invite button removed) */}
         <section
           aria-label="Match Setup"
-          className="pointer-events-auto w-full lg:w-[258px] xl:w-[276px] rounded-xl bg-[#0b0e13]/84 border border-white/12 p-4 sm:p-5 backdrop-blur-md shadow-[0_18px_50px_rgba(0,0,0,0.75)]"
+          style={{
+            transform: 'perspective(1100px) rotateY(6deg)',
+            transformOrigin: 'left center',
+          }}
+          className="pointer-events-auto w-full lg:w-[272px] xl:w-[290px] rounded-xl bg-[#0b0e13]/86 border border-white/12 p-4 sm:p-5 backdrop-blur-md shadow-[0_18px_50px_rgba(0,0,0,0.8)]"
         >
           <h2 className="font-heading text-sm sm:text-[15px] font-semibold uppercase tracking-[0.06em] text-zinc-300">
             MATCH SETUP
@@ -304,193 +363,59 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
             </div>
           </div>
 
-          {/* Topic / Difficulty Dropdown */}
-          <div className="relative mt-4">
+          {/* Interactive Game Mode Selector -> Tapping opens full Game Modes + Language + Level selector */}
+          <div className="mt-5 space-y-2">
+            <span className="text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-zinc-400 block">
+              ARENA GAME MODE
+            </span>
             <button
               type="button"
-              onClick={() => setDropdownOpen((o) => !o)}
-              className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md bg-[#12161e]/95 hover:bg-[#171c26] border border-white/15 text-xs sm:text-[13px] font-medium text-zinc-100 transition-colors cursor-pointer"
+              onClick={() => setShowMatchPortal(true)}
+              className="w-full text-left p-3 rounded-lg bg-[#12161e]/95 hover:bg-[#191f2b] border border-white/18 hover:border-white/35 transition-all cursor-pointer group"
             >
-              <span className="truncate">{selectedPreset.label}</span>
-              <ChevronDown
-                className={`w-4 h-4 text-zinc-400 shrink-0 transition-transform ${
-                  dropdownOpen ? 'rotate-180' : ''
-                }`}
-              />
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <ActiveModeIcon className="w-4 h-4 text-amber-300 shrink-0" />
+                  <span className="font-heading text-xs sm:text-sm font-black uppercase tracking-wider text-white truncate">
+                    {activeModeMeta.title}
+                  </span>
+                </div>
+                <ChevronDown className="w-4 h-4 text-zinc-400 group-hover:text-white shrink-0" />
+              </div>
+              <p className="mt-1 text-[10.5px] text-zinc-400 truncate">
+                {activeModeMeta.subtitle}
+              </p>
+              <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
+                <span className="px-2 py-0.5 rounded bg-white/[0.08] border border-white/12 font-mono text-[10px] font-bold uppercase text-zinc-100">
+                  {langLabel}
+                </span>
+                <span className="px-2 py-0.5 rounded bg-white/[0.08] border border-white/12 font-mono text-[10px] font-bold capitalize text-zinc-200">
+                  {engine.difficulty}
+                </span>
+                <span className="px-2 py-0.5 rounded bg-white/[0.08] border border-white/12 font-mono text-[10px] font-bold text-zinc-300">
+                  {durationMins}m
+                </span>
+              </div>
             </button>
-
-            {dropdownOpen && (
-              <div className="absolute left-0 right-0 mt-1.5 z-40 rounded-lg bg-[#0f131a] border border-white/15 shadow-2xl p-1.5 space-y-1">
-                {PRESET_TRACKS.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => handleSelectPreset(p)}
-                    className={`w-full text-left px-2.5 py-2 rounded text-xs transition-colors cursor-pointer ${
-                      p.id === selectedPresetId
-                        ? 'bg-white/12 text-white font-semibold'
-                        : 'text-zinc-300 hover:bg-white/[0.06]'
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                ))}
-                {selectedPreset.mode !== 'web_clash' && (
-                  <div className="pt-1.5 mt-1 border-t border-white/10 flex items-center justify-between px-2 py-1">
-                    <span className="text-[10px] font-mono uppercase text-zinc-400">Stack:</span>
-                    <div className="flex items-center gap-1">
-                      {(['python', 'cpp', 'java'] as AlgoLanguage[]).map((lang) => (
-                        <button
-                          key={lang}
-                          type="button"
-                          onClick={() => engine.selectStackLanguage(lang)}
-                          className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase cursor-pointer ${
-                            engine.algoLanguage === lang
-                              ? 'bg-white text-zinc-950 font-bold'
-                              : 'bg-white/[0.06] text-zinc-300 hover:text-white'
-                          }`}
-                        >
-                          {lang === 'cpp' ? 'C++' : lang === 'python' ? 'PY' : 'JAVA'}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Dashed Invite Opponent / Teammate Button */}
-          <button
-            type="button"
-            onClick={() => setActiveModal('invite')}
-            className="mt-4 w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-md border border-dashed border-white/20 hover:border-white/40 bg-white/[0.02] hover:bg-white/[0.05] text-xs text-zinc-300 hover:text-white transition-all cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5 text-zinc-400" />
-            <span>Invite Opponent / Teammate</span>
-          </button>
-        </section>
-
-        {/* RIGHT CARD: CHALLENGE BRIEF & DAILY PRACTICE GOALS */}
-        <section
-          aria-label="Challenge Brief"
-          className="pointer-events-auto w-full lg:w-[298px] xl:w-[310px] rounded-xl bg-[#0b0e13]/84 border border-white/12 p-4 sm:p-5 backdrop-blur-md shadow-[0_18px_50px_rgba(0,0,0,0.75)]"
-        >
-          <h2 className="font-heading text-sm sm:text-[15px] font-semibold uppercase tracking-[0.06em] text-zinc-300">
-            CHALLENGE BRIEF
-          </h2>
-
-          {/* Colored Topic & Duration Pills (Single Row) */}
-          <div className="mt-3 flex items-center gap-1.5 flex-nowrap overflow-x-auto">
-            <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold whitespace-nowrap bg-[#5b1620]/90 border border-rose-400/35 text-rose-100">
-              {selectedPreset.tags[0]}
-            </span>
-            <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold whitespace-nowrap bg-[#38185c]/90 border border-purple-400/35 text-purple-100">
-              {selectedPreset.tags[1]}
-            </span>
-            <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold whitespace-nowrap bg-[#153161]/90 border border-sky-400/35 text-sky-100">
-              {selectedPreset.tags[2]}
-            </span>
-          </div>
-
-          <div className="mt-3.5 text-xs sm:text-[13px] text-zinc-300">
-            Rating: <strong className="text-white font-bold">{displayRating}</strong>
-          </div>
-
-          <div className="mt-4 pt-3.5 border-t border-white/10">
-            <h3 className="font-heading text-xs sm:text-[13px] font-semibold uppercase tracking-[0.06em] text-zinc-300">
-              DAILY PRACTICE GOALS
-            </h3>
-
-            <div className="mt-3 space-y-3">
-              {/* Goal 1: Solve 1 Graph Problem */}
-              <div>
-                <button
-                  type="button"
-                  onClick={() => setGoalGraphDone((v) => !v)}
-                  className="flex items-center gap-2 text-xs text-zinc-200 hover:text-white cursor-pointer"
-                >
-                  <span
-                    className={`w-3.5 h-3.5 rounded-[3px] border flex items-center justify-center ${
-                      goalGraphDone ? 'border-zinc-300 bg-white/10' : 'border-zinc-500'
-                    }`}
-                  >
-                    {goalGraphDone && <Check className="w-2.5 h-2.5 text-white" />}
-                  </span>
-                  <span>Solve 1 Graph Problem</span>
-                </button>
-                <div className="mt-1.5 flex items-center gap-2.5">
-                  <div className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden">
-                    <div
-                      style={{ width: goalGraphDone ? '100%' : '0%' }}
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-lime-300 to-amber-100 shadow-[0_0_10px_rgba(163,230,53,0.65)] transition-all duration-300"
-                    />
-                  </div>
-                  <span className="text-[11px] font-mono text-zinc-300">
-                    {goalGraphDone ? '1/1' : '0/1'}
-                  </span>
-                </div>
-              </div>
-
-              {/* Goal 2: Win 1v1 Coding Duel */}
-              <div>
-                <button
-                  type="button"
-                  onClick={handlePlayMatch}
-                  className="flex items-center gap-2 text-xs text-zinc-200 hover:text-white cursor-pointer"
-                >
-                  <span
-                    className={`w-3.5 h-3.5 rounded-[3px] border flex items-center justify-center ${
-                      winDuelDone ? 'border-zinc-300 bg-white/10' : 'border-zinc-500'
-                    }`}
-                  >
-                    {winDuelDone && <Check className="w-2.5 h-2.5 text-white" />}
-                  </span>
-                  <span>Win 1v1 Coding Duel</span>
-                </button>
-                <div className="mt-1.5 flex items-center gap-2.5">
-                  <div className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden">
-                    <div
-                      style={{ width: winDuelDone ? '100%' : '0%' }}
-                      className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-300 transition-all duration-300"
-                    />
-                  </div>
-                  <span className="text-[11px] font-mono text-zinc-400">
-                    {winDuelDone ? '1/1' : '0/1'}
-                  </span>
-                </div>
-              </div>
-
-              {/* Goal 3: Review Edge Cases */}
-              <div>
-                <button
-                  type="button"
-                  onClick={() => setGoalEdgeCount((c) => (c >= 3 ? 2 : 3))}
-                  className="flex items-center gap-2 text-xs text-zinc-200 hover:text-white cursor-pointer"
-                >
-                  <span className="w-3.5 h-3.5 rounded-[3px] border border-zinc-300 bg-white/10 flex items-center justify-center">
-                    <Check className="w-2.5 h-2.5 text-white" />
-                  </span>
-                  <span>Review Edge Cases</span>
-                </button>
-                <div className="mt-1.5 flex items-center gap-2.5">
-                  <div className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden">
-                    <div
-                      style={{ width: `${Math.round((goalEdgeCount / 3) * 100)}%` }}
-                      className="h-full rounded-full bg-gradient-to-r from-rose-500 via-orange-400 to-amber-100 shadow-[0_0_10px_rgba(251,146,60,0.65)] transition-all duration-300"
-                    />
-                  </div>
-                  <span className="text-[11px] font-mono text-zinc-300">{goalEdgeCount}/3</span>
-                </div>
-              </div>
-            </div>
           </div>
         </section>
+
+        {/* RIGHT PANEL: Full Real-Time Friends / Add / Requests / Top 5 Wing (replaces Challenge Brief) */}
+        <ArenaRightFriendsWing
+          variant="warroom"
+          engine={engine}
+          invitedFriend={invitedFriend}
+          onInviteFriend={setInvitedFriend}
+          onIncomingInvite={setIncomingInvite}
+          onNotify={(msg) => {
+            setStageNotice(msg);
+            setTimeout(() => setStageNotice(null), 4000);
+          }}
+        />
       </main>
 
-      {/* BOTTOM ACTION BAR: CENTER "FIND OPPONENT" TRAPEZOID + RIGHT STAR & "1/2 READY" */}
-      <footer className="relative z-30 w-full px-4 sm:px-6 pb-2 sm:pb-3 pt-1 flex items-end justify-center">
-        {/* Centered Brushed-Silver Chamfered Trapezoid Button */}
+      {/* BOTTOM ACTION BAR: CENTERED "FIND OPPONENT" ONLY (Star & 1/2 READY removed) */}
+      <footer className="relative z-30 w-full px-4 sm:px-6 pb-3 sm:pb-4 pt-1 flex items-end justify-center">
         <button
           type="button"
           onClick={handlePlayMatch}
@@ -501,27 +426,9 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
           className="px-10 sm:px-14 py-2.5 sm:py-3 bg-gradient-to-b from-white via-zinc-100 to-zinc-300 hover:from-white hover:to-white !text-zinc-950 font-heading text-sm sm:text-base font-extrabold uppercase tracking-[0.08em] shadow-[0_0_28px_rgba(255,255,255,0.45)] transition-transform duration-150 hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
         >
           <span style={{ color: '#090b0f' }} className="!text-zinc-950 font-black">
-            FIND OPPONENT
+            {invitedFriend ? 'START 1V1 MATCH' : 'FIND OPPONENT'}
           </span>
         </button>
-
-        {/* Bottom-Right 4-Point Sparkle + 1/2 READY Badge */}
-        <div className="absolute right-3 sm:right-6 bottom-2 sm:bottom-3 flex flex-col items-center gap-2">
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 32 32"
-            className="hidden sm:block w-7 h-7 text-zinc-400/75"
-            fill="currentColor"
-          >
-            <path d="M16 2C16.8 9.8 22.2 15.2 30 16C22.2 16.8 16.8 22.2 16 30C15.2 22.2 9.8 16.8 2 16C9.8 15.2 15.2 9.8 16 2Z" />
-          </svg>
-          <div
-            style={{ clipPath: 'polygon(8% 0%, 100% 0%, 92% 100%, 0% 100%)' }}
-            className="px-4 sm:px-5 py-1.5 bg-[#0d1016]/90 border border-white/12 font-heading text-xs sm:text-sm font-bold uppercase tracking-[0.08em] text-zinc-200"
-          >
-            {readyCount}
-          </div>
-        </div>
       </footer>
 
       {/* Incoming Friend Invite Toast */}
@@ -530,6 +437,30 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
           invite={incomingInvite}
           onAccept={async (inv) => {
             setIncomingInvite(null);
+            if (engine.userId) {
+              await fetch('/api/arena/friends', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  action: 'respond_invite',
+                  userId: engine.userId,
+                  inviteId: inv.inviteId,
+                  accept: true,
+                  guestName: ownName,
+                  guestAvatarId: engine.selectedAvatarId,
+                  guestElo: engine.stats.elo,
+                }),
+              }).catch(() => {});
+              try {
+                const ch = supabase.channel(`arena_social_${inv.fromUserId}`);
+                ch.subscribe((s) => {
+                  if (s === 'SUBSCRIBED') {
+                    ch.send({ type: 'broadcast', event: 'social_refresh', payload: {} });
+                    setTimeout(() => supabase.removeChannel(ch), 1500);
+                  }
+                });
+              } catch {}
+            }
             setInvitedFriend({
               id: inv.fromUserId,
               name: inv.fromName,
@@ -540,23 +471,55 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
               isGuestInSquad: true,
               ready: true,
             });
+            setStageNotice(`⚡ Joined ${inv.fromName}'s 1v1 Lobby!`);
+            setTimeout(() => setStageNotice(null), 4000);
           }}
-          onDecline={() => setIncomingInvite(null)}
+          onDecline={async (inv) => {
+            setIncomingInvite(null);
+            if (engine.userId) {
+              fetch('/api/arena/friends', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  action: 'respond_invite',
+                  userId: engine.userId,
+                  inviteId: inv.inviteId,
+                  accept: false,
+                }),
+              }).catch(() => {});
+            }
+          }}
         />
       )}
 
-      {/* Top-Tab & Invite Modals */}
+      {/* Full Game Modes + Language + Difficulty Selector Modal */}
+      {showMatchPortal && (
+        <div className="pointer-events-auto">
+          <ArenaMatchPortalModal
+            engine={engine}
+            onEnterMatch={() => setShowMatchPortal(false)}
+            onOpenJoinModal={() => {
+              setShowMatchPortal(false);
+              setActiveModal('invite');
+            }}
+            onClose={() => setShowMatchPortal(false)}
+          />
+        </div>
+      )}
+
+      {/* Top-Tab & Invite Challenger / Join by Code Modals */}
       <ArenaWarRoomModals
         activeModal={activeModal}
         onClose={() => setActiveModal(null)}
         engine={engine}
+        youName={ownName}
+        youUidLabel={ownUidLabel}
         invitedFriend={invitedFriend}
         onInviteFriend={setInvitedFriend}
-        onOpenJoinModal={onOpenJoinModal}
         onStartDuelNow={handlePlayMatch}
       />
 
-      {/* Callsign / Identity Modal (Opened ON DEMAND when clicking Builder_01 or YOU pad) */}
+      {/* Callsign / Identity Modal (Opened on demand) */}
       {showIdentityModal && (
         <ArenaIdentitySetupModal
           initialCallsign={engine.playerName}
