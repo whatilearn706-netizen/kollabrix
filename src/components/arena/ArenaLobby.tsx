@@ -34,9 +34,9 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
   const [stageNotice, setStageNotice] = useState<string | null>(null);
 
   const handlePlayMatch = async () => {
-    // 1. If a friend is invited onto the stage, create a live 1v1 room and pull the friend into it
+    // 1. If a friend is invited onto the stage, create a live 1v1 room (auto-starting as soon as friend joins)
     if (invitedFriend) {
-      const code = await engine.createCustomRoom();
+      const code = await engine.createCustomRoom({ autoStartOnJoin: true });
       if (code && engine.userId && invitedFriend.id) {
         fetch('/api/arena/friends', {
           method: 'POST',
@@ -93,20 +93,6 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
       setStageNotice(`⚡ Joined ${cleanName}'s 1v1 Neon Stage — ready for battle!`);
     }
   }, []);
-
-  // Also sync any live human contender joining roomData onto the 3D Neon Stage
-  useEffect(() => {
-    const opp = engine.roomData?.omegaPlayers?.find((p: any) => p.id !== 'bot-rival');
-    if (opp?.name) {
-      setInvitedFriend({
-        id: opp.id || opp.name,
-        name: opp.name,
-        college: 'Live Room Rival',
-        elo: 1200,
-        avatarId: 'ronin',
-      });
-    }
-  }, [engine.roomData]);
 
   return (
     <div className="relative z-10 min-h-screen w-full flex flex-col justify-between overflow-hidden pointer-events-none">

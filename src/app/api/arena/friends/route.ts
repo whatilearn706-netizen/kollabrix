@@ -467,7 +467,21 @@ export async function POST(request: NextRequest) {
 
     if (action === 'leave_lobby') {
       const inviteId = String(body?.inviteId || '').trim();
-      graph.invites = graph.invites.filter((i) => i.inviteId !== inviteId);
+      const partnerUserId = String(body?.partnerUserId || '').trim();
+      graph.invites = graph.invites.filter((i) => {
+        if (inviteId && i.inviteId === inviteId) return false;
+        if (
+          partnerUserId &&
+          ((i.fromUserId === userId && i.toUserId === partnerUserId) ||
+            (i.toUserId === userId && i.fromUserId === partnerUserId))
+        ) {
+          return false;
+        }
+        if (!inviteId && !partnerUserId && (i.fromUserId === userId || i.toUserId === userId)) {
+          return false;
+        }
+        return true;
+      });
       await updateMasterControlSubkey('arena_social_graph_v1', graph);
       return NextResponse.json({ success: true });
     }

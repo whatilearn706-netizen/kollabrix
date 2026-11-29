@@ -142,6 +142,15 @@ export function ArenaRightFriendsWing({
             isGuestInSquad: false,
             ready: Boolean(out.guestReady),
           });
+        } else if (
+          activeUid &&
+          !socData.outgoingInvite &&
+          !socData.joinedInvite &&
+          invitedFriend &&
+          !invitedFriend.id.startsWith('invite-')
+        ) {
+          // Partner left or removed the duo squad — clear stage on both screens
+          onInviteFriend(null);
         }
 
         // If Friend (Guest) was pulled into Host's active battle room, auto-enter that room
@@ -153,7 +162,7 @@ export function ArenaRightFriendsWing({
     } finally {
       setLoaded(true);
     }
-  }, [activeUid, searchQ, onIncomingInvite, onInviteFriend]);
+  }, [activeUid, searchQ, invitedFriend, engine.stage, onIncomingInvite, onInviteFriend]);
 
   // Initial load + polling + ELO update listener
   useEffect(() => {
@@ -202,6 +211,10 @@ export function ArenaRightFriendsWing({
             engine.joinRoomByCode(payload.roomCode);
           }
         })
+        .on('broadcast', { event: 'lobby_left' }, () => {
+          onInviteFriend(null);
+          fetchSocialGraph();
+        })
         .on('broadcast', { event: 'social_refresh' }, () => {
           fetchSocialGraph();
         })
@@ -232,7 +245,7 @@ export function ArenaRightFriendsWing({
     idx: number
   ) => {
     if (invitedFriend?.id === target.userId) {
-      if (invitedFriend.inviteId && activeUid) {
+      if (activeUid) {
         fetch('/api/arena/friends', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -240,14 +253,29 @@ export function ArenaRightFriendsWing({
             action: 'leave_lobby',
             userId: activeUid,
             inviteId: invitedFriend.inviteId,
+            partnerUserId: target.userId,
           }),
         }).catch(() => {});
+        try {
+          const ch = supabase.channel(`arena_social_${target.userId}`);
+          ch.subscribe((s) => {
+            if (s === 'SUBSCRIBED') {
+              ch.send({
+                type: 'broadcast',
+                event: 'lobby_left',
+                payload: { fromUserId: activeUid },
+              });
+              setTimeout(() => supabase.removeChannel(ch), 1500);
+            }
+          });
+        } catch {}
       }
       onInviteFriend(null);
       return;
     }
 
     const avatarId = pickAvatarForUser(target.userId, idx, target.avatarId);
+    let createdInviteId: string | undefined;
 
     // Send real invite if signed in
     if (activeUid) {
@@ -268,6 +296,7 @@ export function ArenaRightFriendsWing({
         });
         const data = await res.json().catch(() => ({}));
         if (data?.invite) {
+          createdInviteId = data.invite.inviteId;
           try {
             const ch = supabase.channel(`arena_social_${target.userId}`);
             ch.subscribe((s) => {
@@ -292,6 +321,7 @@ export function ArenaRightFriendsWing({
       college: target.college,
       elo: target.elo,
       avatarId,
+      inviteId: createdInviteId,
       ready: true,
     });
     if (typeof window !== 'undefined' && navigator.clipboard) {

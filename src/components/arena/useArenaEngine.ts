@@ -775,7 +775,9 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
   };
 
   // Launch Custom / 2v2 Private Room Lobby
-  const createCustomRoom = async (): Promise<string | null> => {
+  const autoStartFriendRoomRef = useRef<boolean>(false);
+
+  const createCustomRoom = async (opts?: { autoStartOnJoin?: boolean }): Promise<string | null> => {
     if (usernameStatus === 'taken') return null;
     setLobbyNotice('');
     const chosenQ = await pickQuestionForConfig(combatMode, algoLanguage, difficulty, timeLimit);
@@ -783,6 +785,8 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
       setLobbyNotice('No questions published yet for this Custom selection. Add challenges in Admin Control Center → KΛ ARENA.');
       return null;
     }
+
+    autoStartFriendRoomRef.current = Boolean(opts?.autoStartOnJoin);
 
     if (audioEnabled) playArcadeCoinSound();
     const code = `KBX-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -871,6 +875,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
 
   // Start match from Custom Room
   const startCustomRoomMatch = () => {
+    autoStartFriendRoomRef.current = false;
     const hasHuman = roomData?.omegaPlayers?.some((p: any) => p.id !== 'bot-rival');
     if (!hasHuman) setIsGhostDuel(true);
     setFaceOffStatus('countdown');
@@ -883,6 +888,19 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
       body: JSON.stringify({ code: roomCode, action: 'start_match', payload: { question: activeQuestion, timeLimit } }),
     }).catch(() => {});
   };
+
+  // Auto-start immediately when both squad friends have entered the shared room
+  useEffect(() => {
+    if (stage !== 'room' || !isHost || !autoStartFriendRoomRef.current) return;
+    const hasFriendInRoom = roomData?.omegaPlayers?.some((p: any) => p.id !== 'bot-rival');
+    if (hasFriendInRoom) {
+      autoStartFriendRoomRef.current = false;
+      const t = setTimeout(() => {
+        startCustomRoomMatch();
+      }, 250);
+      return () => clearTimeout(t);
+    }
+  }, [stage, isHost, roomData]);
 
   // Face-off Queue Scanner (max 4.2s) -> Real PvP match OR seamless bot fallback -> Lock -> 3-2-1-COMPILE Countdown -> Battle
   useEffect(() => {
