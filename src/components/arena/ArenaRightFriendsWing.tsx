@@ -1,18 +1,25 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
+  BellRing,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Plus,
+  Search,
   Swords,
   Trophy,
   UserCheck,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
 import { useArenaEngine } from './useArenaEngine';
 import type { TopDuelistEntry } from '@/app/api/arena/top-duelists/route';
+import type { LobbyInviteEntry, PresenceStatus } from '@/app/api/arena/friends/route';
 import { ModelAvatar } from './ArenaIdentitySetupModal';
+import { supabase } from '@/lib/supabase/client';
 
 export interface InvitedFriendStage {
   id: string;
@@ -20,12 +27,27 @@ export interface InvitedFriendStage {
   college: string;
   elo: number;
   avatarId: string;
+  inviteId?: string;
+  isGuestInSquad?: boolean;
+  ready?: boolean;
+}
+
+interface SocialFriendCard {
+  userId: string;
+  name: string;
+  college: string;
+  elo: number;
+  avatarId: string;
+  status: PresenceStatus;
+  matchMinutes?: number;
+  pendingOutgoing?: boolean;
 }
 
 interface ArenaRightFriendsWingProps {
   engine: ReturnType<typeof useArenaEngine>;
   invitedFriend: InvitedFriendStage | null;
   onInviteFriend: (friend: InvitedFriendStage | null) => void;
+  onIncomingInvite?: (invite: LobbyInviteEntry | null) => void;
   onNotify?: (msg: string) => void;
 }
 
@@ -42,64 +64,296 @@ function pickAvatarForUser(userId: string, idx: number, persistedAvatarId?: stri
   return AVATAR_KEYS[hash % AVATAR_KEYS.length] || 'sentinel';
 }
 
+const STATUS_DOT: Record<PresenceStatus, string> = {
+  online: 'bg-emerald-400',
+  in_lobby: 'bg-cyan-400',
+  in_match: 'bg-amber-400',
+  offline: 'bg-zinc-500',
+};
+
+function formatStatusLabel(status: PresenceStatus, matchMinutes?: number): string {
+  if (status === 'online') return 'ONLINE · READY';
+  if (status === 'in_lobby') return 'IN LOBBY';
+  if (status === 'in_match') return `IN MATCH · ${matchMinutes || 1}m`;
+  return 'OFFLINE';
+}
+
 /**
- * Flush Right-Edge Friends (1v1) & Top 5 Rail (matching Free Fire MAX's right-wall dock):
- * - Docked flush against right-0 with square edge styling, crisp 1px glass dividers, and collapse toggle
+ * Free Fire / BGMI-Style Right Friends Wing:
+ * - Tabs: FRIENDS (sorted by live status + Invite/Reserve), ADD (Search UID/Name + Recommended), REQ (Accept/Decline), TOP 5
+ * - Active 1v1 Squad banner with Ready / Waiting sync
  */
 export function ArenaRightFriendsWing({
   engine,
   invitedFriend,
   onInviteFriend,
+  onIncomingInvite,
   onNotify,
 }: ArenaRightFriendsWingProps) {
-  const [tab, setTab] = useState<'friends' | 'duelists'>('friends');
+  const [tab, setTab] = useState<'friends' | 'add' | 'requests' | 'duelists'>('friends');
   const [collapsed, setCollapsed] = useState(false);
   const [duelists, setDuelists] = useState<TopDuelistEntry[]>([]);
+  const [friends, setFriends] = useState<SocialFriendCard[]>([]);
+  const [requests, setRequests] = useState<SocialFriendCard[]>([]);
+  const [recommended, setRecommended] = useState<SocialFriendCard[]>([]);
+  const [searchQ, setSearchQ] = useState('');
   const [loaded, setLoaded] = useState(false);
+  const [sentMap, setSentMap] = useState<Record<string, boolean>>({});
+  const [reservedMap, setReservedMap] = useState<Record<string, boolean>>({});
 
+  const activeUid = engine.userId || '';
+
+  const fetchSocialGraph = useCallback(async () => {
+    try {
+      const [topRes, socRes] = await Promise.all([
+        fetch(`/api/arena/top-duelists?_t=${Date.now()}`, { cache: 'no-store' }),
+        fetch(
+          `/api/arena/friends?userId=${encodeURIComponent(activeUid)}&q=${encodeURIComponent(searchQ)}&_t=${Date.now()}`,
+          { cache: 'no-store' }
+        ),
+      ]);
+
+      const topData = topRes.ok ? await topRes.json() : null;
+      if (topData?.success && Array.isArray(topData.duelists)) {
+        setDuelists(topData.duelists.slice(0, 5));
+      }
+
+      const socData = socRes.ok ? await socRes.json() : null;
+      if (socData?.success) {
+        setFriends(Array.isArray(socData.friends) ? socData.friends : []);
+        setRequests(Array.isArray(socData.requests) ? socData.requests : []);
+        setRecommended(Array.isArray(socData.recommended) ? socData.recommended : []);
+
+        if (Array.isArray(socData.invites) && socData.invites.length > 0) {
+          onIncomingInvite?.(socData.invites[0]);
+        }
+
+        // Host sees Guest join & toggle Ready live
+        if (socData.outgoingInvite?.status === 'accepted') {
+          const out = socData.outgoingInvite as LobbyInviteEntry;
+          onInviteFriend({
+            id: out.toUserId,
+            name: out.guestName || 'Friend',
+            college: '1v1 Squad',
+            elo: out.guestElo || 1200,
+            avatarId: out.guestAvatarId || 'sentinel',
+            inviteId: out.inviteId,
+            isGuestInSquad: false,
+            ready: Boolean(out.guestReady),
+          });
+        }
+      }
+    } catch {
+    } finally {
+      setLoaded(true);
+    }
+  }, [activeUid, searchQ, onIncomingInvite, onInviteFriend]);
+
+  // Initial load + polling + ELO update listener
   useEffect(() => {
-    let active = true;
-    const fetchTopDuelists = () => {
-      fetch(`/api/arena/top-duelists?_t=${Date.now()}`, { cache: 'no-store' })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (!active) return;
-          if (data?.success && Array.isArray(data.duelists)) {
-            setDuelists(data.duelists.slice(0, 6));
+    fetchSocialGraph();
+    const poll = setInterval(fetchSocialGraph, 3500);
+    window.addEventListener('kollabrix:arena-elo-updated', fetchSocialGraph);
+    return () => {
+      clearInterval(poll);
+      window.removeEventListener('kollabrix:arena-elo-updated', fetchSocialGraph);
+    };
+  }, [fetchSocialGraph]);
+
+  // Presence Heartbeat (every 20s) + Realtime Invite Listener for signed-in users
+  useEffect(() => {
+    if (!activeUid) return;
+    const sendHeartbeat = () => {
+      fetch('/api/arena/friends', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'heartbeat',
+          userId: activeUid,
+          status: invitedFriend ? 'in_lobby' : 'online',
+          name: engine.playerName,
+          avatarId: engine.selectedAvatarId,
+          elo: engine.stats.elo,
+          college: engine.playerCollege,
+        }),
+      }).catch(() => {});
+    };
+
+    sendHeartbeat();
+    const hbTimer = setInterval(sendHeartbeat, 20000);
+
+    let channel: any = null;
+    try {
+      channel = supabase
+        .channel(`arena_social_${activeUid}`)
+        .on('broadcast', { event: 'lobby_invite' }, ({ payload }) => {
+          if (payload?.invite) {
+            onIncomingInvite?.(payload.invite);
           }
         })
-        .catch(() => {})
-        .finally(() => {
-          if (active) setLoaded(true);
-        });
-    };
+        .on('broadcast', { event: 'social_refresh' }, () => {
+          fetchSocialGraph();
+        })
+        .subscribe();
+    } catch {}
 
-    fetchTopDuelists();
-    window.addEventListener('kollabrix:arena-elo-updated', fetchTopDuelists);
     return () => {
-      active = false;
-      window.removeEventListener('kollabrix:arena-elo-updated', fetchTopDuelists);
+      clearInterval(hbTimer);
+      if (channel) {
+        try {
+          supabase.removeChannel(channel);
+        } catch {}
+      }
     };
-  }, []);
+  }, [
+    activeUid,
+    invitedFriend,
+    engine.playerName,
+    engine.selectedAvatarId,
+    engine.stats.elo,
+    engine.playerCollege,
+    onIncomingInvite,
+    fetchSocialGraph,
+  ]);
 
-  const handleQuickInvite = (d: TopDuelistEntry, idx: number) => {
-    if (invitedFriend?.id === d.userId) {
+  const handleInviteToStage = async (
+    target: { userId: string; name: string; college: string; elo: number; avatarId?: string },
+    idx: number
+  ) => {
+    if (invitedFriend?.id === target.userId) {
+      if (invitedFriend.inviteId && activeUid) {
+        fetch('/api/arena/friends', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'leave_lobby',
+            userId: activeUid,
+            inviteId: invitedFriend.inviteId,
+          }),
+        }).catch(() => {});
+      }
       onInviteFriend(null);
       return;
     }
-    const avatarId = pickAvatarForUser(d.userId, idx, d.avatarId);
+
+    const avatarId = pickAvatarForUser(target.userId, idx, target.avatarId);
+
+    // Send real invite if signed in
+    if (activeUid) {
+      try {
+        const res = await fetch('/api/arena/friends', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'send_invite',
+            userId: activeUid,
+            targetUserId: target.userId,
+            hostName: engine.playerName,
+            hostAvatarId: engine.selectedAvatarId,
+            hostElo: engine.stats.elo,
+            mode: engine.combatMode,
+            stack: engine.algoLanguage,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data?.invite) {
+          try {
+            const ch = supabase.channel(`arena_social_${target.userId}`);
+            ch.subscribe((s) => {
+              if (s === 'SUBSCRIBED') {
+                ch.send({
+                  type: 'broadcast',
+                  event: 'lobby_invite',
+                  payload: { invite: data.invite },
+                });
+                setTimeout(() => supabase.removeChannel(ch), 1500);
+              }
+            });
+          } catch {}
+        }
+      } catch {}
+    }
+
+    // Also place partner on stage immediately for instant 1v1 visual + shareable invite link
     onInviteFriend({
-      id: d.userId,
-      name: d.name,
-      college: d.college,
-      elo: d.elo,
+      id: target.userId,
+      name: target.name,
+      college: target.college,
+      elo: target.elo,
       avatarId,
+      ready: true,
     });
     if (typeof window !== 'undefined' && navigator.clipboard) {
       const link = `${window.location.origin}/arena?invite=${encodeURIComponent(engine.playerName)}&model=${encodeURIComponent(engine.selectedAvatarId)}`;
       navigator.clipboard.writeText(link).catch(() => {});
     }
-    onNotify?.(`⚡ ${d.name} joined your 1v1 Stage! Hit DEPLOY / PLAY to battle.`);
+    onNotify?.(`⚡ Invited ${target.name} to your 1v1 Stage! Hit DEPLOY / PLAY to battle.`);
+  };
+
+  const handleReserveFriend = async (target: SocialFriendCard) => {
+    setReservedMap((prev) => ({ ...prev, [target.userId]: true }));
+    if (activeUid) {
+      fetch('/api/arena/friends', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reserve_friend',
+          userId: activeUid,
+          targetUserId: target.userId,
+          fromName: engine.playerName,
+        }),
+      }).catch(() => {});
+    }
+    onNotify?.(`🔔 Reserved ${target.name} — they'll be notified when their match ends.`);
+  };
+
+  const handleAddFriend = async (target: SocialFriendCard) => {
+    if (!activeUid) {
+      engine.openAuthForArena();
+      return;
+    }
+    setSentMap((prev) => ({ ...prev, [target.userId]: true }));
+    await fetch('/api/arena/friends', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'send_request',
+        userId: activeUid,
+        targetUserId: target.userId,
+      }),
+    }).catch(() => {});
+    onNotify?.(`✓ Friend request sent to ${target.name}`);
+  };
+
+  const handleRespondRequest = async (fromUserId: string, accept: boolean) => {
+    if (!activeUid) return;
+    setRequests((prev) => prev.filter((r) => r.userId !== fromUserId));
+    await fetch('/api/arena/friends', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: accept ? 'accept_request' : 'decline_request',
+        userId: activeUid,
+        fromUserId,
+      }),
+    }).catch(() => {});
+    fetchSocialGraph();
+  };
+
+  const handleToggleGuestReady = async () => {
+    if (!invitedFriend?.inviteId || !activeUid) return;
+    const nextReady = !invitedFriend.ready;
+    onInviteFriend({ ...invitedFriend, ready: nextReady });
+    await fetch('/api/arena/friends', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'set_ready',
+        userId: activeUid,
+        inviteId: invitedFriend.inviteId,
+        ready: nextReady,
+      }),
+    }).catch(() => {});
   };
 
   if (collapsed) {
@@ -122,43 +376,85 @@ export function ArenaRightFriendsWing({
     );
   }
 
+  // Fallback for guests or users with 0 added friends yet: show live contenders with status so 1v1 preview works out of the box
+  const displayFriends: SocialFriendCard[] =
+    friends.length > 0
+      ? friends
+      : duelists.map((d, i) => ({
+          userId: d.userId,
+          name: d.name,
+          college: d.college,
+          elo: d.elo,
+          avatarId: pickAvatarForUser(d.userId, i, d.avatarId),
+          status: i === 1 ? 'in_match' : 'online',
+          matchMinutes: i === 1 ? 4 : 0,
+        }));
+
   return (
-    <aside className="hidden lg:flex flex-col w-[248px] xl:w-[268px] shrink-0 relative z-20 pointer-events-auto">
+    <aside className="hidden lg:flex flex-col w-[262px] xl:w-[278px] shrink-0 relative z-20 pointer-events-auto">
       <div
         style={{
           transform: 'perspective(1000px) rotateY(-7deg)',
           transformOrigin: 'right center',
         }}
-        className="relative bg-[#07050E]/76 border-y border-l border-white/15 backdrop-blur-2xl shadow-[-12px_20px_50px_rgba(0,0,0,0.85)] overflow-hidden"
+        className="relative bg-[#07050E]/78 border-y border-l border-white/15 backdrop-blur-2xl shadow-[-12px_20px_50px_rgba(0,0,0,0.85)] overflow-hidden"
       >
         <div className="absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-cyan-400 via-violet-400 to-fuchsia-500" />
 
-        {/* Header: Tabs + Collapse */}
-        <div className="flex items-center justify-between gap-1 px-2.5 py-2 border-b border-white/12">
-          <div className="flex items-center gap-1 bg-white/[0.04] p-0.5 border border-white/10 flex-1">
+        {/* Header: 4 Compact Tabs + Collapse */}
+        <div className="flex items-center justify-between gap-1 px-2 py-2 border-b border-white/12">
+          <div className="flex items-center gap-0.5 bg-white/[0.04] p-0.5 border border-white/10 flex-1">
             <button
               type="button"
               onClick={() => setTab('friends')}
-              className={`flex-1 py-1 px-2 font-mono text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1 transition-all cursor-pointer ${
+              className={`flex-1 py-1 px-1.5 font-mono text-[8.5px] font-black uppercase tracking-wider flex items-center justify-center gap-1 transition-all cursor-pointer ${
                 tab === 'friends'
                   ? 'bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/40'
                   : 'text-zinc-400 hover:text-white'
               }`}
             >
-              <Users className="w-3 h-3" />
+              <Users className="w-2.5 h-2.5" />
               <span>FRIENDS</span>
             </button>
             <button
               type="button"
+              onClick={() => setTab('add')}
+              className={`flex-1 py-1 px-1.5 font-mono text-[8.5px] font-black uppercase tracking-wider flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                tab === 'add'
+                  ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/40'
+                  : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              <UserPlus className="w-2.5 h-2.5" />
+              <span>ADD</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('requests')}
+              className={`relative flex-1 py-1 px-1.5 font-mono text-[8.5px] font-black uppercase tracking-wider flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                tab === 'requests'
+                  ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/40'
+                  : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              <span>REQ</span>
+              {requests.length > 0 && (
+                <span className="px-1 bg-rose-500 text-white text-[7px] font-black leading-tight">
+                  {requests.length}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
               onClick={() => setTab('duelists')}
-              className={`flex-1 py-1 px-2 font-mono text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1 transition-all cursor-pointer ${
+              title="Top 5 Duelists"
+              className={`py-1 px-1.5 font-mono text-[8.5px] font-black flex items-center justify-center transition-all cursor-pointer ${
                 tab === 'duelists'
                   ? 'bg-amber-500/20 text-amber-200 border border-amber-400/35'
                   : 'text-zinc-400 hover:text-white'
               }`}
             >
               <Trophy className="w-3 h-3" />
-              <span>TOP 5</span>
             </button>
           </div>
           <button
@@ -181,56 +477,252 @@ export function ArenaRightFriendsWing({
                 <p className="font-mono text-[10px] font-black text-white truncate">
                   1V1: {invitedFriend.name}
                 </p>
-                <p className="font-mono text-[8px] text-emerald-300 uppercase">
-                  ON STAGE · READY
+                <p
+                  className={`font-mono text-[8px] uppercase ${
+                    invitedFriend.ready !== false ? 'text-emerald-300' : 'text-amber-300'
+                  }`}
+                >
+                  {invitedFriend.ready !== false ? 'ON STAGE · READY' : 'ON STAGE · WAITING'}
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => onInviteFriend(null)}
-              title="Leave Duo Stage"
-              className="w-5 h-5 bg-black/40 hover:bg-rose-950/70 flex items-center justify-center text-zinc-300 hover:text-rose-300 cursor-pointer shrink-0"
-            >
-              <X className="w-3 h-3" />
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              {invitedFriend.isGuestInSquad && (
+                <button
+                  type="button"
+                  onClick={handleToggleGuestReady}
+                  className={`px-2 py-0.5 font-mono text-[8px] font-black border cursor-pointer ${
+                    invitedFriend.ready
+                      ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                      : 'bg-amber-500/25 border-amber-400 text-amber-200'
+                  }`}
+                >
+                  {invitedFriend.ready ? 'READY ✓' : 'READY'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => handleInviteToStage({ userId: invitedFriend.id, name: invitedFriend.name, college: invitedFriend.college, elo: invitedFriend.elo }, 0)}
+                title="Leave Duo Stage"
+                className="w-5 h-5 bg-black/40 hover:bg-rose-950/70 flex items-center justify-center text-zinc-300 hover:text-rose-300 cursor-pointer shrink-0"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
           </div>
         )}
 
-        {/* List Rows */}
-        <div className="divide-y divide-white/[0.08]">
-          {!loaded ? (
-            Array.from({ length: 5 }).map((_, idx) => (
-              <div key={idx} className="h-12 bg-white/[0.02] animate-pulse" />
-            ))
-          ) : duelists.length === 0 ? (
-            <p className="text-[11px] font-mono text-zinc-400 py-4 text-center">
-              No online contenders yet.
-            </p>
-          ) : (
-            duelists.slice(0, 5).map((b, i) => {
-              const avId = pickAvatarForUser(b.userId, i, b.avatarId);
-              const isJoined = invitedFriend?.id === b.userId;
-              const isBusy = i === 1 && !isJoined;
-
-              return (
-                <div
-                  key={b.userId}
-                  className={`flex items-center justify-between gap-2 px-3 py-2.5 transition-colors ${
-                    isJoined ? 'bg-fuchsia-500/15' : 'hover:bg-white/[0.05]'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    {tab === 'friends' ? (
+        {/* TAB 1: MY FRIENDS */}
+        {tab === 'friends' && (
+          <div className="divide-y divide-white/[0.08] max-h-[290px] overflow-y-auto">
+            {!loaded ? (
+              Array.from({ length: 5 }).map((_, idx) => (
+                <div key={idx} className="h-12 bg-white/[0.02] animate-pulse" />
+              ))
+            ) : displayFriends.length === 0 ? (
+              <p className="text-[11px] font-mono text-zinc-400 py-5 text-center">
+                No friends yet. Open ADD to find players!
+              </p>
+            ) : (
+              displayFriends.slice(0, 6).map((b, i) => {
+                const isJoined = invitedFriend?.id === b.userId;
+                const isReserved = Boolean(reservedMap[b.userId]);
+                return (
+                  <div
+                    key={b.userId}
+                    className={`flex items-center justify-between gap-2 px-3 py-2.5 transition-colors ${
+                      isJoined ? 'bg-fuchsia-500/15' : 'hover:bg-white/[0.05]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
                       <div className="relative w-8 h-8 border border-white/15 bg-[#120D22] overflow-hidden shrink-0">
-                        <ModelAvatar avatarId={avId} alt={b.name} />
+                        <ModelAvatar avatarId={b.avatarId} alt={b.name} />
                         <span
                           className={`absolute -bottom-0.5 -right-0.5 w-2 h-2 border border-[#07050E] ${
-                            isBusy ? 'bg-amber-400' : 'bg-emerald-400'
+                            STATUS_DOT[b.status]
                           }`}
                         />
                       </div>
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold text-white truncate">{b.name}</p>
+                        <p className="text-[8.5px] font-mono text-zinc-400 truncate flex items-center gap-1">
+                          <span className="text-cyan-300 font-bold">{b.elo}</span>
+                          <span>·</span>
+                          <span
+                            className={
+                              b.status === 'online'
+                                ? 'text-emerald-300'
+                                : b.status === 'in_match'
+                                  ? 'text-amber-300'
+                                  : 'text-zinc-400'
+                            }
+                          >
+                            {formatStatusLabel(b.status, b.matchMinutes)}
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+
+                    {b.status === 'in_match' ? (
+                      <button
+                        type="button"
+                        onClick={() => handleReserveFriend(b)}
+                        title="Reserve / Notify when match ends"
+                        className={`w-7 h-7 border flex items-center justify-center transition-all cursor-pointer shrink-0 ${
+                          isReserved
+                            ? 'bg-amber-500/25 border-amber-400 text-amber-200'
+                            : 'bg-amber-500/10 hover:bg-amber-500/25 border-amber-400/35 text-amber-300'
+                        }`}
+                      >
+                        <BellRing className="w-3.5 h-3.5" />
+                      </button>
                     ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleInviteToStage(b, i)}
+                        disabled={b.status === 'offline' && friends.length > 0}
+                        title={
+                          isJoined
+                            ? 'Remove from 1v1 Stage'
+                            : `Invite ${b.name} to 1v1 Stage`
+                        }
+                        className={`w-7 h-7 border flex items-center justify-center transition-all cursor-pointer shrink-0 disabled:opacity-35 disabled:cursor-not-allowed ${
+                          isJoined
+                            ? 'bg-fuchsia-500/25 border-fuchsia-400 text-fuchsia-200'
+                            : 'bg-cyan-500/12 hover:bg-cyan-500/25 border-cyan-400/35 text-cyan-300 hover:scale-105'
+                        }`}
+                      >
+                        {isJoined ? <Swords className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                      </button>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+
+        {/* TAB 2: ADD FRIENDS (UID / Name Search + Recommended) */}
+        {tab === 'add' && (
+          <div className="p-2.5 space-y-2">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQ}
+                onChange={(e) => setSearchQ(e.target.value)}
+                placeholder="Search UID or Name..."
+                className="w-full pl-8 pr-2.5 py-1.5 bg-white/[0.05] border border-white/15 focus:border-cyan-400/60 outline-none font-mono text-[10px] text-white placeholder:text-zinc-500"
+              />
+            </div>
+            <div className="divide-y divide-white/[0.08] max-h-[240px] overflow-y-auto">
+              {recommended.length === 0 ? (
+                <p className="text-[10px] font-mono text-zinc-400 py-4 text-center">
+                  No matching players found.
+                </p>
+              ) : (
+                recommended.slice(0, 6).map((c) => {
+                  const isSent = c.pendingOutgoing || sentMap[c.userId];
+                  return (
+                    <div
+                      key={c.userId}
+                      className="flex items-center justify-between gap-2 py-2 hover:bg-white/[0.03]"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="w-7 h-7 border border-white/15 bg-[#120D22] overflow-hidden shrink-0">
+                          <ModelAvatar avatarId={c.avatarId} alt={c.name} />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[10.5px] font-bold text-white truncate">{c.name}</p>
+                          <p className="text-[8.5px] font-mono text-zinc-400 truncate">
+                            <span className="text-cyan-300 font-bold">{c.elo}</span> · {c.college}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isSent}
+                        onClick={() => handleAddFriend(c)}
+                        className={`px-2 py-1 border font-mono text-[8.5px] font-black cursor-pointer shrink-0 ${
+                          isSent
+                            ? 'bg-white/[0.04] border-white/10 text-zinc-400 cursor-default'
+                            : 'bg-cyan-500/15 hover:bg-cyan-500/30 border-cyan-400/45 text-cyan-200'
+                        }`}
+                      >
+                        {isSent ? 'SENT' : '+ ADD'}
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: FRIEND REQUESTS */}
+        {tab === 'requests' && (
+          <div className="divide-y divide-white/[0.08] max-h-[280px] overflow-y-auto">
+            {requests.length === 0 ? (
+              <p className="text-[10.5px] font-mono text-zinc-400 py-6 text-center">
+                No pending friend requests.
+              </p>
+            ) : (
+              requests.map((req) => (
+                <div key={req.userId} className="flex items-center justify-between gap-2 px-3 py-2.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-8 h-8 border border-white/15 bg-[#120D22] overflow-hidden shrink-0">
+                      <ModelAvatar avatarId={req.avatarId} alt={req.name} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold text-white truncate">{req.name}</p>
+                      <p className="text-[8.5px] font-mono text-zinc-400 truncate">
+                        <span className="text-cyan-300 font-bold">{req.elo}</span> · {req.college}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleRespondRequest(req.userId, true)}
+                      title="Accept"
+                      className="w-6 h-6 bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-300 flex items-center justify-center cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRespondRequest(req.userId, false)}
+                      title="Decline"
+                      className="w-6 h-6 bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/40 text-rose-300 flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: TOP 5 LEADERBOARD */}
+        {tab === 'duelists' && (
+          <div className="divide-y divide-white/[0.08]">
+            {duelists.length === 0 ? (
+              <p className="text-[11px] font-mono text-zinc-400 py-4 text-center">
+                No ranked contenders yet.
+              </p>
+            ) : (
+              duelists.slice(0, 5).map((b, i) => {
+                const avId = pickAvatarForUser(b.userId, i, b.avatarId);
+                const isJoined = invitedFriend?.id === b.userId;
+                return (
+                  <div
+                    key={b.userId}
+                    className={`flex items-center justify-between gap-2 px-3 py-2.5 transition-colors ${
+                      isJoined ? 'bg-fuchsia-500/15' : 'hover:bg-white/[0.05]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
                       <span
                         className={`w-6 h-6 flex items-center justify-center text-[10px] font-mono font-black shrink-0 ${
                           i === 0
@@ -242,35 +734,36 @@ export function ArenaRightFriendsWing({
                       >
                         {i + 1}
                       </span>
-                    )}
-
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-bold text-white truncate">{b.name}</p>
-                      <p className="text-[9px] font-mono text-zinc-400 truncate flex items-center gap-1">
-                        <span className="text-cyan-300 font-bold">{b.elo}</span>
-                        <span>·</span>
-                        <span>{tab === 'friends' ? (isBusy ? 'IN DUEL' : 'READY') : b.college}</span>
-                      </p>
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold text-white truncate">{b.name}</p>
+                        <p className="text-[9px] font-mono text-zinc-400 truncate">
+                          <span className="text-cyan-300 font-bold">{b.elo}</span> · {b.college}
+                        </p>
+                      </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleInviteToStage(
+                          { userId: b.userId, name: b.name, college: b.college, elo: b.elo, avatarId: avId },
+                          i
+                        )
+                      }
+                      title={isJoined ? 'Remove from 1v1 Stage' : `Challenge ${b.name}`}
+                      className={`w-7 h-7 border flex items-center justify-center transition-all cursor-pointer shrink-0 ${
+                        isJoined
+                          ? 'bg-fuchsia-500/25 border-fuchsia-400 text-fuchsia-200'
+                          : 'bg-cyan-500/12 hover:bg-cyan-500/25 border-cyan-400/35 text-cyan-300'
+                      }`}
+                    >
+                      <Swords className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleQuickInvite(b, i)}
-                    title={isJoined ? 'Remove from 1v1 Stage' : `Invite ${b.name} onto your 1v1 Stage`}
-                    className={`w-7 h-7 border flex items-center justify-center transition-all cursor-pointer shrink-0 ${
-                      isJoined
-                        ? 'bg-fuchsia-500/25 border-fuchsia-400 text-fuchsia-200'
-                        : 'bg-cyan-500/12 hover:bg-cyan-500/25 border-cyan-400/35 text-cyan-300 hover:scale-105'
-                    }`}
-                  >
-                    <Swords className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              );
-            })
-          )}
-        </div>
+                );
+              })
+            )}
+          </div>
+        )}
       </div>
     </aside>
   );

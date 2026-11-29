@@ -6,6 +6,9 @@ import { ArenaIdentitySetupModal } from './ArenaIdentitySetupModal';
 import { Arena3DHangarWorld } from './Arena3DHangarWorld';
 import { ArenaLeftOpsRail } from './ArenaLeftOpsRail';
 import { ArenaRightFriendsWing, InvitedFriendStage } from './ArenaRightFriendsWing';
+import { ArenaInvitePopup } from './ArenaInvitePopup';
+import type { LobbyInviteEntry } from '@/app/api/arena/friends/route';
+import { supabase } from '@/lib/supabase/client';
 import { ArenaMatchPortalModal } from './ArenaMatchPortalModal';
 import { ArenaTopHudBar } from './ArenaTopHudBar';
 import { ArenaBottomDock } from './ArenaBottomDock';
@@ -27,6 +30,7 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
   const [showMatchPortal, setShowMatchPortal] = useState(false);
   const [matchConfigured] = useState(false);
   const [invitedFriend, setInvitedFriend] = useState<InvitedFriendStage | null>(null);
+  const [incomingInvite, setIncomingInvite] = useState<LobbyInviteEntry | null>(null);
   const [stageNotice, setStageNotice] = useState<string | null>(null);
 
   const needsFirstSetup = !engine.hasCompletedIdentitySetup;
@@ -130,9 +134,69 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
           engine={engine}
           invitedFriend={invitedFriend}
           onInviteFriend={setInvitedFriend}
+          onIncomingInvite={setIncomingInvite}
           onNotify={setStageNotice}
         />
       </main>
+
+      {incomingInvite && (
+        <ArenaInvitePopup
+          invite={incomingInvite}
+          onAccept={async (inv) => {
+            setIncomingInvite(null);
+            if (engine.userId) {
+              await fetch('/api/arena/friends', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  action: 'respond_invite',
+                  userId: engine.userId,
+                  inviteId: inv.inviteId,
+                  accept: true,
+                  guestName: engine.playerName,
+                  guestAvatarId: engine.selectedAvatarId,
+                  guestElo: engine.stats.elo,
+                }),
+              }).catch(() => {});
+              try {
+                const ch = supabase.channel(`arena_social_${inv.fromUserId}`);
+                ch.subscribe((s) => {
+                  if (s === 'SUBSCRIBED') {
+                    ch.send({ type: 'broadcast', event: 'social_refresh', payload: {} });
+                    setTimeout(() => supabase.removeChannel(ch), 1500);
+                  }
+                });
+              } catch {}
+            }
+            setInvitedFriend({
+              id: inv.fromUserId,
+              name: inv.fromName,
+              college: '1v1 Squad',
+              elo: inv.fromElo,
+              avatarId: inv.fromAvatarId,
+              inviteId: inv.inviteId,
+              isGuestInSquad: true,
+              ready: false,
+            });
+            setStageNotice(`⚡ Joined ${inv.fromName}'s 1v1 Lobby! Tap READY on the right panel.`);
+          }}
+          onDecline={async (inv) => {
+            setIncomingInvite(null);
+            if (engine.userId) {
+              fetch('/api/arena/friends', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  action: 'respond_invite',
+                  userId: engine.userId,
+                  inviteId: inv.inviteId,
+                  accept: false,
+                }),
+              }).catch(() => {});
+            }
+          }}
+        />
+      )}
 
       {/* #4 & #5 BOTTOM DOCKS: Left Feed/Loadout + Right Mode Pod/Deploy CTA */}
       <ArenaBottomDock
