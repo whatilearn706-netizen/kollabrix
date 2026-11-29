@@ -10,11 +10,11 @@ import {
 } from './arenaTypes';
 
 export const MODEL_AVATAR_IMAGES: Record<string, string> = {
-  walker: '/models/avatars/walker.png',
-  ronin: '/models/avatars/ronin.png',
-  sentinel: '/models/avatars/sentinel.png',
-  coder: '/models/avatars/coder.png',
-  architect: '/models/avatars/architect.png',
+  walker: '/models/avatars/phantom-v2.png',
+  ronin: '/models/avatars/eclipse-v2.png',
+  sentinel: '/models/avatars/vanguard-v2.png',
+  coder: '/models/avatars/cipher-v2.png',
+  architect: '/models/avatars/pulse-v2.png',
 };
 
 export function ModelAvatar({
