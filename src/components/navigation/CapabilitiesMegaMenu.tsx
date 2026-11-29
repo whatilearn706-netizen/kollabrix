@@ -559,9 +559,6 @@ export function CapabilitiesMegaMenu({ isNavbarDark }: { isNavbarDark: boolean }
                           <Icon className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                           <span className="min-w-0">
                             <span className="block truncate">{item.label}</span>
-                            <span className="block text-[10px] font-normal text-zinc-400 truncate">
-                              {item.subtitle}
-                            </span>
                           </span>
                         </span>
                         {item.live && (
@@ -608,9 +605,6 @@ export function CapabilitiesMegaMenu({ isNavbarDark }: { isNavbarDark: boolean }
                           <Icon className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                           <span className="min-w-0">
                             <span className="block truncate">{item.label}</span>
-                            <span className="block text-[10px] font-normal text-zinc-400 truncate">
-                              {item.subtitle}
-                            </span>
                           </span>
                         </span>
                         {item.live && (
