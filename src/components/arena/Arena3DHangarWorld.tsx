@@ -401,7 +401,7 @@ export function Arena3DHangarWorld({
         new THREE.Vector2(width, height),
         0.38, // crisp neon strength without washing out faces
         0.52, // smooth halo spread
-        0.82  // selective threshold: only HDR emissive portal, pedestal & cyber joints bloom
+        0.90  // selective threshold: only HDR emissive portal rim, pedestal & cyber joints bloom
       );
       composer.addPass(bloomPass);
 
@@ -795,18 +795,20 @@ export function Arena3DHangarWorld({
                     float rays = pow(0.5 + 0.5 * sin(angle * 10.0 + plasma * 5.5 - uTime * 2.2), 3.0);
                     float fineRays = pow(0.5 + 0.5 * cos(angle * 22.0 - r * 8.0 + uTime * 1.6), 4.0);
 
-                    float core = exp(-r * 3.1) * 1.15;
+                    float core = exp(-r * 3.6) * 0.42;
+                    float eyeDim = mix(0.62, 1.0, smoothstep(0.0, 0.28, r));
                     float midSwirl = smoothstep(0.98, 0.12, r) * (0.28 + 0.72 * plasma);
                     float rimGlow = smoothstep(0.76, 0.99, r) * smoothstep(1.0, 0.92, r) * 1.2;
 
-                    vec3 crimson = vec3(1.1, 0.14, 0.45);
+                    vec3 crimson = vec3(1.05, 0.14, 0.45);
                     vec3 violet = vec3(0.55, 0.18, 0.95);
                     vec3 cyanHot = vec3(0.25, 0.88, 1.15);
 
                     vec3 col = mix(violet, crimson, clamp(plasma * 1.25, 0.0, 1.0));
-                    col += crimson * rays * (1.0 - r * 0.65) * 0.85;
-                    col += cyanHot * fineRays * (0.35 + 0.65 * r) * 0.4;
-                    col += mix(crimson, vec3(1.2, 0.82, 0.95), 0.55) * core;
+                    col += crimson * rays * (1.0 - r * 0.65) * 0.78;
+                    col += cyanHot * fineRays * (0.35 + 0.65 * r) * 0.36;
+                    col += mix(crimson, vec3(1.05, 0.65, 0.85), 0.22) * core;
+                    col *= eyeDim;
                     col += mix(crimson, cyanHot, 0.35) * rimGlow;
 
                     float alpha = clamp(core * 0.85 + midSwirl * 0.52 + rays * 0.25 * (1.0 - r) + rimGlow * 0.78, 0.0, 0.94);
