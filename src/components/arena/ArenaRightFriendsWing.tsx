@@ -408,6 +408,40 @@ export function ArenaRightFriendsWing({
     }).catch(() => {});
   };
 
+  const handleRemoveMemberFromStage = async () => {
+    if (!invitedFriend) return;
+    const partnerId = invitedFriend.id;
+    const invId = invitedFriend.inviteId;
+    setPendingInviteTo(null);
+    onInviteFriend(null);
+
+    if (activeUid) {
+      await fetch('/api/arena/friends', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'leave_lobby',
+          userId: activeUid,
+          inviteId: invId,
+          partnerUserId: partnerId,
+        }),
+      }).catch(() => {});
+      try {
+        const ch = supabase.channel(`arena_social_${partnerId}`);
+        ch.subscribe((s) => {
+          if (s === 'SUBSCRIBED') {
+            ch.send({
+              type: 'broadcast',
+              event: 'lobby_left',
+              payload: { fromUserId: activeUid },
+            });
+            setTimeout(() => supabase.removeChannel(ch), 1500);
+          }
+        });
+      } catch {}
+    }
+  };
+
   if (collapsed) {
     return (
       <aside className="hidden lg:flex items-center relative z-20 pointer-events-auto">
@@ -509,8 +543,8 @@ export function ArenaRightFriendsWing({
           </button>
         </div>
 
-        {/* Active Stage Partner Banner */}
-        {invitedFriend && (
+        {/* Active Stage Partner Banner — visible ONLY to Squad Leader */}
+        {invitedFriend && !invitedFriend.isGuestInSquad && (
           <div className="px-3 py-2 bg-gradient-to-r from-fuchsia-500/20 via-violet-500/12 to-transparent border-b border-fuchsia-400/35 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <UserCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -518,38 +552,19 @@ export function ArenaRightFriendsWing({
                 <p className="font-mono text-[10px] font-black text-white truncate">
                   1V1: {invitedFriend.name}
                 </p>
-                <p
-                  className={`font-mono text-[8px] uppercase ${
-                    invitedFriend.ready !== false ? 'text-emerald-300' : 'text-amber-300'
-                  }`}
-                >
-                  {invitedFriend.ready !== false ? 'ON STAGE · READY' : 'ON STAGE · WAITING'}
+                <p className="font-mono text-[8px] uppercase text-emerald-300">
+                  ON STAGE · LEADER VIEW
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-1 shrink-0">
-              {invitedFriend.isGuestInSquad && (
-                <button
-                  type="button"
-                  onClick={handleToggleGuestReady}
-                  className={`px-2 py-0.5 font-mono text-[8px] font-black border cursor-pointer ${
-                    invitedFriend.ready
-                      ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
-                      : 'bg-amber-500/25 border-amber-400 text-amber-200'
-                  }`}
-                >
-                  {invitedFriend.ready ? 'READY ✓' : 'READY'}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => handleInviteToStage({ userId: invitedFriend.id, name: invitedFriend.name, college: invitedFriend.college, elo: invitedFriend.elo }, 0)}
-                title="Leave Duo Stage"
-                className="w-5 h-5 bg-black/40 hover:bg-rose-950/70 flex items-center justify-center text-zinc-300 hover:text-rose-300 cursor-pointer shrink-0"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleRemoveMemberFromStage}
+              title={`Remove ${invitedFriend.name} from 1v1 Stage`}
+              className="w-6 h-6 bg-black/40 hover:bg-rose-950/70 flex items-center justify-center text-zinc-300 hover:text-rose-300 cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
         )}
 
