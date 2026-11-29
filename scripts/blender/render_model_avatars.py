@@ -69,11 +69,27 @@ for avatar_id, glb_path, rim_color, frame_idx in MODELS:
                             if "Joint" in obj.name:
                                 bsdf.inputs["Base Color"].default_value = (0.08, 0.78, 0.95, 1.0)
                                 bsdf.inputs["Emission Color"].default_value = (0.08, 0.78, 0.95, 1.0)
-                                bsdf.inputs["Emission Strength"].default_value = 1.4
+                                bsdf.inputs["Emission Strength"].default_value = 1.6
                             else:
-                                bsdf.inputs["Base Color"].default_value = (0.04, 0.05, 0.09, 1.0)
-                                bsdf.inputs["Metallic"].default_value = 0.75
-                                bsdf.inputs["Roughness"].default_value = 0.25
+                                bsdf.inputs["Base Color"].default_value = (0.035, 0.05, 0.095, 1.0)
+                                bsdf.inputs["Metallic"].default_value = 0.85
+                                bsdf.inputs["Roughness"].default_value = 0.22
+
+    # Match DRUNK STALKER upgraded stage shader (Obsidian-Chrome Cyber Synth + Emerald glow)
+    if avatar_id == "coder":
+        for obj in bpy.context.scene.objects:
+            if obj.type == 'MESH':
+                mat = bpy.data.materials.new(name="EmeraldCyberSynth")
+                mat.use_nodes = True
+                bsdf = mat.node_tree.nodes.get("Principled BSDF")
+                if bsdf:
+                    bsdf.inputs["Base Color"].default_value = (0.025, 0.055, 0.05, 1.0)
+                    bsdf.inputs["Metallic"].default_value = 0.88
+                    bsdf.inputs["Roughness"].default_value = 0.18
+                    bsdf.inputs["Emission Color"].default_value = (0.06, 0.75, 0.48, 1.0)
+                    bsdf.inputs["Emission Strength"].default_value = 0.04
+                obj.data.materials.clear()
+                obj.data.materials.append(mat)
 
     # Compute world-space bounding box of all meshes at this frame
     depsgraph = bpy.context.evaluated_depsgraph_get()
