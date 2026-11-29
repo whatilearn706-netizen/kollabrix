@@ -100,6 +100,7 @@ export function ArenaRightFriendsWing({
   const [searchQ, setSearchQ] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [sentMap, setSentMap] = useState<Record<string, boolean>>({});
+  const [pendingInviteTo, setPendingInviteTo] = useState<string | null>(null);
   const [reservedMap, setReservedMap] = useState<Record<string, boolean>>({});
 
   const activeUid = engine.userId || '';
@@ -129,8 +130,9 @@ export function ArenaRightFriendsWing({
           onIncomingInvite?.(socData.invites[0]);
         }
 
-        // Host sees Guest join & toggle Ready live
+        // Host sees Guest join & toggle Ready live ONLY after Guest accepts
         if (socData.outgoingInvite?.status === 'accepted') {
+          setPendingInviteTo(null);
           const out = socData.outgoingInvite as LobbyInviteEntry;
           onInviteFriend({
             id: out.toUserId,
@@ -142,15 +144,19 @@ export function ArenaRightFriendsWing({
             isGuestInSquad: false,
             ready: Boolean(out.guestReady),
           });
-        } else if (
-          activeUid &&
-          !socData.outgoingInvite &&
-          !socData.joinedInvite &&
-          invitedFriend &&
-          !invitedFriend.id.startsWith('invite-')
-        ) {
-          // Partner left or removed the duo squad — clear stage on both screens
-          onInviteFriend(null);
+        } else if (socData.outgoingInvite?.status === 'pending') {
+          setPendingInviteTo(socData.outgoingInvite.toUserId);
+        } else {
+          setPendingInviteTo(null);
+          if (
+            activeUid &&
+            !socData.joinedInvite &&
+            invitedFriend &&
+            !invitedFriend.id.startsWith('invite-')
+          ) {
+            // Partner left, declined, or invite expired — clear stage on both screens
+            onInviteFriend(null);
+          }
         }
 
         // If Friend (Guest) was pulled into Host's active battle room, auto-enter that room
@@ -212,7 +218,16 @@ export function ArenaRightFriendsWing({
           }
         })
         .on('broadcast', { event: 'lobby_left' }, () => {
+          setPendingInviteTo(null);
           onInviteFriend(null);
+          fetchSocialGraph();
+        })
+        .on('broadcast', { event: 'invite_declined' }, ({ payload }) => {
+          setPendingInviteTo(null);
+          onInviteFriend(null);
+          if (payload?.fromName) {
+            onNotify?.(`✕ ${payload.fromName} declined your 1v1 invite.`);
+          }
           fetchSocialGraph();
         })
         .on('broadcast', { event: 'social_refresh' }, () => {
@@ -275,10 +290,10 @@ export function ArenaRightFriendsWing({
     }
 
     const avatarId = pickAvatarForUser(target.userId, idx, target.avatarId);
-    let createdInviteId: string | undefined;
 
-    // Send real invite if signed in
+    // Send real invite if signed in — do NOT spawn them on stage until they click ACCEPT
     if (activeUid) {
+      setPendingInviteTo(target.userId);
       try {
         const res = await fetch('/api/arena/friends', {
           method: 'POST',
@@ -296,7 +311,6 @@ export function ArenaRightFriendsWing({
         });
         const data = await res.json().catch(() => ({}));
         if (data?.invite) {
-          createdInviteId = data.invite.inviteId;
           try {
             const ch = supabase.channel(`arena_social_${target.userId}`);
             ch.subscribe((s) => {
@@ -312,23 +326,20 @@ export function ArenaRightFriendsWing({
           } catch {}
         }
       } catch {}
+      onNotify?.(`📨 Invite sent to ${target.name} — waiting for them to accept...`);
+      return;
     }
 
-    // Also place partner on stage immediately for instant 1v1 visual + shareable invite link
+    // Guest preview fallback (not signed in): preview partner on stage locally
     onInviteFriend({
       id: target.userId,
       name: target.name,
       college: target.college,
       elo: target.elo,
       avatarId,
-      inviteId: createdInviteId,
       ready: true,
     });
-    if (typeof window !== 'undefined' && navigator.clipboard) {
-      const link = `${window.location.origin}/arena?invite=${encodeURIComponent(engine.playerName)}&model=${encodeURIComponent(engine.selectedAvatarId)}`;
-      navigator.clipboard.writeText(link).catch(() => {});
-    }
-    onNotify?.(`⚡ Invited ${target.name} to your 1v1 Stage! Hit DEPLOY / PLAY to battle.`);
+    onNotify?.(`⚡ Previewing 1v1 Stage with ${target.name}. Sign in to invite real friends.`);
   };
 
   const handleReserveFriend = async (target: SocialFriendCard) => {
@@ -631,19 +642,29 @@ export function ArenaRightFriendsWing({
                       <button
                         type="button"
                         onClick={() => handleInviteToStage(b, i)}
-                        disabled={b.status === 'offline' && friends.length > 0}
+                        disabled={(b.status === 'offline' && friends.length > 0) || pendingInviteTo === b.userId}
                         title={
                           isJoined
                             ? 'Remove from 1v1 Stage'
-                            : `Invite ${b.name} to 1v1 Stage`
+                            : pendingInviteTo === b.userId
+                              ? `Waiting for ${b.name} to accept...`
+                              : `Invite ${b.name} to 1v1 Stage`
                         }
-                        className={`w-7 h-7 border flex items-center justify-center transition-all cursor-pointer shrink-0 disabled:opacity-35 disabled:cursor-not-allowed ${
-                          isJoined
-                            ? 'bg-fuchsia-500/25 border-fuchsia-400 text-fuchsia-200'
-                            : 'bg-cyan-500/12 hover:bg-cyan-500/25 border-cyan-400/35 text-cyan-300 hover:scale-105'
+                        className={`h-7 border flex items-center justify-center transition-all cursor-pointer shrink-0 disabled:opacity-55 disabled:cursor-not-allowed ${
+                          pendingInviteTo === b.userId
+                            ? 'px-2 bg-amber-500/20 border-amber-400/50 text-amber-200 font-mono text-[8px] font-black'
+                            : isJoined
+                              ? 'w-7 bg-fuchsia-500/25 border-fuchsia-400 text-fuchsia-200'
+                              : 'w-7 bg-cyan-500/12 hover:bg-cyan-500/25 border-cyan-400/35 text-cyan-300 hover:scale-105'
                         }`}
                       >
-                        {isJoined ? <Swords className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                        {pendingInviteTo === b.userId ? (
+                          'SENT'
+                        ) : isJoined ? (
+                          <Swords className="w-3.5 h-3.5" />
+                        ) : (
+                          <Plus className="w-3.5 h-3.5" />
+                        )}
                       </button>
                     )}
                   </div>

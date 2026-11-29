@@ -219,6 +219,19 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
                   accept: false,
                 }),
               }).catch(() => {});
+              try {
+                const ch = supabase.channel(`arena_social_${inv.fromUserId}`);
+                ch.subscribe((s) => {
+                  if (s === 'SUBSCRIBED') {
+                    ch.send({
+                      type: 'broadcast',
+                      event: 'invite_declined',
+                      payload: { fromName: engine.playerName },
+                    });
+                    setTimeout(() => supabase.removeChannel(ch), 1500);
+                  }
+                });
+              } catch {}
             }
           }}
         />
