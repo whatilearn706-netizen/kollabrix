@@ -2,80 +2,38 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'motion/react';
-import {
-  ArrowRight,
-  ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
-  Sparkles,
-  Users,
-} from 'lucide-react';
+import { motion } from 'motion/react';
+import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { FeaturedDeckCardConfig, DEFAULT_FEATURED_DECK_CARDS } from '@/types/masterControl';
+import type { RibbonProjectMembersInfo } from '@/app/api/projects/ribbon/route';
 
-// 90/10 Real Coder Discipline: uniform obsidian dark glass with 10% surgical laser accents
-const CARD_ACCENTS = [
-  {
-    laser: 'via-violet-400/80',
-    glow: 'rgba(139, 92, 246, 0.16)',
-    ambient: '#8b5cf6',
-    dot: 'bg-violet-400',
-    coordText: 'text-violet-300/90',
-  },
-  {
-    laser: 'via-sky-400/80',
-    glow: 'rgba(56, 189, 248, 0.16)',
-    ambient: '#38bdf8',
-    dot: 'bg-sky-400',
-    coordText: 'text-sky-300/90',
-  },
-  {
-    laser: 'via-emerald-400/80',
-    glow: 'rgba(52, 211, 153, 0.16)',
-    ambient: '#34d399',
-    dot: 'bg-emerald-400',
-    coordText: 'text-emerald-300/90',
-  },
-  {
-    laser: 'via-cyan-400/80',
-    glow: 'rgba(34, 211, 238, 0.16)',
-    ambient: '#22d3ee',
-    dot: 'bg-cyan-400',
-    coordText: 'text-cyan-300/90',
-  },
-  {
-    laser: 'via-amber-400/80',
-    glow: 'rgba(251, 191, 36, 0.16)',
-    ambient: '#fbbf24',
-    dot: 'bg-amber-400',
-    coordText: 'text-amber-300/90',
-  },
+const SQUAD_SCHEMATIC_COVERS = [
+  '/brand/squad-cover-1.jpg',
+  '/brand/squad-cover-2.jpg',
+  '/brand/squad-cover-3.jpg',
+  '/brand/squad-cover-4.jpg',
+  '/brand/squad-cover-5.jpg',
 ];
 
 const SYNTAX_DOTS = ['bg-amber-400', 'bg-sky-400', 'bg-emerald-400'];
 
-// Exact continuous loop durations per card:
-// Card 1 -> 2: 3 sec
-// Card 2 -> 3: 2 sec
-// Card 3 -> 4: 3 sec
-// Card 4 -> 5: 3 sec
-// Card 5 -> 1: 1 sec
-const CARD_INTERVALS_MS = [
-  3000, // 1 to 2 after 3 sec
-  2000, // 2 to 3 after 2 sec
-  3000, // 3 to 4 after 3 sec
-  3000, // 4 to 5 after 3 sec
-  1000, // 5 to 1 after 1 sec
-];
+const CARD_INTERVALS_MS = [3500, 2800, 3500, 3500, 2400];
+
+function resolveCardCover(card: FeaturedDeckCardConfig, index: number): string {
+  if (card.artImage && !card.artImage.includes('card-art-')) {
+    return card.artImage;
+  }
+  return SQUAD_SCHEMATIC_COVERS[index % SQUAD_SCHEMATIC_COVERS.length];
+}
 
 export function FloatingProjectRibbon() {
   const [cards, setCards] = useState<FeaturedDeckCardConfig[]>(DEFAULT_FEATURED_DECK_CARDS);
-  const [activeIndex, setActiveIndex] = useState<number>(0); // Start at Card 01
+  const [realMembersMap, setRealMembersMap] = useState<Record<string, RibbonProjectMembersInfo>>({});
+  const [activeIndex, setActiveIndex] = useState<number>(0);
   const [isHovered, setIsHovered] = useState<boolean>(false);
   const lastWheelTimeRef = useRef<number>(0);
   const touchStartXRef = useRef<number>(0);
 
-  // Fetch dynamic deck configuration from Admin Master Control
   useEffect(() => {
     let isMounted = true;
     fetch('/api/master-control', { cache: 'no-store' })
@@ -97,6 +55,28 @@ export function FloatingProjectRibbon() {
     };
   }, []);
 
+  // Fetch real users/members attached to each project in Supabase (zero fake avatars)
+  useEffect(() => {
+    let isMounted = true;
+    const ids = cards.map((c) => c.id).filter(Boolean).join(',');
+    const titles = cards.map((c) => c.title).filter(Boolean).join('||');
+    fetch(
+      `/api/projects/ribbon?ids=${encodeURIComponent(ids)}&titles=${encodeURIComponent(titles)}`,
+      { cache: 'no-store' }
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (isMounted && data?.success && data.byProject) {
+          setRealMembersMap(data.byProject);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
+  }, [cards]);
+
   const totalCards = cards.length;
 
   const nextCard = useCallback(() => {
@@ -111,46 +91,35 @@ export function FloatingProjectRibbon() {
     setActiveIndex((index + totalCards) % totalCards);
   };
 
-  // Continuous auto-rotation loop matching exact sequence:
-  // 1 -> 2 (20s) -> 3 (17s) -> 4 (19s) -> 5 (22s) -> 1 (18s) continuously
   useEffect(() => {
-    const duration = CARD_INTERVALS_MS[activeIndex % CARD_INTERVALS_MS.length] || 20000;
+    if (isHovered) return;
+    const duration = CARD_INTERVALS_MS[activeIndex % CARD_INTERVALS_MS.length] || 3200;
     const timer = setTimeout(() => {
       setActiveIndex((prev) => (prev + 1) % totalCards);
     }, duration);
-
     return () => clearTimeout(timer);
-  }, [activeIndex, totalCards]);
+  }, [activeIndex, totalCards, isHovered]);
 
-  // Keyboard navigation when user interacts with carousel
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!isHovered) return;
-      if (e.key === 'ArrowRight') {
-        nextCard();
-      } else if (e.key === 'ArrowLeft') {
-        prevCard();
-      }
+      if (e.key === 'ArrowRight') nextCard();
+      else if (e.key === 'ArrowLeft') prevCard();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isHovered, nextCard, prevCard]);
 
-  // Mouse wheel scroll to rotate 3D carousel smoothly
   const handleWheel = (e: React.WheelEvent) => {
     const now = Date.now();
     if (now - lastWheelTimeRef.current < 260) return;
     if (Math.abs(e.deltaX) > 20 || Math.abs(e.deltaY) > 20) {
       lastWheelTimeRef.current = now;
-      if (e.deltaX > 20 || e.deltaY > 20) {
-        nextCard();
-      } else {
-        prevCard();
-      }
+      if (e.deltaX > 20 || e.deltaY > 20) nextCard();
+      else prevCard();
     }
   };
 
-  // Touch swipe support
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartXRef.current = e.touches[0].clientX;
   };
@@ -158,78 +127,66 @@ export function FloatingProjectRibbon() {
   const handleTouchEnd = (e: React.TouchEvent) => {
     const diff = touchStartXRef.current - e.changedTouches[0].clientX;
     if (Math.abs(diff) > 40) {
-      if (diff > 0) {
-        nextCard();
-      } else {
-        prevCard();
-      }
+      if (diff > 0) nextCard();
+      else prevCard();
     }
   };
 
-  const currentAccent = CARD_ACCENTS[activeIndex % CARD_ACCENTS.length];
-
   return (
     <section
-      className="relative z-20 pt-12 pb-18 sm:pt-16 sm:pb-22 border-t border-b border-white/[0.06] bg-[#05070B] overflow-hidden select-none"
+      className="relative z-20 pt-12 pb-16 sm:pt-16 sm:pb-20 border-t border-b border-white/[0.06] bg-[#050608] overflow-hidden select-none"
       onWheel={handleWheel}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      {/* ============================================================== */}
-      {/* AMBIENT SURGICAL GLOWS (Subtle 10% Ray-Traced Atmosphere) */}
-      {/* ============================================================== */}
+      {/* Subtle Monochrome Carbon-Fiber Diagonal Weave + Obsidian Studio Glow (Image 1 Theme) */}
       <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none opacity-[0.22]"
         style={{
-          background: `radial-gradient(ellipse 70% 30% at 50% 0%, ${currentAccent.ambient}1F, transparent 75%)`,
+          backgroundImage:
+            'repeating-linear-gradient(45deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 2px, transparent 2px, transparent 8px), repeating-linear-gradient(-45deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 2px, transparent 2px, transparent 8px)',
         }}
-        className="absolute top-0 inset-x-0 h-40 pointer-events-none transition-all duration-700 blur-2xl"
       />
       <div
-        style={{
-          background: `radial-gradient(ellipse 70% 30% at 50% 100%, ${currentAccent.ambient}14, transparent 75%)`,
-        }}
-        className="absolute bottom-0 inset-x-0 h-40 pointer-events-none transition-all duration-700 blur-2xl"
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_75%_55%_at_50%_45%,rgba(255,255,255,0.045),rgba(0,0,0,0.85)_72%,#050608_100%)]"
       />
 
-      <div className="max-w-[1600px] mx-auto px-6 sm:px-10 lg:px-14 xl:px-20 relative z-10">
+      <div className="max-w-[1520px] mx-auto px-5 sm:px-10 lg:px-14 relative z-10">
         {/* Section Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 sm:mb-12">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 sm:mb-10">
           <div>
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-mono font-bold tracking-wider uppercase bg-white/[0.08] text-white border border-white/20 shadow-[0_0_12px_rgba(255,255,255,0.08)] mb-3">
-              <span className="w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)] animate-ping inline-block" />
-              <span>Live Campus Squads</span>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md text-[10.5px] font-mono font-semibold tracking-[0.14em] uppercase bg-white/[0.06] text-zinc-200 border border-white/15 mb-3">
+              <span className="w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.9)] animate-pulse" />
+              <span>LIVE CAMPUS SQUADS</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-white tracking-tight font-heading">
+            <h2 className="text-2xl sm:text-3xl md:text-[2.15rem] font-bold text-white tracking-tight font-heading">
               Active Projects Building Right Now
             </h2>
-            <p className="text-sm text-slate-400 mt-1.5 max-w-xl">
+            <p className="text-xs sm:text-sm text-zinc-400 mt-1.5 max-w-xl">
               Join active collegiate teams or recruit teammates for upcoming hackathons.
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            <Link
-              href="/explore"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-xs sm:text-sm font-semibold text-white transition-all group self-start sm:self-auto cursor-pointer"
-            >
-              <span>Explore All Projects</span>
-              <ArrowRight className="w-4 h-4 text-slate-300 group-hover:translate-x-1 transition-transform" />
-            </Link>
-          </div>
+          <Link
+            href="/explore"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/15 bg-white/[0.05] hover:bg-white/[0.11] text-xs sm:text-sm font-semibold text-white transition-all group self-start sm:self-auto cursor-pointer"
+          >
+            <span>Explore All Projects</span>
+            <ArrowRight className="w-4 h-4 text-zinc-300 group-hover:translate-x-1 transition-transform" />
+          </Link>
         </div>
 
-        {/* ============================================================== */}
-        {/* 3D REVOLVING CURVED CAROUSEL (Compact Medium Footprint) */}
-        {/* ============================================================== */}
-        <div className="relative w-full h-[455px] sm:h-[490px] flex items-center justify-center [perspective:1400px]">
-          {/* Navigation Arrows */}
+        {/* 3D Curved Monochrome Card Carousel */}
+        <div className="relative w-full h-[440px] sm:h-[470px] flex items-center justify-center [perspective:1400px]">
           <button
             type="button"
             onClick={prevCard}
             aria-label="Previous Project"
-            className="absolute left-2 sm:left-6 z-40 w-10 h-10 rounded-full bg-black/60 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center backdrop-blur-md shadow-2xl transition-all hover:scale-110 active:scale-95 cursor-pointer"
+            className="absolute left-1 sm:left-4 z-40 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/75 hover:bg-white/15 border border-white/20 text-white flex items-center justify-center backdrop-blur-md shadow-2xl transition-all hover:scale-110 active:scale-95 cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
@@ -238,27 +195,20 @@ export function FloatingProjectRibbon() {
             type="button"
             onClick={nextCard}
             aria-label="Next Project"
-            className="absolute right-2 sm:right-6 z-40 w-10 h-10 rounded-full bg-black/60 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center backdrop-blur-md shadow-2xl transition-all hover:scale-110 active:scale-95 cursor-pointer"
+            className="absolute right-1 sm:right-4 z-40 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/75 hover:bg-white/15 border border-white/20 text-white flex items-center justify-center backdrop-blur-md shadow-2xl transition-all hover:scale-110 active:scale-95 cursor-pointer"
           >
             <ChevronRight className="w-5 h-5" />
           </button>
 
-          {/* Carousel Stage */}
           <div className="relative w-full h-full flex items-center justify-center [transform-style:preserve-3d]">
             {cards.map((card, index) => {
-              // Calculate shortest circular difference from active card (-2, -1, 0, 1, 2)
               let diff = (index - activeIndex) % totalCards;
               if (diff > totalCards / 2) diff -= totalCards;
               if (diff < -totalCards / 2) diff += totalCards;
 
               const isCenter = diff === 0;
-              const isAdjacent = Math.abs(diff) === 1;
-              const isFar = Math.abs(diff) === 2;
-
-              // Hide cards beyond 2 steps away
               if (Math.abs(diff) > 2) return null;
 
-              // 3D Geometry calibrated to comfortable medium scale:
               let translateX = 0;
               let rotateY = 0;
               let scale = 1;
@@ -266,47 +216,53 @@ export function FloatingProjectRibbon() {
               let zIndex = 30;
 
               if (diff === -1) {
-                translateX = -310;
-                rotateY = 48;
-                scale = 0.90;
-                opacity = 0.85;
+                translateX = -325;
+                rotateY = 26;
+                scale = 0.89;
+                opacity = 0.84;
                 zIndex = 20;
               } else if (diff === 1) {
-                translateX = 310;
-                rotateY = -48;
-                scale = 0.90;
-                opacity = 0.85;
+                translateX = 325;
+                rotateY = -26;
+                scale = 0.89;
+                opacity = 0.84;
                 zIndex = 20;
               } else if (diff === -2) {
-                translateX = -525;
-                rotateY = 62;
+                translateX = -565;
+                rotateY = 40;
                 scale = 0.76;
-                opacity = 0.35;
+                opacity = 0.36;
                 zIndex = 10;
               } else if (diff === 2) {
-                translateX = 525;
-                rotateY = -62;
+                translateX = 565;
+                rotateY = -40;
                 scale = 0.76;
-                opacity = 0.35;
+                opacity = 0.36;
                 zIndex = 10;
               }
 
-              const accent = CARD_ACCENTS[index % CARD_ACCENTS.length];
               const slug = (card.title || 'project')
                 .toLowerCase()
                 .replace(/[^a-z0-9]+/g, '-')
                 .replace(/^-|-$/g, '')
                 .slice(0, 18);
 
+              const coverSrc = resolveCardCover(card, index);
+              const projectMemberInfo =
+                realMembersMap[card.id] ||
+                realMembersMap[(card.title || '').toLowerCase()] ||
+                null;
+              const realMembers = projectMemberInfo?.members || [];
+
               return (
                 <motion.div
                   key={card.id || card.number}
                   animate={{
                     x: translateX,
-                    rotateY: rotateY,
-                    scale: scale,
-                    opacity: opacity,
-                    zIndex: zIndex,
+                    rotateY,
+                    scale,
+                    opacity,
+                    zIndex,
                   }}
                   transition={{
                     type: 'spring',
@@ -315,128 +271,141 @@ export function FloatingProjectRibbon() {
                     mass: 0.8,
                   }}
                   onClick={() => {
-                    if (!isCenter) {
-                      goToCard(index);
-                    }
+                    if (!isCenter) goToCard(index);
                   }}
-                  onMouseMove={(e) => {
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
-                    e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
-                  }}
-                  className={`group/card absolute w-[295px] sm:w-[335px] md:w-[365px] h-[415px] sm:h-[450px] rounded-[22px] overflow-hidden cursor-pointer select-none [transform-style:preserve-3d] will-change-transform ${
-                    isCenter ? 'p-[2px] bg-white/20 pointer-events-auto' : 'pointer-events-auto hover:opacity-95'
+                  className={`group/card absolute w-[300px] sm:w-[345px] md:w-[368px] h-[405px] sm:h-[430px] rounded-[20px] overflow-hidden cursor-pointer select-none [transform-style:preserve-3d] will-change-transform ${
+                    isCenter
+                      ? 'border-[1.5px] border-white/65 shadow-[0_24px_65px_rgba(0,0,0,0.95),0_0_28px_rgba(255,255,255,0.16)]'
+                      : 'border border-white/15 shadow-[0_20px_45px_rgba(0,0,0,0.9)] hover:border-white/30'
                   }`}
-                  style={{
-                    boxShadow: isCenter
-                      ? `0 25px 60px -15px rgba(0, 0, 0, 0.95), 0 0 28px rgba(226, 232, 240, 0.22), 0 0 36px ${accent.glow}`
-                      : '0 20px 45px -15px rgba(0, 0, 0, 0.9)',
-                  }}
                 >
-                  {/* Animated Traveling Silver Glowing Border Line (Active Front Card Only) */}
-                  {isCenter && (
-                    <motion.div
-                      aria-hidden="true"
-                      animate={{ rotate: 360 }}
-                      transition={{ duration: 3.4, repeat: Infinity, ease: 'linear' }}
-                      className="absolute -inset-[120%] pointer-events-none z-0"
-                      style={{
-                        background:
-                          'conic-gradient(from 0deg, transparent 0deg, transparent 245deg, rgba(148,163,184,0.35) 280deg, rgba(255,255,255,1) 318deg, rgba(226,232,240,0.95) 338deg, transparent 360deg)',
-                      }}
-                    />
-                  )}
-
-                  {/* 90% Obsidian / Carbon Dark Glass Substrate */}
-                  <div
-                    className={`relative z-10 w-full h-full p-5 sm:p-6 flex flex-col justify-between bg-gradient-to-b from-[#0f141e] via-[#0a0d14] to-[#07090e] text-white overflow-hidden backdrop-blur-2xl ${
-                      isCenter
-                        ? 'rounded-[20px]'
-                        : 'rounded-[22px] border-[1.5px] border-white/[0.16] border-t-white/30'
-                    }`}
-                  >
-                    {/* Subtle micro-grid mesh + Cursor-reactive ray-traced spotlight */}
+                  {/* Monochrome Obsidian Card Surface */}
+                  <div className="relative z-10 w-full h-full p-4 sm:p-5 flex flex-col justify-between bg-gradient-to-b from-[#13161c] via-[#0c0e13] to-[#08090c] text-white overflow-hidden backdrop-blur-xl">
+                    {/* Subtle diagonal carbon texture inside card */}
                     <div
-                      className="absolute inset-0 pointer-events-none opacity-[0.04]"
+                      aria-hidden="true"
+                      className="absolute inset-0 pointer-events-none opacity-[0.14]"
                       style={{
                         backgroundImage:
-                          'linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)',
-                        backgroundSize: '20px 20px',
-                      }}
-                    />
-                    <div
-                      className="absolute inset-0 pointer-events-none opacity-0 group-hover/card:opacity-100 transition-opacity duration-300"
-                      style={{
-                        background:
-                          'radial-gradient(240px circle at var(--mx, 50%) var(--my, 30%), rgba(255,255,255,0.07), transparent 70%)',
+                          'repeating-linear-gradient(45deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 6px)',
                       }}
                     />
 
-                    {/* 10% Surgical Accent: 1px Laser Edge on Top */}
-                    <div
-                      className={`absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent ${accent.laser} to-transparent`}
-                    />
-
-                    {/* TOP TERMINAL HEADER BAR */}
-                    <div className="relative z-10 flex items-center justify-between gap-2 pb-2.5 border-b border-white/[0.06]">
-                      <span className="text-[10px] font-mono text-slate-500 truncate">
-                        ~/squads/{slug}
-                      </span>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="w-2 h-2 rounded-full bg-white/15" />
-                        <span className="w-2 h-2 rounded-full bg-white/15" />
-                        <span className={`w-2 h-2 rounded-full ${accent.dot} opacity-75`} />
-                      </div>
-                    </div>
-
-                    {/* ENGINEERING COORDINATE + STATUS BEACON */}
-                    <div className="relative z-10 flex items-center justify-between gap-2 pt-2.5">
-                      <span className={`text-[10px] font-mono font-bold tracking-wider uppercase ${accent.coordText}`}>
-                        {card.number} // {card.category}
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-mono text-slate-300 bg-white/[0.04] border border-white/[0.08]">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399] animate-pulse" />
-                        <span>{card.recruitingBadge}</span>
-                      </span>
-                    </div>
-
-                    {/* CENTER CONTENT: Title, Institution & Terminal Spec Block */}
-                    <div className="relative z-10 my-auto space-y-3 py-2 text-left">
-                      <div>
-                        <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight font-heading line-clamp-1">
+                    {/* CARD HEADER: Title + Coordinate Subtitle + Recruiting Pill / Dots */}
+                    <div className="relative z-10 flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight font-heading truncate">
                           {card.title}
                         </h3>
-                        <p className="text-[11px] font-mono text-slate-400 mt-1 flex items-center gap-1.5">
-                          <span className="text-slate-500">@</span>
-                          <span className="line-clamp-1">{card.college}</span>
+                        <p className="text-[11px] font-mono text-zinc-400 mt-0.5 truncate">
+                          # {card.number} // {card.category}
                         </p>
                       </div>
 
-                      {/* IDE Terminal Snippet Box */}
-                      <div className="p-2.5 sm:p-3 rounded-xl bg-black/50 border border-white/[0.07] font-mono text-[10.5px] sm:text-[11px] space-y-1.5 shadow-inner">
-                        <div className="flex items-center gap-1.5 text-slate-400 truncate">
-                          <span className="text-emerald-400 select-none">$</span>
-                          <span className="text-slate-200 truncate">
-                            git checkout -b squad/{slug}
-                          </span>
+                      {isCenter ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-medium text-zinc-200 bg-white/[0.08] border border-white/20 shrink-0">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]" />
+                          <span>{card.recruitingBadge}</span>
+                        </span>
+                      ) : (
+                        <div className="flex items-center gap-1 pt-1.5 shrink-0 opacity-60">
+                          <span className="w-1.5 h-1.5 rounded-full bg-zinc-400" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-zinc-400" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-zinc-400" />
                         </div>
-                        <p className="text-slate-400 leading-relaxed line-clamp-2 font-sans text-[11.5px]">
-                          {card.description}
-                        </p>
-                        <div className="pt-1 border-t border-white/[0.06] flex items-center justify-between text-[10px] text-slate-500">
-                          <span>branch: main</span>
-                          <span className="text-slate-300 font-semibold">{card.teamJoined}</span>
-                        </div>
-                      </div>
+                      )}
                     </div>
 
-                    {/* BOTTOM BAR: Syntax Tech Tags & Titanium Inspect CTA */}
-                    <div className="relative z-10 pt-2.5 border-t border-white/[0.07] flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                    {/* CENTER COVER: High-Tech Schematic Cover (from 3rd Image) + Floating Terminal Overlay */}
+                    <div className="relative z-10 my-2.5">
+                      <div
+                        className={`relative w-full rounded-xl overflow-hidden border border-white/15 bg-[#06090f] shadow-inner transition-all ${
+                          realMembers.length === 0
+                            ? 'h-[196px] sm:h-[214px]'
+                            : 'h-[168px] sm:h-[182px]'
+                        }`}
+                      >
+                        <img
+                          src={coverSrc}
+                          alt={`${card.title} technical schematic`}
+                          draggable={false}
+                          className="w-full h-full object-cover object-center transition-transform duration-500 group-hover/card:scale-[1.03]"
+                        />
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none"
+                        />
+
+                        {/* Side Card Badge inside cover bottom-left */}
+                        {!isCenter && (
+                          <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-black/80 border border-white/15 text-zinc-200 backdrop-blur-md">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                            <span>{card.recruitingBadge}</span>
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Center Card Floating Mini Code Snippet Overlay (Image 1 & 3 signature detail) */}
+                      {isCenter && (
+                        <div className="hidden sm:block absolute -bottom-7 right-2 w-[158px] rounded-lg bg-[#090b10]/95 border border-white/20 p-2 shadow-[0_12px_28px_rgba(0,0,0,0.9)] backdrop-blur-md z-20">
+                          <div className="flex items-center gap-1 pb-1.5 mb-1.5 border-b border-white/10">
+                            <span className="w-1.5 h-1.5 rounded-full bg-rose-400/80" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-300/80" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400/80" />
+                          </div>
+                          <div className="font-mono text-[9px] leading-snug text-zinc-300 truncate">
+                            <span className="text-emerald-400">$</span> git checkout -b
+                          </div>
+                          <div className="font-mono text-[9px] text-zinc-400 truncate">
+                            squad/{slug}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* REAL PROJECT USERS ONLY (Hidden if no real DB members exist on this project) */}
+                    {realMembers.length > 0 && (
+                      <div className="relative z-10 flex items-center justify-between gap-2 pt-0.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex -space-x-2 shrink-0">
+                            {realMembers.slice(0, 4).map((member) =>
+                              member.avatarUrl ? (
+                                <img
+                                  key={member.userId}
+                                  src={member.avatarUrl}
+                                  alt={member.name}
+                                  title={member.name}
+                                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover border-[1.5px] border-[#0c0e13] ring-1 ring-white/25 bg-zinc-900"
+                                />
+                              ) : (
+                                <span
+                                  key={member.userId}
+                                  title={member.name}
+                                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-[11px] font-bold uppercase bg-zinc-800 text-zinc-100 border-[1.5px] border-[#0c0e13] ring-1 ring-white/25"
+                                >
+                                  {member.name.slice(0, 1)}
+                                </span>
+                              )
+                            )}
+                          </div>
+                          <span className="text-[11px] font-medium text-zinc-300 truncate">
+                            {realMembers.length === 1
+                              ? realMembers[0].name
+                              : projectMemberInfo?.maxCount
+                              ? `${realMembers.length}/${projectMemberInfo.maxCount} Joined`
+                              : `${realMembers.length} Builders`}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* FOOTER: Tech Stack Tags + Crisp Monochrome Inspect CTA */}
+                    <div className="relative z-10 pt-2.5 mt-1 border-t border-white/[0.08] flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
                         {card.tags.slice(0, 2).map((tag, tIdx) => (
                           <span
                             key={tIdx}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9.5px] font-mono bg-white/[0.04] border border-white/[0.08] text-slate-300"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-mono bg-white/[0.06] border border-white/10 text-zinc-200 whitespace-nowrap"
                           >
                             <span
                               className={`w-1.5 h-1.5 rounded-full ${
@@ -456,7 +425,7 @@ export function FloatingProjectRibbon() {
                             goToCard(index);
                           }
                         }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-mono font-bold bg-gradient-to-r from-slate-100 to-slate-300 text-slate-950 hover:from-white hover:to-slate-200 border border-white/40 shadow-sm transition-all duration-200 active:scale-95 shrink-0 group/btn"
+                        className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg text-[11px] font-mono font-bold bg-gradient-to-b from-white via-zinc-100 to-zinc-300 text-zinc-950 hover:from-white hover:to-white border border-white/60 shadow-sm transition-all duration-200 active:scale-95 shrink-0 group/btn"
                       >
                         <span>Inspect</span>
                         <ArrowRight className="w-3 h-3 group-hover/btn:translate-x-0.5 transition-transform" />
@@ -469,8 +438,8 @@ export function FloatingProjectRibbon() {
           </div>
         </div>
 
-        {/* Carousel Pagination Pills (01, 02, 03, 04, 05) */}
-        <div className="flex items-center justify-center gap-2 mt-6">
+        {/* Pagination Dots */}
+        <div className="flex items-center justify-center gap-2 mt-5">
           {cards.map((c, idx) => (
             <button
               key={idx}
@@ -479,7 +448,7 @@ export function FloatingProjectRibbon() {
               aria-label={`Jump to project ${c.number}`}
               className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
                 activeIndex === idx
-                  ? 'w-8 bg-white shadow-[0_0_12px_rgba(255,255,255,0.9)]'
+                  ? 'w-7 bg-white shadow-[0_0_10px_rgba(255,255,255,0.85)]'
                   : 'w-2 bg-white/25 hover:bg-white/50'
               }`}
             />
