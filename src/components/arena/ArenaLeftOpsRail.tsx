@@ -12,6 +12,11 @@ import {
 } from 'lucide-react';
 import { useArenaEngine } from './useArenaEngine';
 import { ModelAvatar } from './ArenaIdentitySetupModal';
+import {
+  getArenaDateKey,
+  getBountiesForDate,
+  type ArenaBountyDef,
+} from '@/lib/arena/bountyCatalog';
 
 type Engine = ReturnType<typeof useArenaEngine>;
 type OpsTabId = 'bounties' | 'armory' | 'track' | 'brackets';
@@ -49,6 +54,36 @@ const RANK_LADDER = [
 export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
   const [activeTab, setActiveTab] = useState<OpsTabId | null>(null);
   const [countdownSecs, setCountdownSecs] = useState(8040);
+  const [dailyBounties, setDailyBounties] = useState<ArenaBountyDef[]>(
+    () => getBountiesForDate(getArenaDateKey(0)).bounties
+  );
+  const [bountyProgress, setBountyProgress] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    let active = true;
+    const loadBounties = () => {
+      fetch(`/api/arena/bounties?userId=${encodeURIComponent(engine.userId || '')}&_t=${Date.now()}`, {
+        cache: 'no-store',
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!active || !d?.success) return;
+          if (Array.isArray(d.bounties) && d.bounties.length > 0) {
+            setDailyBounties(d.bounties);
+          }
+          if (d.progress && typeof d.progress === 'object') {
+            setBountyProgress(d.progress);
+          }
+        })
+        .catch(() => {});
+    };
+    loadBounties();
+    window.addEventListener('kollabrix:arena-elo-updated', loadBounties);
+    return () => {
+      active = false;
+      window.removeEventListener('kollabrix:arena-elo-updated', loadBounties);
+    };
+  }, [engine.userId]);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -61,31 +96,20 @@ export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
   const mins = String(Math.floor((countdownSecs % 3600) / 60)).padStart(2, '0');
   const secs = String(countdownSecs % 60).padStart(2, '0');
 
-  const wins = engine.stats.wins;
-  const totalMatches = engine.stats.wins + engine.stats.losses;
-  const bounties = [
-    {
-      title: 'Solve 1 Blitz Under 4m',
-      reward: '+120 K-BITS',
-      done: wins >= 1,
-      progress: `${Math.min(1, wins)}/1`,
-      pct: wins >= 1 ? 100 : 15,
-    },
-    {
-      title: 'Hold 2-Win Streak',
-      reward: '+1 SHARD',
-      done: (engine.stats.winStreak || 0) >= 2,
-      progress: `${Math.min(2, engine.stats.winStreak || 0)}/2`,
-      pct: Math.min(100, Math.round(((engine.stats.winStreak || 0) / 2) * 100)),
-    },
-    {
-      title: 'Complete 3 Arena Matches',
-      reward: '+200 K-BITS',
-      done: totalMatches >= 3,
-      progress: `${Math.min(3, totalMatches)}/3`,
-      pct: Math.min(100, Math.round((totalMatches / 3) * 100)),
-    },
-  ];
+  const bounties = dailyBounties.map((b) => {
+    const rawVal = Number(bountyProgress[b.metric] || 0);
+    const current = Math.min(b.target, rawVal);
+    const done = current >= b.target;
+    const pct = Math.min(100, Math.round((current / Math.max(1, b.target)) * 100));
+    return {
+      id: b.id,
+      title: b.title,
+      reward: b.reward,
+      done,
+      progress: `${current}/${b.target}`,
+      pct: Math.max(pct, current > 0 ? 12 : 0),
+    };
+  });
 
   const railItems: Array<{
     id: OpsTabId;
@@ -327,6 +351,13 @@ export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
               <p className="font-mono text-[9px] text-zinc-400 leading-relaxed">
                 Practice in 1v1 Quick Blitz now — leaderboard rank seeds bracket tiers automatically.
               </p>
+              <button
+                type="button"
+                onClick={() => setActiveTab(null)}
+                className="w-full py-2 bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 font-mono text-[10px] font-black uppercase tracking-wider text-zinc-200 hover:text-white cursor-pointer transition-colors"
+              >
+                CLOSE
+              </button>
             </div>
           )}
         </div>

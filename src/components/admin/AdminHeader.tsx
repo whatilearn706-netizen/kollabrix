@@ -42,6 +42,7 @@ export type AdminTab =
   | 'integrations'
   | 'campus_war'
   | 'arena'
+  | 'arena_bounty'
   | 'flight_recorder'
   | 'id_verifications'
   | 'resources'
@@ -88,6 +89,7 @@ export function AdminHeader({
     { id: 'subscriptions', label: '💳 Subscriptions & Razorpay', icon: CreditCard, category: 'master' },
     { id: 'integrations', label: '⚡ Live Integrations & Email Test', icon: Zap, category: 'master' },
     { id: 'arena', label: '⚔️ 2v2 Battleground Arena', icon: Zap, category: 'code' },
+    { id: 'arena_bounty', label: '🎯 Arena Bounty (100)', icon: Zap, category: 'code' },
     { id: 'campus_war', label: '⚔️ Campus War Hub & Sponsors', icon: Swords, category: 'campus' },
     { id: 'flight_recorder', label: '🛸 Flight Recorder & Passports', icon: Sparkles, category: 'master' },
     { id: 'id_verifications', label: '🎓 Student ID Verifications', icon: GraduationCap, category: 'campus' },

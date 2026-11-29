@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMasterControlSubkey, updateMasterControlSubkey } from '@/lib/admin/masterConfigStorage';
+import { getArenaDateKey } from '@/lib/arena/bountyCatalog';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -200,6 +201,33 @@ export async function POST(request: NextRequest) {
     };
 
     await updateMasterControlSubkey('arena_user_ratings', updatedAllRatings);
+
+    // Increment today's daily bounty progress for this user
+    try {
+      const todayKey = getArenaDateKey(0);
+      const allProgress = await getMasterControlSubkey<
+        Record<string, Record<string, Record<string, number>>>
+      >('arena_user_bounty_progress', {}, true);
+      const userDays = allProgress[userId] || {};
+      const dayProg = { ...(userDays[todayKey] || {}) };
+      dayProg.matches = (dayProg.matches || 0) + 1;
+      if (isWin) dayProg.wins = (dayProg.wins || 0) + 1;
+      if (isWin && timeRemaining > matchDuration * 0.5) {
+        dayProg.fast_wins = (dayProg.fast_wins || 0) + 1;
+      }
+      dayProg.streak = Math.max(dayProg.streak || 0, newStreak);
+      if (isWin && testsPassed >= totalTests && totalTests > 0) {
+        dayProg.clean_sweeps = (dayProg.clean_sweeps || 0) + 1;
+      }
+      if (arena === 'bug_hunt') dayProg.bug_hunt = (dayProg.bug_hunt || 0) + 1;
+      else if (arena === 'web_dev') dayProg.web_clash = (dayProg.web_clash || 0) + 1;
+      else dayProg.blitz = (dayProg.blitz || 0) + 1;
+
+      await updateMasterControlSubkey('arena_user_bounty_progress', {
+        ...allProgress,
+        [userId]: { ...userDays, [todayKey]: dayProg },
+      });
+    } catch {}
 
     return NextResponse.json({
       success: true,

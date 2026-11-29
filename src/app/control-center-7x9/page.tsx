@@ -41,6 +41,7 @@ import { AdminLeaderboardTab } from '@/components/admin/AdminLeaderboardTab';
 import { AdminDeadlinesTab } from '@/components/admin/AdminDeadlinesTab';
 import { AdminFlightRecorderTab } from '@/components/admin/AdminFlightRecorderTab';
 import { AdminArenaTab } from '@/components/admin/AdminArenaTab';
+import { AdminArenaBountyTab } from '@/components/admin/AdminArenaBountyTab';
 import { AdminCampusWarTab } from '@/components/admin/AdminCampusWarTab';
 import { AdminSparkTab } from '@/components/admin/AdminSparkTab';
 import { AdminSubscriptionsTab } from '@/components/admin/AdminSubscriptionsTab';
@@ -456,6 +457,12 @@ CREATE POLICY "Admins can update platform settings" ON public.platform_settings 
       {visitedTabs.has('arena') && (
         <div className={currentTab === 'arena' ? 'block' : 'hidden'}>
           <AdminArenaTab authToken={authToken} />
+        </div>
+      )}
+
+      {visitedTabs.has('arena_bounty') && (
+        <div className={currentTab === 'arena_bounty' ? 'block' : 'hidden'}>
+          <AdminArenaBountyTab />
         </div>
       )}
 
