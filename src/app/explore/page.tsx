@@ -229,6 +229,7 @@ export default function ExploreProjectsPage() {
         .select(
           `
           *,
+          project_members(user_id),
           owner:profiles!projects_owner_id_fkey(
             user_id,
             display_name,
@@ -391,15 +392,28 @@ export default function ExploreProjectsPage() {
           }
         } else {
           const verifiedProjects = cleanData.map((proj) => {
+            const memberIds = new Set<string>(
+              Array.isArray((proj as any).project_members)
+                ? (proj as any).project_members.map((m: any) => m?.user_id).filter(Boolean)
+                : []
+            );
+            if (proj.owner_id) memberIds.add(proj.owner_id);
+            const liveTeamSize =
+              memberIds.size > 0 ? memberIds.size : Math.max(1, proj.current_team_size || 1);
+
             const isOwnerVerified =
               (proj.owner?.user_id && verifiedUserSet.has(proj.owner.user_id)) ||
               (proj.owner?.username && verifiedUserSet.has(proj.owner.username.toLowerCase().trim())) ||
               (proj.owner_id && verifiedUserSet.has(proj.owner_id)) ||
               Boolean(proj.owner?.college && proj.owner.college.trim().length > 0);
-            if (proj.owner) {
-              return { ...proj, owner: { ...proj.owner, college_verified: Boolean(isOwnerVerified) } };
-            }
-            return proj;
+
+            return {
+              ...proj,
+              current_team_size: liveTeamSize,
+              owner: proj.owner
+                ? { ...proj.owner, college_verified: Boolean(isOwnerVerified) }
+                : proj.owner,
+            };
           });
           setProjects(verifiedProjects);
           setTotalCount(cleanData.length);
@@ -427,6 +441,29 @@ export default function ExploreProjectsPage() {
 
   useEffect(() => {
     fetchProjects();
+  }, [fetchProjects]);
+
+  // Live sync whenever members join/leave or projects update
+  useEffect(() => {
+    if (!isSupabaseConfigured()) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRefresh = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        fetchProjects();
+      }, 300);
+    };
+
+    const channel = supabase
+      .channel('explore-projects-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'project_members' }, scheduleRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'projects' }, scheduleRefresh)
+      .subscribe();
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      supabase.removeChannel(channel);
+    };
   }, [fetchProjects]);
 
   // Total pages calculation

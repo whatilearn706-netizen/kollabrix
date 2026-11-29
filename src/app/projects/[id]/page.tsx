@@ -444,7 +444,8 @@ export default function ProjectDetailsPage() {
   );
   const creatorName = project.owner?.display_name || 'Student Creator';
   const creatorUsername = project.owner?.username;
-  const isTeamFull = project.current_team_size >= project.desired_team_size;
+  const liveTeamCount = teamMembers.length > 0 ? teamMembers.length : Math.max(1, project.current_team_size);
+  const isTeamFull = liveTeamCount >= project.desired_team_size;
   const isRecruiting = project.status === 'Recruiting' || (!isTeamFull && project.status !== 'Completed');
   const canApply =
     !isOwner &&
