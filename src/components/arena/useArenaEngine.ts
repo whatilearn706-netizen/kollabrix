@@ -78,6 +78,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
     user?.id ? 'Verified callsign ready' : 'Ephemeral guest preview ID'
   );
   const [selectedAvatarId, setSelectedAvatarId] = useState<string>('walker');
+  const [binaryUid, setBinaryUid] = useState<string>('');
   const [customAvatarUrl, setCustomAvatarUrl] = useState<string>(user?.id ? (currentUser?.avatarUrl || '') : '');
   const [hasCompletedIdentitySetup, setHasCompletedIdentitySetup] = useState<boolean>(true);
   const [audioEnabled, setAudioEnabled] = useState<boolean>(true);
@@ -88,6 +89,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
     if (!user?.id) {
       setPlayerName(generateGuestCallsign());
       setSelectedAvatarId('walker');
+      setBinaryUid('');
       setCustomAvatarUrl('');
       setHasCompletedIdentitySetup(true);
       setStats({ elo: 1200, wins: 0, losses: 0, winStreak: 0, tier: 'SILVER I' });
@@ -119,6 +121,8 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (cancelled) return;
+        const bin = d?.binaryUid || d?.identity?.binaryUid || '';
+        if (bin) setBinaryUid(bin);
         if (d?.identity?.callsign) {
           const clean = sanitizeCallsign(d.identity.callsign);
           const avId = d.identity.avatarId || 'walker';
@@ -771,13 +775,13 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
   };
 
   // Launch Custom / 2v2 Private Room Lobby
-  const createCustomRoom = async () => {
-    if (usernameStatus === 'taken') return;
+  const createCustomRoom = async (): Promise<string | null> => {
+    if (usernameStatus === 'taken') return null;
     setLobbyNotice('');
     const chosenQ = await pickQuestionForConfig(combatMode, algoLanguage, difficulty, timeLimit);
     if (!chosenQ) {
       setLobbyNotice('No questions published yet for this Custom selection. Add challenges in Admin Control Center → KΛ ARENA.');
-      return;
+      return null;
     }
 
     if (audioEnabled) playArcadeCoinSound();
@@ -811,7 +815,9 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
       });
       const d = await res.json();
       if (d?.room) setRoomData(d.room);
+      return code;
     } catch {}
+    return code;
   };
 
   // Join existing room by code
@@ -1496,6 +1502,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
     onClose,
     isGuest,
     userId: user?.id || '',
+    binaryUid,
     openAuthForArena: () => openAuthModal('login'),
     rollGuestPreviewId,
     stage,

@@ -34,6 +34,7 @@ export interface InvitedFriendStage {
 
 interface SocialFriendCard {
   userId: string;
+  binaryUid?: string;
   name: string;
   college: string;
   elo: number;
@@ -142,6 +143,11 @@ export function ArenaRightFriendsWing({
             ready: Boolean(out.guestReady),
           });
         }
+
+        // If Friend (Guest) was pulled into Host's active battle room, auto-enter that room
+        if (socData.joinedInvite?.roomCode && engine.stage === 'lobby') {
+          engine.joinRoomByCode(socData.joinedInvite.roomCode);
+        }
       }
     } catch {
     } finally {
@@ -189,6 +195,11 @@ export function ArenaRightFriendsWing({
         .on('broadcast', { event: 'lobby_invite' }, ({ payload }) => {
           if (payload?.invite) {
             onIncomingInvite?.(payload.invite);
+          }
+        })
+        .on('broadcast', { event: 'match_room_ready' }, ({ payload }) => {
+          if (payload?.roomCode && engine.stage === 'lobby') {
+            engine.joinRoomByCode(payload.roomCode);
           }
         })
         .on('broadcast', { event: 'social_refresh' }, () => {
@@ -376,22 +387,11 @@ export function ArenaRightFriendsWing({
     );
   }
 
-  // Fallback for guests or users with 0 added friends yet: show live contenders with status so 1v1 preview works out of the box
-  const displayFriends: SocialFriendCard[] =
-    friends.length > 0
-      ? friends
-      : duelists.map((d, i) => ({
-          userId: d.userId,
-          name: d.name,
-          college: d.college,
-          elo: d.elo,
-          avatarId: pickAvatarForUser(d.userId, i, d.avatarId),
-          status: i === 1 ? 'in_match' : 'online',
-          matchMinutes: i === 1 ? 4 : 0,
-        }));
+  // Every new user starts with 0 friends until they search/add & accept requests
+  const displayFriends: SocialFriendCard[] = friends;
 
   return (
-    <aside className="hidden lg:flex flex-col w-[262px] xl:w-[278px] shrink-0 relative z-20 pointer-events-auto">
+    <aside className="hidden lg:flex flex-col w-[288px] xl:w-[312px] shrink-0 relative z-20 pointer-events-auto">
       <div
         style={{
           transform: 'perspective(1000px) rotateY(-7deg)',
@@ -402,7 +402,7 @@ export function ArenaRightFriendsWing({
         <div className="absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-cyan-400 via-violet-400 to-fuchsia-500" />
 
         {/* Header: 4 Compact Tabs + Collapse */}
-        <div className="flex items-center justify-between gap-1 px-2 py-2 border-b border-white/12">
+        <div className="flex items-center justify-between gap-1 px-2.5 py-2.5 border-b border-white/12">
           <div className="flex items-center gap-0.5 bg-white/[0.04] p-0.5 border border-white/10 flex-1">
             <button
               type="button"
@@ -514,15 +514,29 @@ export function ArenaRightFriendsWing({
 
         {/* TAB 1: MY FRIENDS */}
         {tab === 'friends' && (
-          <div className="divide-y divide-white/[0.08] max-h-[290px] overflow-y-auto">
+          <div className="divide-y divide-white/[0.08] max-h-[320px] overflow-y-auto">
             {!loaded ? (
-              Array.from({ length: 5 }).map((_, idx) => (
-                <div key={idx} className="h-12 bg-white/[0.02] animate-pulse" />
+              Array.from({ length: 4 }).map((_, idx) => (
+                <div key={idx} className="h-14 bg-white/[0.02] animate-pulse" />
               ))
             ) : displayFriends.length === 0 ? (
-              <p className="text-[11px] font-mono text-zinc-400 py-5 text-center">
-                No friends yet. Open ADD to find players!
-              </p>
+              <div className="px-4 py-6 text-center space-y-2">
+                <p className="text-[11px] font-mono text-zinc-300 font-bold">
+                  0 Friends Yet
+                </p>
+                <p className="text-[10px] font-mono text-zinc-400 leading-relaxed">
+                  {activeUid
+                    ? 'Open ADD and search by Binary ID (e.g. 1, 10, 11) or Name to add friends.'
+                    : 'Sign in or open ADD to search contenders by Binary ID or Name.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setTab('add')}
+                  className="mt-1 px-3 py-1.5 bg-cyan-500/18 hover:bg-cyan-500/30 border border-cyan-400/45 font-mono text-[9.5px] font-black text-cyan-200 cursor-pointer"
+                >
+                  + ADD FRIENDS
+                </button>
+              </div>
             ) : (
               displayFriends.slice(0, 6).map((b, i) => {
                 const isJoined = invitedFriend?.id === b.userId;
@@ -530,22 +544,29 @@ export function ArenaRightFriendsWing({
                 return (
                   <div
                     key={b.userId}
-                    className={`flex items-center justify-between gap-2 px-3 py-2.5 transition-colors ${
+                    className={`flex items-center justify-between gap-2.5 px-3.5 py-3 transition-colors ${
                       isJoined ? 'bg-fuchsia-500/15' : 'hover:bg-white/[0.05]'
                     }`}
                   >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div className="relative w-8 h-8 border border-white/15 bg-[#120D22] overflow-hidden shrink-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="relative w-9 h-9 border border-white/15 bg-[#120D22] overflow-hidden shrink-0">
                         <ModelAvatar avatarId={b.avatarId} alt={b.name} />
                         <span
-                          className={`absolute -bottom-0.5 -right-0.5 w-2 h-2 border border-[#07050E] ${
+                          className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 border border-[#07050E] ${
                             STATUS_DOT[b.status]
                           }`}
                         />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-[11px] font-bold text-white truncate">{b.name}</p>
-                        <p className="text-[8.5px] font-mono text-zinc-400 truncate flex items-center gap-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <p className="text-xs font-bold text-white truncate">{b.name}</p>
+                          {b.binaryUid && (
+                            <span className="px-1 py-[1px] bg-fuchsia-500/20 border border-fuchsia-400/40 font-mono text-[8px] font-black text-fuchsia-200 shrink-0">
+                              #{b.binaryUid}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[9.5px] font-mono text-zinc-400 truncate flex items-center gap-1">
                           <span className="text-cyan-300 font-bold">{b.elo}</span>
                           <span>·</span>
                           <span
@@ -611,11 +632,11 @@ export function ArenaRightFriendsWing({
                 type="text"
                 value={searchQ}
                 onChange={(e) => setSearchQ(e.target.value)}
-                placeholder="Search UID or Name..."
-                className="w-full pl-8 pr-2.5 py-1.5 bg-white/[0.05] border border-white/15 focus:border-cyan-400/60 outline-none font-mono text-[10px] text-white placeholder:text-zinc-500"
+                placeholder="Search Binary ID (1, 10...) or Name"
+                className="w-full pl-8 pr-2.5 py-2 bg-white/[0.05] border border-white/15 focus:border-cyan-400/60 outline-none font-mono text-[10.5px] text-white placeholder:text-zinc-500"
               />
             </div>
-            <div className="divide-y divide-white/[0.08] max-h-[240px] overflow-y-auto">
+            <div className="divide-y divide-white/[0.08] max-h-[260px] overflow-y-auto">
               {recommended.length === 0 ? (
                 <p className="text-[10px] font-mono text-zinc-400 py-4 text-center">
                   No matching players found.
@@ -626,15 +647,22 @@ export function ArenaRightFriendsWing({
                   return (
                     <div
                       key={c.userId}
-                      className="flex items-center justify-between gap-2 py-2 hover:bg-white/[0.03]"
+                      className="flex items-center justify-between gap-2 py-2.5 hover:bg-white/[0.03]"
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div className="w-7 h-7 border border-white/15 bg-[#120D22] overflow-hidden shrink-0">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 border border-white/15 bg-[#120D22] overflow-hidden shrink-0">
                           <ModelAvatar avatarId={c.avatarId} alt={c.name} />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-[10.5px] font-bold text-white truncate">{c.name}</p>
-                          <p className="text-[8.5px] font-mono text-zinc-400 truncate">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <p className="text-[11px] font-bold text-white truncate">{c.name}</p>
+                            {c.binaryUid && (
+                              <span className="px-1 py-[1px] bg-fuchsia-500/20 border border-fuchsia-400/40 font-mono text-[8px] font-black text-fuchsia-200 shrink-0">
+                                ID:{c.binaryUid}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[9px] font-mono text-zinc-400 truncate">
                             <span className="text-cyan-300 font-bold">{c.elo}</span> · {c.college}
                           </p>
                         </div>

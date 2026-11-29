@@ -28,10 +28,50 @@ interface ArenaLobbyProps {
 export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
   const [showIdentityModal, setShowIdentityModal] = useState(false);
   const [showMatchPortal, setShowMatchPortal] = useState(false);
-  const [matchConfigured] = useState(false);
+  const [matchConfigured, setMatchConfigured] = useState(false);
   const [invitedFriend, setInvitedFriend] = useState<InvitedFriendStage | null>(null);
   const [incomingInvite, setIncomingInvite] = useState<LobbyInviteEntry | null>(null);
   const [stageNotice, setStageNotice] = useState<string | null>(null);
+
+  const handlePlayMatch = async () => {
+    // 1. If a friend is invited onto the stage, create a live 1v1 room and pull the friend into it
+    if (invitedFriend) {
+      const code = await engine.createCustomRoom();
+      if (code && engine.userId && invitedFriend.id) {
+        fetch('/api/arena/friends', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'start_friend_match',
+            userId: engine.userId,
+            targetUserId: invitedFriend.id,
+            roomCode: code,
+          }),
+        }).catch(() => {});
+        try {
+          const ch = supabase.channel(`arena_social_${invitedFriend.id}`);
+          ch.subscribe((s) => {
+            if (s === 'SUBSCRIBED') {
+              ch.send({
+                type: 'broadcast',
+                event: 'match_room_ready',
+                payload: { roomCode: code },
+              });
+              setTimeout(() => supabase.removeChannel(ch), 1500);
+            }
+          });
+        } catch {}
+      }
+      return;
+    }
+
+    // 2. Solo Match -> Random Opponent / Custom Room
+    if (engine.combatMode === 'custom') {
+      engine.createCustomRoom();
+    } else {
+      engine.launchInstantMatch(false);
+    }
+  };
 
   const needsFirstSetup = !engine.hasCompletedIdentitySetup;
 
@@ -206,6 +246,7 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
         stageNotice={stageNotice}
         onOpenMatchPortal={() => setShowMatchPortal(true)}
         onOpenJoinModal={onOpenJoinModal}
+        onPlayMatch={handlePlayMatch}
       />
 
       {/* Mode & Stack Selector Modal */}
@@ -214,12 +255,8 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
           <ArenaMatchPortalModal
             engine={engine}
             onEnterMatch={() => {
+              setMatchConfigured(true);
               setShowMatchPortal(false);
-              if (engine.combatMode === 'custom') {
-                engine.createCustomRoom();
-              } else {
-                engine.launchInstantMatch(false);
-              }
             }}
             onOpenJoinModal={onOpenJoinModal}
             onClose={() => setShowMatchPortal(false)}
@@ -234,6 +271,7 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
             initialCallsign={engine.playerName}
             initialAvatarId={engine.selectedAvatarId}
             initialCustomUrl={engine.customAvatarUrl}
+            binaryUid={engine.binaryUid}
             isFirstEntry={needsFirstSetup && !showIdentityModal}
             isGuest={engine.isGuest}
             userId={engine.userId}

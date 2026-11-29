@@ -20,6 +20,7 @@ interface ArenaBottomDockProps {
   stageNotice?: string | null;
   onOpenMatchPortal: () => void;
   onOpenJoinModal: () => void;
+  onPlayMatch: () => void;
 }
 
 const MODE_LABELS: Record<string, string> = {
@@ -47,12 +48,12 @@ export function ArenaBottomDock({
   invitedFriend,
   onOpenMatchPortal,
   onOpenJoinModal,
+  onPlayMatch,
 }: ArenaBottomDockProps) {
   const currentLangShort = LANG_SHORT[engine.algoLanguage] || engine.algoLanguage.toUpperCase();
   const modeTitle = invitedFriend
     ? `1V1 VS ${invitedFriend.name.toUpperCase()}`
     : MODE_LABELS[engine.combatMode] || '1V1 BLITZ';
-  const isCustomMode = engine.combatMode === 'custom';
 
   return (
     <footer className="relative z-30 w-full flex items-end justify-end pointer-events-none">
@@ -96,7 +97,7 @@ export function ArenaBottomDock({
           </button>
         </div>
 
-        {/* Flush Bottom-Right Slanted Launch Trigger */}
+        {/* Flush Bottom-Right Slanted Launch Trigger: DEPLOY first -> chooses mode -> changes to PLAY */}
         {!matchConfigured ? (
           <button
             id="create-match-btn"
@@ -109,10 +110,9 @@ export function ArenaBottomDock({
             style={{
               clipPath: 'polygon(22px 0, 100% 0, 100% 100%, 0 100%)',
             }}
-            className="group relative pl-12 pr-10 h-[54px] bg-gradient-to-r from-[#FF4655] via-[#F97316] to-[#F59E0B] text-slate-950 font-mono text-sm sm:text-base font-black uppercase tracking-[0.2em] flex items-center justify-center gap-2.5 hover:brightness-110 active:brightness-95 transition-all cursor-pointer disabled:opacity-50"
+            className="group relative pl-14 pr-12 h-[56px] bg-gradient-to-r from-[#FF4655] via-[#F97316] to-[#F59E0B] text-slate-950 font-mono text-sm sm:text-base font-black uppercase tracking-[0.22em] flex items-center justify-center gap-2.5 hover:brightness-110 active:brightness-95 transition-all cursor-pointer disabled:opacity-50"
           >
-            <Play className="w-4 h-4 fill-slate-950" />
-            <span>DEPLOY / PLAY</span>
+            <span>DEPLOY</span>
             <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
           </button>
         ) : (
@@ -122,16 +122,15 @@ export function ArenaBottomDock({
             disabled={engine.usernameStatus === 'taken'}
             onClick={() => {
               if (engine.audioEnabled) playBattleSlamSound();
-              if (isCustomMode) engine.createCustomRoom();
-              else engine.launchInstantMatch(false);
+              onPlayMatch();
             }}
             style={{
               clipPath: 'polygon(22px 0, 100% 0, 100% 100%, 0 100%)',
             }}
-            className="group relative pl-12 pr-10 h-[54px] bg-gradient-to-r from-[#FF4655] via-[#F97316] to-[#F59E0B] text-slate-950 font-mono text-sm sm:text-base font-black uppercase tracking-[0.2em] flex items-center justify-center gap-2.5 hover:brightness-110 active:brightness-95 transition-all cursor-pointer disabled:opacity-50"
+            className="group relative pl-14 pr-12 h-[56px] bg-gradient-to-r from-emerald-400 via-cyan-400 to-emerald-400 text-slate-950 font-mono text-sm sm:text-base font-black uppercase tracking-[0.22em] flex items-center justify-center gap-2.5 hover:brightness-110 active:brightness-95 shadow-[0_0_32px_rgba(52,211,153,0.45)] transition-all cursor-pointer disabled:opacity-50"
           >
             <Play className="w-4 h-4 fill-slate-950" />
-            <span>START THE MATCH</span>
+            <span>PLAY</span>
             <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
           </button>
         )}

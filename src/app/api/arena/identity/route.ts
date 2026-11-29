@@ -11,6 +11,7 @@ import {
   getMasterControlSubkey,
   updateMasterControlSubkey,
 } from '@/lib/admin/masterConfigStorage';
+import { ensureBinaryUidForUser } from '@/lib/arena/binaryUid';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,6 +20,7 @@ export const revalidate = 0;
 export interface StoredArenaIdentity {
   callsign: string;
   avatarId: string;
+  binaryUid?: string;
   updatedAt: string;
 }
 
@@ -120,17 +122,23 @@ export async function GET(request: NextRequest) {
     const userId = searchParams.get('userId')?.trim();
 
     if (isGuestUserId(userId)) {
-      return NextResponse.json({ success: true, identity: null, guest: true });
+      return NextResponse.json({ success: true, identity: null, binaryUid: '', guest: true });
     }
 
+    const binaryUid = await ensureBinaryUidForUser(userId!);
     const allIdentities = await getMasterControlSubkey<Record<string, StoredArenaIdentity>>(
       'arena_user_identities',
       {},
       true
     );
 
+    const existing = allIdentities[userId!] || null;
     return NextResponse.json(
-      { success: true, identity: allIdentities[userId!] || null },
+      {
+        success: true,
+        identity: existing ? { ...existing, binaryUid: existing.binaryUid || binaryUid } : null,
+        binaryUid,
+      },
       { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0' } }
     );
   } catch (err: any) {
@@ -247,9 +255,13 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const existingBinaryUid =
+      allIdentities[userId]?.binaryUid || (await ensureBinaryUidForUser(userId));
+
     const identity: StoredArenaIdentity = {
       callsign: rawCallsign,
       avatarId,
+      binaryUid: existingBinaryUid,
       updatedAt: new Date().toISOString(),
     };
 

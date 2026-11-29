@@ -107,7 +107,12 @@ export function ArenaTopHudBar({
               </span>
               <Pencil className="w-2.5 h-2.5 text-zinc-400 group-hover:text-cyan-300 shrink-0" />
             </div>
-            <p className="text-[9px] font-mono text-zinc-300/85 truncate max-w-[140px]">
+            <p className="text-[9px] font-mono text-zinc-300/85 truncate max-w-[165px]">
+              {engine.binaryUid ? (
+                <>
+                  <span className="text-fuchsia-300 font-black">ID:{engine.binaryUid}</span> &bull;{' '}
+                </>
+              ) : null}
               {engine.playerCollege} &bull; <span className="text-cyan-300 font-bold">{engine.stats.elo}</span>
             </p>
           </div>

@@ -512,7 +512,7 @@ export function ArenaMatchPortalModal({
                 onClick={onEnterMatch}
                 className="w-full py-4 px-6 rounded-2xl bg-gradient-to-b from-[#232732] via-[#13161D] to-[#090B0F] text-white border border-zinc-300/50 hover:border-white/85 font-mono text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_26px_rgba(226,232,240,0.22),inset_0_1px_0_rgba(255,255,255,0.28)] hover:shadow-[0_0_34px_rgba(226,232,240,0.36)] cursor-pointer transition-all"
               >
-                <span>{engine.combatMode === 'custom' ? 'Create Custom Room' : 'Start Matchmaking'}</span>
+                <span>CONFIRM MODE · READY TO PLAY</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </motion.div>

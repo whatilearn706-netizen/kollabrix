@@ -50,49 +50,49 @@ export const AVATAR_CLASS_META: Record<
   }
 > = {
   walker: {
-    title: 'Cyber Architect',
-    specialty: 'Graphite Armor × Ice-Cyan Visor',
-    badge: 'ARCHITECT',
+    title: 'Y-Bot Cyber',
+    specialty: 'Cyber Fighter · Fighting Idle',
+    badge: 'Y-BOT CYBER',
     armorHex: '#1E293B',
     armorDarkHex: '#0B101B',
     jointHex: '#38BDF8',
   },
   ronin: {
-    title: 'Compiler Knight',
-    specialty: 'Cobalt Plate × Electric Sky Visor',
-    badge: 'KNIGHT',
+    title: 'Cyber Dancer',
+    specialty: 'Groove Striker · Hip Hop',
+    badge: 'CYBER DANCER',
     armorHex: '#1D3B72',
     armorDarkHex: '#091326',
     jointHex: '#60A5FA',
   },
   sentinel: {
-    title: 'Kernel Phantom',
-    specialty: 'Crimson Ops × Molten Ember Visor',
-    badge: 'PHANTOM',
+    title: 'Vanguard Entry',
+    specialty: 'Tactical Entry · Combat',
+    badge: 'VANGUARD',
     armorHex: '#5F1322',
     armorDarkHex: '#14070B',
     jointHex: '#F43F5E',
   },
   coder: {
-    title: 'Syntax Prodigy',
-    specialty: 'Jade Stealth × Emerald Core',
-    badge: 'PRODIGY',
+    title: 'Drunk Stalker',
+    specialty: 'Chaos Coder · Drunk Walk',
+    badge: 'DRUNK STALKER',
     armorHex: '#114B3F',
     armorDarkHex: '#061915',
     jointHex: '#34D399',
   },
   architect: {
     title: 'Shadow Crawler',
-    specialty: 'Stealth Stalker × Crawling',
+    specialty: 'Stealth Stalker · Crawling',
     badge: 'CRAWLER',
     armorHex: '#18181B',
     armorDarkHex: '#09090B',
     jointHex: '#22D3EE',
   },
   glitch: {
-    title: 'Glitch Viper',
-    specialty: 'Obsidian Violet × Apex Gold Visor',
-    badge: 'VIPER',
+    title: 'Shadow Crawler',
+    specialty: 'Stealth Stalker · Crawling',
+    badge: 'CRAWLER',
     armorHex: '#3B1E6D',
     armorDarkHex: '#120822',
     jointHex: '#FACC15',
@@ -193,6 +193,7 @@ interface ArenaIdentitySetupModalProps {
   initialCallsign: string;
   initialAvatarId: string;
   initialCustomUrl?: string;
+  binaryUid?: string;
   isFirstEntry: boolean;
   isGuest?: boolean;
   userId?: string;
@@ -206,12 +207,13 @@ interface ArenaIdentitySetupModalProps {
 }
 
 /**
- * Dark-Smoke & Brushed Silver Mech Identity Selector:
- * Enforces globally unique Arena callsigns for logged-in accounts and random alphanumeric IDs for guest previews.
+ * Dark-Smoke & Brushed Silver Fighter Identity Selector:
+ * Enforces globally unique Arena callsigns + sequential Binary IDs for logged-in accounts.
  */
 export function ArenaIdentitySetupModal({
   initialCallsign,
   initialAvatarId,
+  binaryUid = '',
   isFirstEntry,
   isGuest = false,
   userId = '',
@@ -345,23 +347,22 @@ export function ArenaIdentitySetupModal({
             <div className="md:col-span-5 rounded-2xl bg-[#07090E] border border-zinc-400/20 p-5 flex flex-col items-center text-center space-y-3 relative overflow-hidden">
               <div className="absolute -top-14 left-1/2 -translate-x-1/2 w-40 h-40 rounded-full bg-zinc-200/10 blur-3xl pointer-events-none" />
               <span className="px-3 py-0.5 rounded-full bg-white/[0.06] border border-zinc-400/30 text-[10px] font-mono font-bold text-zinc-200 tracking-widest">
-                {meta.badge} MECH
+                {meta.badge}
               </span>
 
-              <div className="w-36 h-36 rounded-2xl border border-zinc-300/35 bg-gradient-to-b from-[#171A23] to-[#080A0F] shadow-[0_0_30px_rgba(226,232,240,0.12)] flex items-center justify-center">
-                <ColoredMechBadge
-                  armorHex={meta.armorHex}
-                  armorDarkHex={meta.armorDarkHex}
-                  jointHex={meta.jointHex}
-                  uid={`preview-${selectedAvatar.id}`}
-                  size="lg"
-                />
+              <div className="w-36 h-36 rounded-2xl border border-zinc-300/35 bg-gradient-to-b from-[#171A23] to-[#080A0F] shadow-[0_0_30px_rgba(226,232,240,0.12)] overflow-hidden flex items-center justify-center">
+                <ModelAvatar avatarId={selectedAvatar.id} alt={meta.title} />
               </div>
 
               <div>
                 <p className="font-mono text-sm font-black text-white truncate max-w-[200px]">
                   {sanitizeCallsign(callsign)}
                 </p>
+                {binaryUid && (
+                  <p className="text-[10px] font-mono font-black text-cyan-300 mt-0.5">
+                    BINARY ID: {binaryUid}
+                  </p>
+                )}
                 <p className="text-[11px] font-mono text-zinc-400 mt-0.5">
                   {meta.title} &bull; {meta.specialty}
                 </p>
@@ -444,7 +445,7 @@ export function ArenaIdentitySetupModal({
 
               <div className="space-y-2.5">
                 <span className="block text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-300">
-                  Choose Colored 3D Mech Skin
+                  Choose Fighter Model (Changeable Later in Mesh)
                 </span>
                 <div className="grid grid-cols-5 gap-2.5">
                   {PROVING_GROUNDS_AVATARS.map((av) => {
@@ -456,23 +457,20 @@ export function ArenaIdentitySetupModal({
                         type="button"
                         onClick={() => setAvatarId(av.id)}
                         title={`${avMeta.title} (${avMeta.specialty})`}
-                        className={`group relative rounded-xl p-2 border transition-all cursor-pointer bg-[#07090E] flex flex-col items-center ${
+                        className={`group relative rounded-xl p-1.5 border transition-all cursor-pointer bg-[#07090E] flex flex-col items-center ${
                           active
-                            ? 'border-zinc-200 ring-2 ring-zinc-300/35 shadow-[0_0_20px_rgba(226,232,240,0.2)] scale-[1.04]'
+                            ? 'border-cyan-300 ring-2 ring-cyan-400/40 shadow-[0_0_20px_rgba(34,211,238,0.25)] scale-[1.04]'
                             : 'border-white/10 opacity-80 hover:opacity-100 hover:border-zinc-400/40'
                         }`}
                       >
-                        <ColoredMechBadge
-                          armorHex={avMeta.armorHex}
-                          armorDarkHex={avMeta.armorDarkHex}
-                          jointHex={avMeta.jointHex}
-                          uid={`thumb-${av.id}`}
-                        />
-                        <p className="text-[9px] font-mono text-center text-zinc-300 truncate w-full mt-1">
+                        <div className="w-12 h-12 rounded-lg overflow-hidden border border-white/10 bg-[#0D0A1A]">
+                          <ModelAvatar avatarId={av.id} alt={avMeta.title} />
+                        </div>
+                        <p className="text-[8.5px] font-mono text-center text-zinc-300 truncate w-full mt-1">
                           {avMeta.badge}
                         </p>
                         {active && (
-                          <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-zinc-100 text-[#07090E] flex items-center justify-center shadow">
+                          <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-cyan-400 text-[#07090E] flex items-center justify-center shadow">
                             <Check className="w-2.5 h-2.5 stroke-[3]" />
                           </span>
                         )}

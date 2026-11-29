@@ -103,7 +103,7 @@ export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
     },
     {
       id: 'armory',
-      label: 'ARMORY',
+      label: 'MESH',
       icon: Palette,
       accent: 'text-fuchsia-300',
     },
@@ -130,7 +130,7 @@ export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
           transform: 'perspective(1000px) rotateY(7deg)',
           transformOrigin: 'left center',
         }}
-        className="flex flex-col gap-1.5 w-[184px] xl:w-[204px]"
+        className="flex flex-col gap-2 w-[205px] xl:w-[230px]"
       >
         {railItems.map((item) => {
           const Icon = item.icon;
@@ -143,7 +143,7 @@ export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
               style={{
                 clipPath: 'polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%)',
               }}
-              className={`group relative w-full flex items-center justify-between pl-4 pr-6 py-3.5 xl:py-4 backdrop-blur-2xl border-y border-r transition-all cursor-pointer text-left ${
+              className={`group relative w-full flex items-center justify-between pl-4 pr-6 py-4 xl:py-[18px] backdrop-blur-2xl border-y border-r transition-all cursor-pointer text-left ${
                 isOpen
                   ? 'bg-gradient-to-r from-fuchsia-600/35 via-[#18102C]/90 to-[#090714]/85 border-fuchsia-400/50 text-white'
                   : 'bg-[#07050E]/75 hover:bg-[#120D22]/88 border-white/12 hover:border-white/28 text-zinc-200 hover:text-white'
@@ -156,13 +156,13 @@ export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
                     : 'bg-white/20 opacity-0 group-hover:opacity-100'
                 }`}
               />
-              <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-3.5 min-w-0">
                 <Icon
-                  className={`w-[18px] h-[18px] shrink-0 transition-transform group-hover:scale-110 ${
+                  className={`w-5 h-5 shrink-0 transition-transform group-hover:scale-110 ${
                     isOpen ? item.accent : 'text-zinc-300 group-hover:text-cyan-300'
                   }`}
                 />
-                <span className="font-mono text-[11px] xl:text-xs font-black tracking-wider truncate">
+                <span className="font-mono text-xs xl:text-[13px] font-black tracking-wider truncate">
                   {item.label}
                 </span>
               </div>
@@ -185,7 +185,7 @@ export function ArenaLeftOpsRail({ engine }: ArenaLeftOpsRailProps) {
               {activeTab === 'bounties'
                 ? 'DAILY BOUNTIES'
                 : activeTab === 'armory'
-                  ? 'WARRIOR ARMORY'
+                  ? 'WARRIOR MESH'
                   : activeTab === 'track'
                     ? 'PROVEN TRACK'
                     : 'CAMPUS BRACKETS'}

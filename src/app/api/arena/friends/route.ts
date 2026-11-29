@@ -10,6 +10,7 @@ import {
   getMasterControlSubkey,
   updateMasterControlSubkey,
 } from '@/lib/admin/masterConfigStorage';
+import { ensureBinaryUidForUser } from '@/lib/arena/binaryUid';
 import type { UserArenaStats } from '@/app/api/arena/rating/route';
 import type { StoredArenaIdentity } from '@/app/api/arena/identity/route';
 
@@ -88,6 +89,10 @@ function isSyntheticUserId(userId: string): boolean {
   );
 }
 
+function myFriendIdsRaw(graph: SocialGraphState, userId: string): string[] {
+  return userId && Array.isArray(graph.friendships[userId]) ? graph.friendships[userId] : [];
+}
+
 function resolveLiveStatus(p?: UserPresence): { status: PresenceStatus; matchMinutes: number } {
   if (!p || !p.updatedAt) return { status: 'offline', matchMinutes: 0 };
   const ageMs = Date.now() - p.updatedAt;
@@ -114,11 +119,13 @@ export async function GET(request: NextRequest) {
     const userId = (searchParams.get('userId') || '').trim();
     const q = (searchParams.get('q') || '').trim().toLowerCase();
 
-    const [graphRaw, allRatings, allIdentities] = await Promise.all([
+    const [assignedUid, graphRaw, allRatings, allIdentitiesRaw] = await Promise.all([
+      userId ? ensureBinaryUidForUser(userId) : Promise.resolve(''),
       getMasterControlSubkey<SocialGraphState>('arena_social_graph_v1', DEFAULT_GRAPH, true),
       getMasterControlSubkey<Record<string, UserArenaStats>>('arena_user_ratings', {}, true),
       getMasterControlSubkey<Record<string, StoredArenaIdentity>>('arena_user_identities', {}, true),
     ]);
+    let allIdentities = allIdentitiesRaw;
 
     const graph: SocialGraphState = {
       friendships: graphRaw?.friendships || {},
@@ -155,6 +162,35 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // Ensure active candidates & friends without a binaryUid yet get sequential binary IDs starting at "1"
+    const allNeededUids = new Set<string>([
+      ...(userId ? [userId] : []),
+      ...myFriendIdsRaw(graph, userId),
+    ]);
+    for (const p of profiles) {
+      if (p.user_id && !p.is_suspended && p.status !== 'suspended' && p.role !== 'faculty' && !isSyntheticUserId(p.user_id)) {
+        allNeededUids.add(p.user_id);
+      }
+    }
+    for (const uid of Object.keys(graph.presence)) {
+      if (!isSyntheticUserId(uid)) allNeededUids.add(uid);
+    }
+
+    let assignedAny = false;
+    for (const uid of Array.from(allNeededUids)) {
+      if (!allIdentities[uid]?.binaryUid) {
+        await ensureBinaryUidForUser(uid);
+        assignedAny = true;
+      }
+    }
+    if (assignedAny) {
+      allIdentities = await getMasterControlSubkey<Record<string, StoredArenaIdentity>>(
+        'arena_user_identities',
+        {},
+        true
+      );
+    }
+
     const buildUserCard = (uid: string) => {
       const p = profileMap.get(uid);
       const idn = allIdentities[uid];
@@ -165,8 +201,10 @@ export async function GET(request: NextRequest) {
       const college = (pres?.college || p?.college || 'Kollabrix').trim();
       const elo = typeof rat?.elo === 'number' ? rat.elo : pres?.elo || 1200;
       const avatarId = idn?.avatarId || pres?.avatarId || 'walker';
+      const binaryUid = idn?.binaryUid || '';
       return {
         userId: uid,
+        binaryUid,
         name,
         college,
         elo,
@@ -210,6 +248,8 @@ export async function GET(request: NextRequest) {
       .filter((c) => {
         if (!q) return true;
         return (
+          c.binaryUid === q ||
+          c.binaryUid.includes(q) ||
           c.name.toLowerCase().includes(q) ||
           c.userId.toLowerCase().includes(q) ||
           c.college.toLowerCase().includes(q)
@@ -238,6 +278,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         success: true,
+        myBinaryUid: assignedUid || allIdentities[userId]?.binaryUid || '',
         friends,
         requests: incomingRequests,
         recommended,
@@ -405,6 +446,21 @@ export async function POST(request: NextRequest) {
       if (idx !== -1) {
         graph.invites[idx] = { ...graph.invites[idx], guestReady: ready };
         await updateMasterControlSubkey('arena_social_graph_v1', graph);
+      }
+      return NextResponse.json({ success: true });
+    }
+
+    if (action === 'start_friend_match') {
+      const targetUserId = String(body?.targetUserId || '').trim();
+      const roomCode = String(body?.roomCode || '').trim().toUpperCase();
+      if (roomCode) {
+        const idx = graph.invites.findIndex(
+          (i) => i.fromUserId === userId && (!targetUserId || i.toUserId === targetUserId)
+        );
+        if (idx !== -1) {
+          graph.invites[idx] = { ...graph.invites[idx], roomCode, expiresAt: now + 300_000 };
+          await updateMasterControlSubkey('arena_social_graph_v1', graph);
+        }
       }
       return NextResponse.json({ success: true });
     }
