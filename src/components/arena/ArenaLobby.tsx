@@ -171,7 +171,6 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
     name: ownName,
     uidLabel: ownUidLabel,
     avatarUrl: getAvatarImageUrl(engine.selectedAvatarId, engine.customAvatarUrl),
-    avatarId: engine.selectedAvatarId,
   };
 
   const challengerPad: StagePadOccupant | null = invitedFriend
@@ -179,7 +178,6 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
         name: invitedFriend.name,
         uidLabel: `${invitedFriend.college || 'CHALLENGER'} · ${invitedFriend.elo} ELO`,
         avatarUrl: getAvatarImageUrl(invitedFriend.avatarId),
-        avatarId: invitedFriend.avatarId || 'sentinel',
       }
     : null;
 

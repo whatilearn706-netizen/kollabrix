@@ -146,7 +146,7 @@ function attachCyberRimShader(
   mat.needsUpdate = true;
 }
 
-export function applyPBRSuitToModel(root: THREE.Object3D, skinId: string) {
+function applyPBRSuitToModel(root: THREE.Object3D, skinId: string) {
   const pal = AVATAR_3D_PALETTES[skinId] || AVATAR_3D_PALETTES.walker;
   const neonHex = SKIN_NEON_HEX[skinId] || 0x22d3ee;
   const liftedArmor = new THREE.Color(pal.armorMain).lerp(new THREE.Color(0x94a3b8), 0.14);
@@ -203,7 +203,7 @@ export function applyPBRSuitToModel(root: THREE.Object3D, skinId: string) {
   });
 }
 
-export function normalizeCharacterFit(obj: THREE.Object3D) {
+function normalizeCharacterFit(obj: THREE.Object3D) {
   obj.scale.setScalar(1);
   obj.position.set(0, 0, 0);
   obj.updateMatrixWorld(true);
