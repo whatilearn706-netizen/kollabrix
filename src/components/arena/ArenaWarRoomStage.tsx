@@ -4,11 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import {
-  HERO_MODEL_URLS,
-  applyPBRSuitToModel,
-  normalizeCharacterFit,
-} from './Arena3DHangarWorld';
+import { normalizeCharacterFit } from './Arena3DHangarWorld';
 
 export interface StagePadOccupant {
   name: string;
@@ -31,14 +27,154 @@ interface ProjectedPad {
   h: number;
 }
 
-const FLOOR_Y = -1.42;
+const IMG_ASPECT = 1376 / 768;
+const CAM_Z = 6.5;
+const CAM_FOV = 38;
+
+// Textured PBR upright tactical models (never the untextured plastic Y-Bot dummy)
+const TACTICAL_GLB_BY_SKIN: Record<string, { url: string; tint: number; rim: number }> = {
+  walker: { url: '/models/hero-entry.glb', tint: 0xdbeafe, rim: 0x38bdf8 },
+  ronin: { url: '/models/hero-dancer.glb', tint: 0xe2e8f0, rim: 0x94a3b8 },
+  sentinel: { url: '/models/hero-entry.glb', tint: 0xfecdd3, rim: 0xf43f5e },
+  coder: { url: '/models/hero-entry.glb', tint: 0xd1fae5, rim: 0x34d399 },
+  architect: { url: '/models/hero-entry.glb', tint: 0xfef3c7, rim: 0xfbbf24 },
+};
 
 /**
- * Pure 3D WebGL War-Room Lobby:
- * - Dark-obsidian architectural room with reflective floor, overhead light bar & 3D Gothic Gate
- * - Rotating 3D obsidian octahedron prism lattice + glowing halo rings on center pedestal
- * - Real animated 3D standing GLB fighter model on the left pad & teammate / '+' pad on the right
- * - Interactive drag-to-orbit + smooth mouse parallax + 3D-projected clickable floor pads & labels
+ * Applies dark-obsidian War-Room PBR grading so the 3D textured soldier blends
+ * naturally with the overhead white fluorescent tube & misty concrete floor of Image 2.
+ */
+function styleWarRoomSoldier(root: THREE.Object3D, skinId: string) {
+  const cfg = TACTICAL_GLB_BY_SKIN[skinId] || TACTICAL_GLB_BY_SKIN.walker;
+  const tintColor = new THREE.Color(cfg.tint);
+  const rimColor = new THREE.Color(cfg.rim);
+
+  root.traverse((node) => {
+    const mesh = node as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.material) return;
+    mesh.frustumCulled = false;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    const clonedMats = mats.map((raw) => {
+      const m = (raw as THREE.MeshStandardMaterial).clone();
+      if (m.color) {
+        m.color.multiplyScalar(0.92).lerp(tintColor, 0.12);
+      }
+      m.roughness = Math.min(0.58, Math.max(0.28, m.roughness ?? 0.45));
+      m.metalness = Math.max(0.42, m.metalness ?? 0.35);
+      m.emissive = rimColor.clone().multiplyScalar(0.11);
+      m.needsUpdate = true;
+      return m;
+    });
+    mesh.material = Array.isArray(mesh.material) ? clonedMats : clonedMats[0];
+  });
+}
+
+/**
+ * Grounds an animated Mixamo SkinnedMesh by measuring its LIVE posed bone positions
+ * (feet/toes to head) after AnimationMixer evaluates frame 0, eliminating baked Hips offsets!
+ */
+function groundAnimatedSoldierToPad(
+  cloned: THREE.Object3D,
+  parentSlot: THREE.Group,
+  targetHeight = 1.62
+) {
+  cloned.position.set(0, 0, 0);
+  cloned.scale.setScalar(1);
+  parentSlot.updateMatrixWorld(true);
+  cloned.updateMatrixWorld(true);
+
+  const invParent = parentSlot.matrixWorld.clone().invert();
+  const boneLocal = new THREE.Vector3();
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let sumX = 0;
+  let sumZ = 0;
+  let footCount = 0;
+  let boneCount = 0;
+
+  cloned.traverse((n) => {
+    if ((n as THREE.Bone).isBone) {
+      n.getWorldPosition(boneLocal).applyMatrix4(invParent);
+      if (boneLocal.y < minY) minY = boneLocal.y;
+      if (boneLocal.y > maxY) maxY = boneLocal.y;
+      boneCount++;
+      const nm = n.name.toLowerCase();
+      if (nm.includes('foot') || nm.includes('toe')) {
+        sumX += boneLocal.x;
+        sumZ += boneLocal.z;
+        footCount++;
+      }
+    }
+  });
+
+  if (boneCount > 2 && maxY > minY + 0.01) {
+    // Add ~8% head clearance above the neck/head bone
+    const fullSpan = (maxY - minY) * 1.08;
+    const s = targetHeight / fullSpan;
+    cloned.scale.setScalar(s);
+    const cx = footCount > 0 ? sumX / footCount : 0;
+    const cz = footCount > 0 ? sumZ / footCount : 0;
+    cloned.position.set(-cx * s, -minY * s + 0.02, -cz * s);
+  } else {
+    normalizeCharacterFit(cloned);
+    cloned.scale.multiplyScalar(0.75);
+  }
+}
+
+/**
+ * Creates a soft radial dark-obsidian pad cap + cyan/emerald glow ring that covers
+ * the painted '+' on an occupied floor pad and grounds the 3D fighter's boots with a contact shadow.
+ */
+function createOccupiedPadBase(ringHex: number) {
+  const group = new THREE.Group();
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    // Dark obsidian center covering the static '+' with soft feathered outer edge
+    const g = ctx.createRadialGradient(128, 128, 12, 128, 128, 122);
+    g.addColorStop(0, 'rgba(9, 12, 17, 0.98)');
+    g.addColorStop(0.58, 'rgba(12, 16, 23, 0.95)');
+    g.addColorStop(0.82, 'rgba(14, 20, 28, 0.55)');
+    g.addColorStop(1, 'rgba(14, 20, 28, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  const cap = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.18, 0.44),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
+  );
+  cap.position.set(0, 0.01, -0.02);
+  group.add(cap);
+
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.36, 0.41, 64),
+    new THREE.MeshBasicMaterial({
+      color: ringHex,
+      transparent: true,
+      opacity: 0.78,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  ring.rotation.x = -Math.PI / 2 + 0.34;
+  ring.scale.set(1.15, 0.46, 1);
+  ring.position.set(0, 0.015, 0.02);
+  group.add(ring);
+
+  return group;
+}
+
+/**
+ * 3D Camera-Projected War-Room Diorama:
+ * - Preserves 100% of Image 2's dark-obsidian War-Room & Infinity Octahedron Core aesthetic
+ * - Displaces the entire architectural room along perspective camera rays using a 3D depth map
+ *   so moving/dragging the camera produces genuine multi-plane 3D parallax across walls, chair, desk, door & prism
+ * - Grounds a real PBR-textured 3D armored fighter (`hero-entry.glb`) standing directly on the left floor pad
+ *   (and a second 3D fighter on the right pad when a challenger joins)
  */
 export function ArenaWarRoomStage({
   youPad,
@@ -49,13 +185,13 @@ export function ArenaWarRoomStage({
   const wrapperRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pointerRef = useRef({ x: 0, y: 0 });
-  const orbitRef = useRef({ yaw: 0, pitch: 0, dragging: false, lastX: 0, lastY: 0 });
+  const dragRef = useRef({ yaw: 0, pitch: 0, active: false, lx: 0, ly: 0 });
 
-  const [leftProj, setLeftProj] = useState<ProjectedPad>({ x: 380, y: 540, w: 150, h: 90 });
-  const [rightProj, setRightProj] = useState<ProjectedPad>({ x: 900, y: 540, w: 150, h: 90 });
+  const [leftProj, setLeftProj] = useState<ProjectedPad>({ x: 410, y: 660, w: 160, h: 90 });
+  const [rightProj, setRightProj] = useState<ProjectedPad>({ x: 870, y: 660, w: 160, h: 90 });
 
-  const mountLeftSkinRef = useRef<((skinId: string) => void) | null>(null);
-  const mountRightSkinRef = useRef<((skinId: string | null) => void) | null>(null);
+  const mountLeftRef = useRef<((skinId: string) => void) | null>(null);
+  const mountRightRef = useRef<((skinId: string | null) => void) | null>(null);
 
   const youSkinId = youPad.avatarId || 'walker';
   const challengerSkinId = challengerPad ? challengerPad.avatarId || 'sentinel' : null;
@@ -65,14 +201,14 @@ export function ArenaWarRoomStage({
     const canvas = canvasRef.current;
     if (!el || !canvas) return;
 
+    let disposed = false;
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x06080c);
-    scene.fog = new THREE.FogExp2(0x06080c, 0.068);
+    scene.background = new THREE.Color(0x07090d);
 
     const w0 = el.clientWidth || 1280;
-    const h0 = el.clientHeight || 720;
-    const camera = new THREE.PerspectiveCamera(42, w0 / Math.max(1, h0), 0.1, 60);
-    camera.position.set(0, 0.52, 7.35);
+    const h0 = el.clientHeight || 800;
+    const camera = new THREE.PerspectiveCamera(CAM_FOV, w0 / Math.max(1, h0), 0.1, 40);
+    camera.position.set(0, 0, CAM_Z);
 
     const renderer = new THREE.WebGLRenderer({
       canvas,
@@ -83,262 +219,158 @@ export function ArenaWarRoomStage({
     renderer.setSize(w0, h0, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMappingExposure = 1.08;
 
-    // 1. War-Room Lighting (Overhead Linear Key + Left Cyan + Right Amber/Violet Rim)
-    scene.add(new THREE.AmbientLight(0xdbeafe, 0.72));
+    // Studio lighting matching Image 2's overhead white fluorescent bar + cool cyan/warm floor pad bounce
+    scene.add(new THREE.AmbientLight(0xdbeafe, 1.05));
 
-    const overheadSpot = new THREE.SpotLight(0xffffff, 48, 22, Math.PI / 3.4, 0.55, 1.3);
-    overheadSpot.position.set(0, 4.4, 1.4);
-    overheadSpot.castShadow = true;
-    overheadSpot.shadow.mapSize.set(1024, 1024);
-    scene.add(overheadSpot);
+    const keyTop = new THREE.DirectionalLight(0xffffff, 2.5);
+    keyTop.position.set(0, 4.6, 3.2);
+    scene.add(keyTop);
 
-    const leftRim = new THREE.PointLight(0x38bdf8, 12, 10, 1.4);
-    leftRim.position.set(-2.9, 1.2, 2.2);
-    scene.add(leftRim);
+    const leftPadBounce = new THREE.PointLight(0x67e8f9, 4.5, 5.5, 1.5);
+    leftPadBounce.position.set(-1.35, -1.15, 2.2);
+    scene.add(leftPadBounce);
 
-    const rightRim = new THREE.PointLight(0xf59e0b, 9, 10, 1.4);
-    rightRim.position.set(2.9, 1.2, 2.2);
-    scene.add(rightRim);
+    const rightPadBounce = new THREE.PointLight(0xfbbf24, 3.2, 5.5, 1.5);
+    rightPadBounce.position.set(1.35, -1.15, 2.2);
+    scene.add(rightPadBounce);
 
-    const backGateLight = new THREE.PointLight(0xe2e8f0, 10, 12, 1.5);
-    backGateLight.position.set(0, 1.9, -3.5);
-    scene.add(backGateLight);
+    const backRim = new THREE.DirectionalLight(0x93c5fd, 1.35);
+    backRim.position.set(0, 1.8, -3.0);
+    scene.add(backRim);
 
-    // 2. Pure 3D Architectural Obsidian War-Room
-    const roomGroup = new THREE.Group();
-    scene.add(roomGroup);
+    // 1. Perspective-Correct 3D Camera-Ray Displaced Diorama Mesh of Image 2
+    const texLoader = new THREE.TextureLoader();
+    const colorTex = texLoader.load('/images/arena-warroom-stage.jpg');
+    colorTex.colorSpace = THREE.SRGBColorSpace;
+    colorTex.minFilter = THREE.LinearFilter;
+    colorTex.magFilter = THREE.LinearFilter;
 
-    const floorMat = new THREE.MeshStandardMaterial({
-      color: 0x0b0e14,
-      metalness: 0.72,
-      roughness: 0.34,
-    });
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(26, 22), floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = FLOOR_Y;
-    floor.receiveShadow = true;
-    roomGroup.add(floor);
+    const depthTex = texLoader.load('/images/arena-warroom-depth.png');
+    depthTex.minFilter = THREE.LinearFilter;
+    depthTex.magFilter = THREE.LinearFilter;
 
-    const grid = new THREE.GridHelper(22, 28, 0x2a3346, 0x121722);
-    grid.position.y = FLOOR_Y + 0.004;
-    (grid.material as THREE.Material).transparent = true;
-    (grid.material as THREE.Material).opacity = 0.45;
-    roomGroup.add(grid);
-
-    const wallMat = new THREE.MeshStandardMaterial({
-      color: 0x090b10,
-      metalness: 0.3,
-      roughness: 0.88,
-    });
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(26, 12), wallMat);
-    backWall.position.set(0, 2.8, -5.8);
-    roomGroup.add(backWall);
-
-    // Architectural obsidian pillars flanking the room
-    const pillarMat = new THREE.MeshStandardMaterial({
-      color: 0x11151f,
-      metalness: 0.55,
-      roughness: 0.48,
-    });
-    [-4.6, -2.5, 2.5, 4.6].forEach((px) => {
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.45, 7.5, 0.65), pillarMat);
-      pillar.position.set(px, 2.2, -5.35);
-      roomGroup.add(pillar);
-    });
-
-    // Overhead white LED light bar (positioned below the top nav pill)
-    const lightBar = new THREE.Mesh(
-      new THREE.BoxGeometry(3.6, 0.055, 0.08),
-      new THREE.MeshBasicMaterial({ color: 0xffffff })
-    );
-    lightBar.position.set(0, 2.22, -1.7);
-    roomGroup.add(lightBar);
-
-    // Gothic Arched Gate at back center (GLB + clean procedural frame fallback)
-    const gateAnchor = new THREE.Group();
-    gateAnchor.position.set(0, FLOOR_Y, -4.95);
-    roomGroup.add(gateAnchor);
-
-    const gltfLoader = new GLTFLoader();
-    let disposed = false;
-
-    gltfLoader.load(
-      '/models/kollabrix-arena-gate.glb',
-      (gltf) => {
-        if (disposed) return;
-        const gate = gltf.scene;
-        const box = new THREE.Box3().setFromObject(gate);
-        const size = box.getSize(new THREE.Vector3());
-        const scale = 3.95 / Math.max(0.5, size.y);
-        gate.scale.setScalar(scale);
-        gate.updateMatrixWorld(true);
-        const sb = new THREE.Box3().setFromObject(gate);
-        const c = sb.getCenter(new THREE.Vector3());
-        gate.position.set(-c.x, -sb.min.y, -c.z);
-        gate.traverse((n) => {
-          const m = n as THREE.Mesh;
-          if (m.isMesh && m.material) {
-            const mat = (m.material as THREE.MeshStandardMaterial).clone();
-            mat.color?.multiplyScalar(0.55);
-            mat.metalness = Math.max(0.45, mat.metalness ?? 0.4);
-            mat.roughness = Math.min(0.65, mat.roughness ?? 0.55);
-            m.material = mat;
-          }
-        });
-        gateAnchor.add(gate);
-      },
-      undefined,
-      () => {}
-    );
-
-    // 3. Centerpiece Pedestal + Rotating Obsidian Octahedron Core & Halo Rings
-    const centerGroup = new THREE.Group();
-    centerGroup.position.set(0, FLOOR_Y, -0.45);
-    scene.add(centerGroup);
-
-    const pedBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.95, 1.1, 0.14, 48),
-      new THREE.MeshStandardMaterial({ color: 0x151923, metalness: 0.85, roughness: 0.25 })
-    );
-    pedBase.position.y = 0.07;
-    centerGroup.add(pedBase);
-
-    const pedGlowRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.92, 0.025, 16, 64),
-      new THREE.MeshBasicMaterial({ color: 0xe2e8f0 })
-    );
-    pedGlowRing.rotation.x = Math.PI / 2;
-    pedGlowRing.position.y = 0.15;
-    centerGroup.add(pedGlowRing);
-
-    const prismGroup = new THREE.Group();
-    prismGroup.position.y = 1.65;
-    centerGroup.add(prismGroup);
-
-    const outerFrame = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.72, 0),
-      new THREE.MeshStandardMaterial({
-        color: 0x1e2430,
-        metalness: 0.9,
-        roughness: 0.2,
-        wireframe: true,
-      })
-    );
-    prismGroup.add(outerFrame);
-
-    const innerPrism = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.54, 0),
-      new THREE.MeshStandardMaterial({
-        color: 0x0f172a,
-        emissive: 0x38bdf8,
-        emissiveIntensity: 0.45,
-        metalness: 0.88,
-        roughness: 0.18,
-      })
-    );
-    prismGroup.add(innerPrism);
-
-    const topHalo = new THREE.Mesh(
-      new THREE.TorusGeometry(0.62, 0.045, 18, 56),
-      new THREE.MeshStandardMaterial({
-        color: 0x181c24,
-        emissive: 0x60a5fa,
-        emissiveIntensity: 0.35,
-        metalness: 0.9,
-        roughness: 0.2,
-      })
-    );
-    topHalo.rotation.x = Math.PI / 2;
-    topHalo.position.y = 0.86;
-    prismGroup.add(topHalo);
-
-    const bottomHalo = new THREE.Mesh(
-      new THREE.TorusGeometry(0.58, 0.04, 18, 56),
-      new THREE.MeshBasicMaterial({ color: 0xe2e8f0 })
-    );
-    bottomHalo.rotation.x = Math.PI / 2;
-    bottomHalo.position.y = -0.82;
-    prismGroup.add(bottomHalo);
-
-    // 4. Left & Right Holographic Floor Pads + Real Standing 3D GLB Fighters
-    const createPadRig = (xPos: number, accentHex: number) => {
-      const rig = new THREE.Group();
-      rig.position.set(xPos, FLOOR_Y, 0.95);
-      scene.add(rig);
-
-      const disc = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.88, 0.96, 0.06, 48),
-        new THREE.MeshStandardMaterial({ color: 0x11151e, metalness: 0.82, roughness: 0.28 })
-      );
-      disc.position.y = 0.03;
-      disc.receiveShadow = true;
-      rig.add(disc);
-
-      const outerRing = new THREE.Mesh(
-        new THREE.TorusGeometry(0.9, 0.022, 16, 64),
-        new THREE.MeshBasicMaterial({ color: accentHex })
-      );
-      outerRing.rotation.x = Math.PI / 2;
-      outerRing.position.y = 0.068;
-      rig.add(outerRing);
-
-      const innerRing = new THREE.Mesh(
-        new THREE.TorusGeometry(0.62, 0.012, 12, 48),
-        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72 })
-      );
-      innerRing.rotation.x = Math.PI / 2;
-      innerRing.position.y = 0.068;
-      rig.add(innerRing);
-
-      const slotAnchor = new THREE.Group();
-      slotAnchor.position.y = 0.06;
-      rig.add(slotAnchor);
-
-      return { rig, slotAnchor, outerRing };
+    const dioramaUniforms = {
+      uMap: { value: colorTex },
+      uDepth: { value: depthTex },
+      uCamZ: { value: CAM_Z },
+      uDepthStrength: { value: 2.65 },
     };
 
-    const leftPad = createPadRig(-1.45, 0x38bdf8);
-    const rightPad = createPadRig(1.45, 0xf59e0b);
+    const dioramaMat = new THREE.ShaderMaterial({
+      uniforms: dioramaUniforms,
+      depthWrite: false,
+      depthTest: false,
+      vertexShader: `
+        uniform sampler2D uDepth;
+        uniform float uCamZ;
+        uniform float uDepthStrength;
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          float d = texture2D(uDepth, uv).r;
+          // d in [0..1]: 0.08 = back wall (far), 0.72 = floor pads / prism (near)
+          // Displace strictly along the neutral camera ray from (0, 0, uCamZ) in world space
+          // so at rest the image aligns 100% pixel-exact, and shifts with true 3D perspective on camera move!
+          vec3 baseWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+          vec3 camOrigin = vec3(0.0, 0.0, uCamZ);
+          vec3 ray = baseWorld - camOrigin;
+          float rayScale = 1.0 + (0.48 - d) * (uDepthStrength / uCamZ);
+          vec3 worldPos = camOrigin + ray * rayScale;
+          gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uMap;
+        varying vec2 vUv;
+        void main() {
+          vec4 c = texture2D(uMap, vUv);
+          gl_FragColor = c;
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `,
+    });
 
-    // '+' 3D Hologram emblem on Right Pad when no challenger is staged yet
-    const plusGroup = new THREE.Group();
-    plusGroup.position.y = 0.62;
-    const plusMat = new THREE.MeshBasicMaterial({ color: 0xfef3c7, transparent: true, opacity: 0.82 });
-    const plusH = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.08, 0.06), plusMat);
-    const plusV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 0.06), plusMat);
-    plusGroup.add(plusH, plusV);
-    rightPad.slotAnchor.add(plusGroup);
+    const dioramaGeo = new THREE.PlaneGeometry(1, 1, 160, 90);
+    const dioramaMesh = new THREE.Mesh(dioramaGeo, dioramaMat);
+    dioramaMesh.renderOrder = -10;
+    scene.add(dioramaMesh);
 
-    // GLB Model Loader & Cache for Standing 3D Fighters
+    // 2. Subtle 3D Rotating Holographic Orbital Ring locked around Image 2's Center Infinity Core
+    const prismAuraGroup = new THREE.Group();
+    scene.add(prismAuraGroup);
+
+    const auraRing1 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.08, 0.007, 12, 96),
+      new THREE.MeshBasicMaterial({
+        color: 0xbae6fd,
+        transparent: true,
+        opacity: 0.32,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    auraRing1.rotation.set(1.08, 0.32, 0);
+    prismAuraGroup.add(auraRing1);
+
+    const auraRing2 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.16, 0.006, 12, 96),
+      new THREE.MeshBasicMaterial({
+        color: 0xe9d5ff,
+        transparent: true,
+        opacity: 0.25,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    auraRing2.rotation.set(-1.02, -0.38, 0);
+    prismAuraGroup.add(auraRing2);
+
+    // 3. Left & Right 3D Floor Pad Anchors (computed dynamically to stay locked to Image 2's exact pad UVs)
+    const leftPadGroup = new THREE.Group();
+    scene.add(leftPadGroup);
+    const leftBaseCover = createOccupiedPadBase(0x67e8f9);
+    leftPadGroup.add(leftBaseCover);
+    const leftFighterSlot = new THREE.Group();
+    leftPadGroup.add(leftFighterSlot);
+
+    const rightPadGroup = new THREE.Group();
+    scene.add(rightPadGroup);
+    const rightBaseCover = createOccupiedPadBase(0x34d399);
+    rightBaseCover.visible = false;
+    rightPadGroup.add(rightBaseCover);
+    const rightFighterSlot = new THREE.Group();
+    rightPadGroup.add(rightFighterSlot);
+
+    // Load & cache PBR Tactical GLB Fighters
+    const gltfLoader = new GLTFLoader();
     const modelCache = new Map<string, { scene: THREE.Group; animations: THREE.AnimationClip[] }>();
-    let leftModel: THREE.Object3D | null = null;
+    let leftFighter: THREE.Object3D | null = null;
     let leftMixer: THREE.AnimationMixer | null = null;
-    let leftToken = 0;
+    let leftTok = 0;
 
-    let rightModel: THREE.Object3D | null = null;
+    let rightFighter: THREE.Object3D | null = null;
     let rightMixer: THREE.AnimationMixer | null = null;
-    let rightToken = 0;
+    let rightTok = 0;
 
-    const loadFighter = (
+    const loadTacticalModel = (
       skinId: string,
       cb: (entry: { scene: THREE.Group; animations: THREE.AnimationClip[] }) => void
     ) => {
-      const url = HERO_MODEL_URLS[skinId] || HERO_MODEL_URLS.walker;
-      const cached = modelCache.get(url);
-      if (cached) {
-        cb(cached);
+      const cfg = TACTICAL_GLB_BY_SKIN[skinId] || TACTICAL_GLB_BY_SKIN.walker;
+      const hit = modelCache.get(cfg.url);
+      if (hit) {
+        cb(hit);
         return;
       }
       gltfLoader.load(
-        url,
+        cfg.url,
         (gltf) => {
           if (disposed) return;
           const entry = { scene: gltf.scene, animations: gltf.animations || [] };
-          modelCache.set(url, entry);
+          modelCache.set(cfg.url, entry);
           cb(entry);
         },
         undefined,
@@ -346,113 +378,155 @@ export function ArenaWarRoomStage({
       );
     };
 
-    const mountFighter = (skinId: string | null, isRight: boolean) => {
+    const mountPadFighter = (skinId: string | null, isRight: boolean) => {
       if (isRight) {
-        const tok = ++rightToken;
+        const tok = ++rightTok;
         if (!skinId) {
-          if (rightModel) rightPad.slotAnchor.remove(rightModel);
+          if (rightFighter) rightFighterSlot.remove(rightFighter);
           rightMixer?.stopAllAction();
-          rightModel = null;
+          rightFighter = null;
           rightMixer = null;
-          plusGroup.visible = true;
+          rightBaseCover.visible = false;
           return;
         }
-        plusGroup.visible = false;
-        loadFighter(skinId, (entry) => {
-          if (disposed || tok !== rightToken) return;
+        rightBaseCover.visible = true;
+        loadTacticalModel(skinId, (entry) => {
+          if (disposed || tok !== rightTok) return;
           const cloned = cloneSkeleton(entry.scene);
-          normalizeCharacterFit(cloned);
-          cloned.scale.multiplyScalar(0.96);
-          cloned.rotation.y = -0.34;
-          applyPBRSuitToModel(cloned, skinId);
-          cloned.traverse((n) => {
-            if ((n as THREE.Mesh).isMesh) (n as THREE.Mesh).castShadow = true;
-          });
-          if (rightModel) rightPad.slotAnchor.remove(rightModel);
+          cloned.rotation.y = -0.28;
+          styleWarRoomSoldier(cloned, skinId);
+          if (rightFighter) rightFighterSlot.remove(rightFighter);
           rightMixer?.stopAllAction();
-          rightModel = cloned;
-          rightPad.slotAnchor.add(cloned);
+          rightFighter = cloned;
+          rightFighterSlot.add(cloned);
           if (entry.animations.length > 0) {
             rightMixer = new THREE.AnimationMixer(cloned);
             const act = rightMixer.clipAction(entry.animations[0]);
-            act.time = 0.4;
+            act.time = 1.2;
+            act.timeScale = 0.75;
             act.play();
+            rightMixer.update(0.01);
           }
+          groundAnimatedSoldierToPad(cloned, rightFighterSlot, 1.62);
         });
       } else if (skinId) {
-        const tok = ++leftToken;
-        loadFighter(skinId, (entry) => {
-          if (disposed || tok !== leftToken) return;
+        const tok = ++leftTok;
+        loadTacticalModel(skinId, (entry) => {
+          if (disposed || tok !== leftTok) return;
           const cloned = cloneSkeleton(entry.scene);
-          normalizeCharacterFit(cloned);
-          cloned.scale.multiplyScalar(0.96);
-          cloned.rotation.y = 0.34;
-          applyPBRSuitToModel(cloned, skinId);
-          cloned.traverse((n) => {
-            if ((n as THREE.Mesh).isMesh) (n as THREE.Mesh).castShadow = true;
-          });
-          if (leftModel) leftPad.slotAnchor.remove(leftModel);
+          cloned.rotation.y = 0.28;
+          styleWarRoomSoldier(cloned, skinId);
+          if (leftFighter) leftFighterSlot.remove(leftFighter);
           leftMixer?.stopAllAction();
-          leftModel = cloned;
-          leftPad.slotAnchor.add(cloned);
+          leftFighter = cloned;
+          leftFighterSlot.add(cloned);
           if (entry.animations.length > 0) {
             leftMixer = new THREE.AnimationMixer(cloned);
-            leftMixer.clipAction(entry.animations[0]).play();
+            const act = leftMixer.clipAction(entry.animations[0]);
+            act.timeScale = 0.78;
+            act.play();
+            leftMixer.update(0.01);
           }
+          groundAnimatedSoldierToPad(cloned, leftFighterSlot, 1.62);
         });
       }
     };
 
-    mountLeftSkinRef.current = (s) => mountFighter(s, false);
-    mountRightSkinRef.current = (s) => mountFighter(s, true);
+    mountLeftRef.current = (s) => mountPadFighter(s, false);
+    mountRightRef.current = (s) => mountPadFighter(s, true);
+    mountPadFighter(youSkinId, false);
+    mountPadFighter(challengerSkinId, true);
 
-    mountFighter(youSkinId, false);
-    mountFighter(challengerSkinId, true);
-
-    // 5. Subtle 3D Ambient Particles
-    const sparkCount = 60;
-    const sparkPositions = new Float32Array(sparkCount * 3);
+    // 4. Floating 3D War-Room Dust & Pad Sparks in Real 3D Depth
+    const sparkCount = 72;
+    const sparkPos = new Float32Array(sparkCount * 3);
     for (let i = 0; i < sparkCount; i++) {
-      sparkPositions[i * 3] = (Math.random() - 0.5) * 8;
-      sparkPositions[i * 3 + 1] = FLOOR_Y + Math.random() * 4.2;
-      sparkPositions[i * 3 + 2] = (Math.random() - 0.5) * 5;
+      sparkPos[i * 3] = (Math.random() - 0.5) * 6.8;
+      sparkPos[i * 3 + 1] = (Math.random() - 0.5) * 3.8;
+      sparkPos[i * 3 + 2] = -0.8 + Math.random() * 2.4;
     }
     const sparkGeo = new THREE.BufferGeometry();
-    sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPositions, 3));
+    sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
     const sparkMat = new THREE.PointsMaterial({
-      color: 0xe2e8f0,
-      size: 0.036,
+      color: 0xfef3c7,
+      size: 0.032,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.52,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     scene.add(new THREE.Points(sparkGeo, sparkMat));
 
-    const updateSize = () => {
+    // Helper: Map Image 2 UV (u in 0..1 left->right, vImg in 0..1 top->bottom) + depth d into exact 3D world space!
+    let planeW = 10;
+    let planeH = 5.6;
+
+    const uvToWorld = (u: number, vImg: number, d: number) => {
+      const uvY = 1.0 - vImg;
+      const baseX = (u - 0.5) * planeW;
+      const baseY = (uvY - 0.5) * planeH;
+      const rayScale = 1.0 + (0.48 - d) * (dioramaUniforms.uDepthStrength.value / CAM_Z);
+      return new THREE.Vector3(
+        baseX * rayScale,
+        baseY * rayScale,
+        CAM_Z - CAM_Z * rayScale
+      );
+    };
+
+    const updateLayout = () => {
       const w = el.clientWidth || window.innerWidth;
       const h = el.clientHeight || window.innerHeight;
       renderer.setSize(w, h, false);
-      const aspect = w / Math.max(1, h);
-      camera.aspect = aspect;
-      camera.fov = aspect < 1.15 ? 50 : 42;
+      const viewAspect = w / Math.max(1, h);
+      camera.aspect = viewAspect;
       camera.updateProjectionMatrix();
+
+      // Fit plane at z=0 with object-fit: cover + 1.08x overscan so 3D camera orbit never reveals edges
+      const visH = 2 * CAM_Z * Math.tan(THREE.MathUtils.degToRad(CAM_FOV * 0.5));
+      const visW = visH * viewAspect;
+      const overscan = 1.22;
+      if (viewAspect > IMG_ASPECT) {
+        planeW = visW * overscan;
+        planeH = planeW / IMG_ASPECT;
+      } else {
+        planeH = visH * overscan;
+        planeW = planeH * IMG_ASPECT;
+      }
+      dioramaMesh.scale.set(planeW, planeH, 1);
+
+      // Lock 3D Fighter Pads & Center Aura Ring onto Image 2's exact architectural coordinates
+      // Left pad center in Image 2: u = 0.3228, vImg = 0.8599 (depth d ≈ 0.68)
+      // Right pad center in Image 2: u = 0.6762, vImg = 0.8605 (depth d ≈ 0.68)
+      const lpWorld = uvToWorld(0.3228, 0.8599, 0.68);
+      const rpWorld = uvToWorld(0.6762, 0.8605, 0.68);
+      const coreWorld = uvToWorld(0.50, 0.49, 0.66);
+
+      const unitScale = planeH / 5.1;
+      leftPadGroup.position.copy(lpWorld);
+      leftPadGroup.scale.setScalar(unitScale);
+
+      rightPadGroup.position.copy(rpWorld);
+      rightPadGroup.scale.setScalar(unitScale);
+
+      prismAuraGroup.position.copy(coreWorld);
+      prismAuraGroup.scale.setScalar(unitScale);
     };
-    updateSize();
-    const ro = new ResizeObserver(updateSize);
+
+    updateLayout();
+    const ro = new ResizeObserver(updateLayout);
     ro.observe(el);
 
     const clock = new THREE.Clock();
     const smoothPtr = { x: 0, y: 0 };
-    const tmpVec = new THREE.Vector3();
+    const tmp = new THREE.Vector3();
     let rafId = 0;
-    let frameTick = 0;
+    let tick = 0;
 
-    const projectToScreen = (worldPos: THREE.Vector3, w: number, h: number) => {
-      tmpVec.copy(worldPos).project(camera);
+    const projectPoint = (worldPos: THREE.Vector3, w: number, h: number) => {
+      tmp.copy(worldPos).project(camera);
       return {
-        x: (tmpVec.x * 0.5 + 0.5) * w,
-        y: (-tmpVec.y * 0.5 + 0.5) * h,
+        x: (tmp.x * 0.5 + 0.5) * w,
+        y: (-tmp.y * 0.5 + 0.5) * h,
       };
     };
 
@@ -461,52 +535,50 @@ export function ArenaWarRoomStage({
       const dt = Math.min(0.05, clock.getDelta());
       const t = clock.elapsedTime;
 
-      smoothPtr.x += (pointerRef.current.x - smoothPtr.x) * 0.06;
-      smoothPtr.y += (pointerRef.current.y - smoothPtr.y) * 0.06;
+      smoothPtr.x += (pointerRef.current.x - smoothPtr.x) * 0.065;
+      smoothPtr.y += (pointerRef.current.y - smoothPtr.y) * 0.065;
 
-      const camYaw = orbitRef.current.yaw + smoothPtr.x * 0.08;
-      const camPitch = orbitRef.current.pitch - smoothPtr.y * 0.04;
-      const dist = (el.clientWidth || 1280) < 900 ? 8.3 : 7.35;
+      // Subtle idle breathing + mouse parallax + drag-to-orbit in real 3D world space
+      const idleX = Math.sin(t * 0.55) * 0.06;
+      const idleY = Math.cos(t * 0.42) * 0.035;
+      camera.position.x = THREE.MathUtils.clamp(
+        idleX + smoothPtr.x * 0.42 + dragRef.current.yaw * 0.65,
+        -0.56,
+        0.56
+      );
+      camera.position.y = THREE.MathUtils.clamp(
+        idleY - smoothPtr.y * 0.24 + dragRef.current.pitch * 0.42,
+        -0.32,
+        0.32
+      );
+      camera.position.z = CAM_Z;
+      camera.lookAt(0, -0.04, 0);
 
-      camera.position.x = Math.sin(camYaw) * dist;
-      camera.position.z = Math.cos(camYaw) * dist;
-      camera.position.y = 0.56 + camPitch * 2.1;
-      camera.lookAt(0, -0.25, -0.35);
-
-      // Animate core prism & rings
-      prismGroup.rotation.y = t * 0.35;
-      prismGroup.position.y = 1.65 + Math.sin(t * 1.4) * 0.07;
-      topHalo.rotation.z = t * 0.6;
-      bottomHalo.rotation.z = -t * 0.5;
-
-      // Animate idle floating '+' hologram
-      if (plusGroup.visible) {
-        plusGroup.rotation.y = t * 0.85;
-        plusGroup.position.y = 0.62 + Math.sin(t * 2.1) * 0.06;
-      }
+      // Animate subtle 3D holographic rings around the center Infinity Core
+      auraRing1.rotation.z = t * 0.42;
+      auraRing2.rotation.z = -t * 0.36;
 
       leftMixer?.update(dt);
       rightMixer?.update(dt);
 
       const posAttr = sparkGeo.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < sparkCount; i++) {
-        let py = posAttr.getY(i) + 0.003;
-        if (py > FLOOR_Y + 4.2) py = FLOOR_Y;
+        let py = posAttr.getY(i) + 0.0032;
+        if (py > 2.0) py = -1.9;
         posAttr.setY(i, py);
       }
       posAttr.needsUpdate = true;
 
       renderer.render(scene, camera);
 
-      // Update projected HTML pad buttons cleanly every 3 frames
-      frameTick++;
-      if (frameTick % 3 === 0) {
+      tick++;
+      if (tick % 3 === 0) {
         const w = el.clientWidth || 1280;
-        const h = el.clientHeight || 720;
-        const lp = projectToScreen(new THREE.Vector3(-1.45, FLOOR_Y + 0.04, 0.95), w, h);
-        const rp = projectToScreen(new THREE.Vector3(1.45, FLOOR_Y + 0.04, 0.95), w, h);
-        const pw = Math.max(108, Math.min(200, w * 0.145));
-        const ph = pw * 0.55;
+        const h = el.clientHeight || 800;
+        const lp = projectPoint(leftPadGroup.position, w, h);
+        const rp = projectPoint(rightPadGroup.position, w, h);
+        const pw = Math.max(110, Math.min(200, w * 0.135));
+        const ph = pw * 0.52;
         setLeftProj({ x: lp.x, y: lp.y, w: pw, h: ph });
         setRightProj({ x: rp.x, y: rp.y, w: pw, h: ph });
       }
@@ -519,17 +591,17 @@ export function ArenaWarRoomStage({
         x: (e.clientX / (window.innerWidth || 1) - 0.5) * 2,
         y: (e.clientY / (window.innerHeight || 1) - 0.5) * 2,
       };
-      if (orbitRef.current.dragging) {
-        const dx = e.clientX - orbitRef.current.lastX;
-        const dy = e.clientY - orbitRef.current.lastY;
-        orbitRef.current.lastX = e.clientX;
-        orbitRef.current.lastY = e.clientY;
-        orbitRef.current.yaw = THREE.MathUtils.clamp(orbitRef.current.yaw - dx * 0.004, -0.45, 0.45);
-        orbitRef.current.pitch = THREE.MathUtils.clamp(orbitRef.current.pitch + dy * 0.003, -0.18, 0.28);
+      if (dragRef.current.active) {
+        const dx = e.clientX - dragRef.current.lx;
+        const dy = e.clientY - dragRef.current.ly;
+        dragRef.current.lx = e.clientX;
+        dragRef.current.ly = e.clientY;
+        dragRef.current.yaw = THREE.MathUtils.clamp(dragRef.current.yaw - dx * 0.0035, -0.5, 0.5);
+        dragRef.current.pitch = THREE.MathUtils.clamp(dragRef.current.pitch + dy * 0.003, -0.35, 0.35);
       }
     };
     const onMouseUp = () => {
-      orbitRef.current.dragging = false;
+      dragRef.current.active = false;
     };
 
     window.addEventListener('mousemove', onMouseMove, { passive: true });
@@ -543,6 +615,10 @@ export function ArenaWarRoomStage({
       window.removeEventListener('mouseup', onMouseUp);
       leftMixer?.stopAllAction();
       rightMixer?.stopAllAction();
+      dioramaGeo.dispose();
+      dioramaMat.dispose();
+      colorTex.dispose();
+      depthTex.dispose();
       sparkGeo.dispose();
       sparkMat.dispose();
       renderer.dispose();
@@ -550,76 +626,76 @@ export function ArenaWarRoomStage({
   }, []);
 
   useEffect(() => {
-    mountLeftSkinRef.current?.(youSkinId);
+    mountLeftRef.current?.(youSkinId);
   }, [youSkinId]);
 
   useEffect(() => {
-    mountRightSkinRef.current?.(challengerSkinId);
+    mountRightRef.current?.(challengerSkinId);
   }, [challengerSkinId]);
 
   return (
     <div
       ref={wrapperRef}
       onMouseDown={(e) => {
-        orbitRef.current.dragging = true;
-        orbitRef.current.lastX = e.clientX;
-        orbitRef.current.lastY = e.clientY;
+        dragRef.current.active = true;
+        dragRef.current.lx = e.clientX;
+        dragRef.current.ly = e.clientY;
       }}
-      className="relative w-full h-full overflow-hidden bg-[#06080c] select-none cursor-grab active:cursor-grabbing"
+      className="relative w-full h-full overflow-hidden bg-[#07090d] select-none cursor-grab active:cursor-grabbing"
     >
       <canvas ref={canvasRef} className="absolute inset-0 w-full h-full block" />
 
-      {/* Subtle radial vignette for crisp HUD contrast */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_48%,rgba(4,6,10,0.68)_100%)]" />
+      {/* Subtle dark edge vignette matching Image 2 */}
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_58%,rgba(5,7,11,0.52)_100%)]" />
 
-      {/* LEFT 3D STANDING FIGHTER CLICKABLE PAD + LABEL */}
+      {/* LEFT 3D STANDING FIGHTER CLICKABLE HITBOX + FLOOR PAD LABEL */}
       <button
         type="button"
         onClick={onClickYouPad}
         style={{
           left: `${leftProj.x}px`,
-          top: `${leftProj.y - leftProj.h * 0.9}px`,
+          top: `${leftProj.y - leftProj.h * 1.15}px`,
           width: `${leftProj.w}px`,
-          height: `${leftProj.h * 1.95}px`,
+          height: `${leftProj.h * 2.6}px`,
         }}
-        title="Click 3D Fighter to edit your Arena ID & Model"
-        className="group absolute z-20 -translate-x-1/2 -translate-y-1/2 cursor-pointer focus:outline-none flex flex-col items-center justify-end pb-1"
+        title="Click 3D Fighter to edit your Arena ID & Loadout"
+        className="group absolute z-20 -translate-x-1/2 -translate-y-1/2 cursor-pointer focus:outline-none flex flex-col items-center justify-end"
       >
         <div className="flex flex-col items-center gap-0.5 translate-y-6">
           <span className="font-heading text-[11px] sm:text-xs md:text-[13px] font-bold uppercase tracking-[0.07em] text-white group-hover:text-cyan-200 drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)] whitespace-nowrap">
             {youPad.name} (READY)
           </span>
-          <span className="px-2 py-0.5 rounded bg-black/80 border border-cyan-300/40 font-mono text-[9.5px] font-bold text-cyan-200 whitespace-nowrap">
+          <span className="px-2 py-0.5 rounded bg-black/78 border border-cyan-300/35 font-mono text-[9.5px] font-bold text-cyan-200 whitespace-nowrap">
             {youPad.uidLabel}
           </span>
         </div>
       </button>
 
-      {/* RIGHT 3D PAD + '+ INVITE CHALLENGER' / JOINED TEAMMATE LABEL */}
+      {/* RIGHT FLOOR PAD HITBOX + '+ INVITE CHALLENGER' / TEAMMATE LABEL */}
       <button
         type="button"
         onClick={onClickChallengerPad}
         style={{
           left: `${rightProj.x}px`,
-          top: `${rightProj.y - rightProj.h * 0.75}px`,
+          top: `${rightProj.y - rightProj.h * 0.9}px`,
           width: `${rightProj.w}px`,
-          height: `${rightProj.h * 1.8}px`,
+          height: `${rightProj.h * 2.1}px`,
         }}
         title={challengerPad ? `Teammate: ${challengerPad.name}` : 'Invite Friend or Enter Room Code'}
-        className="group absolute z-20 -translate-x-1/2 -translate-y-1/2 cursor-pointer focus:outline-none flex flex-col items-center justify-end pb-1"
+        className="group absolute z-20 -translate-x-1/2 -translate-y-1/2 cursor-pointer focus:outline-none flex flex-col items-center justify-end"
       >
         <div className="flex flex-col items-center gap-0.5 translate-y-6">
           <span
             className={`font-heading text-[11px] sm:text-xs md:text-[13px] font-bold uppercase tracking-[0.07em] drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)] whitespace-nowrap transition-colors ${
               challengerPad
                 ? 'text-emerald-200 group-hover:text-emerald-100'
-                : 'text-zinc-200 group-hover:text-white'
+                : 'text-zinc-100 group-hover:text-white'
             }`}
           >
             {challengerPad ? `${challengerPad.name} (JOINED)` : '+ INVITE CHALLENGER'}
           </span>
           {challengerPad && (
-            <span className="px-2 py-0.5 rounded bg-black/80 border border-emerald-300/40 font-mono text-[9.5px] font-bold text-emerald-200 whitespace-nowrap">
+            <span className="px-2 py-0.5 rounded bg-black/78 border border-emerald-300/35 font-mono text-[9.5px] font-bold text-emerald-200 whitespace-nowrap">
               {challengerPad.uidLabel}
             </span>
           )}
