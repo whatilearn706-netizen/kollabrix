@@ -29,6 +29,7 @@ interface CodeStrikeInteractiveBoardProps {
   timeLimit: number;
   difficulty: ArenaDifficulty;
   algoLanguage: StackLanguage;
+  webTags?: string[];
   inlineSearching: boolean;
   faceOffStatus: 'scanning' | 'locked' | 'countdown';
   countdownNum: number | 'COMPILE!';
@@ -36,6 +37,7 @@ interface CodeStrikeInteractiveBoardProps {
   onChangeTime: (secs: number) => void;
   onChangeDifficulty: (diff: ArenaDifficulty) => void;
   onChangeLanguage: (lang: StackLanguage) => void;
+  onToggleWebTag?: (tag: string) => void;
   onBack: () => void;
   onLaunchLiveDuel: () => void;
   onCancelSearch: () => void;
@@ -106,26 +108,28 @@ print(start_bug_hunt(mode))`,
   },
   web_clash: {
     title: 'WEB CLASH',
-    fileName: 'web_clash_check.py',
+    fileName: 'web_clash_check.js',
     boringToken: '"boring_solo"',
     duelToken: '"web_clash"',
-    part1: `# WEB CLASH // KOLLABRIX ARENA
-# Why build static UI clones when you can clash live?
+    part1: `// WEB CLASH // KOLLABRIX ARENA
+// Why build static UI clones when you can clash live?
 
-mode = "boring_solo"
+const mode = "boring_solo";
 
-def start_web_clash(mode):
-    if mode == "boring_solo":
-        raise Exception("Static UI practice has zero momentum.")
-    return "3/3 Test Cases Passed — Live Web Clash Ready!"
+function startWebClash(mode) {
+  if (mode === "boring_solo") {
+    throw new Error("Static UI practice has zero momentum.");
+  }
+  return "3/3 Test Cases Passed — HTML, CSS & JS Ready!";
+}
 
-print(start_web_clash(mode))`,
-    errorTitle: 'RuntimeError: STATIC_UI_ERR — Static UI practice has zero momentum!',
+console.log(startWebClash(mode));`,
+    errorTitle: 'Error: STATIC_UI_ERR — Static UI practice has zero momentum!',
     passBanner: '3/3 TEST CASES PASSED — Web Clash Ready!',
     passCases: [
-      'Case 1: DOM & Layout Match .............. PASS (10ms)',
-      'Case 2: Responsive CSS Rules ............ PASS (14ms)',
-      'Case 3: Live Web Clash .................. PASS (7ms)',
+      'Case 1: HTML Structure Match ............. PASS (10ms)',
+      'Case 2: Responsive CSS Styling ........... PASS (14ms)',
+      'Case 3: Interactive JS Logic ............. PASS (7ms)',
     ],
   },
 };
@@ -172,11 +176,31 @@ const LEVEL_OPTIONS: Array<{ id: ArenaDifficulty; label: string }> = [
   { id: 'hard', label: 'Hard' },
 ];
 
-const LANG_OPTIONS: Array<{ id: StackLanguage; label: string }> = [
+const ALGO_LANG_OPTIONS: Array<{ id: StackLanguage; label: string }> = [
   { id: 'python', label: 'Python' },
   { id: 'cpp', label: 'C++' },
   { id: 'java', label: 'Java' },
-  { id: 'web', label: 'Web' },
+];
+
+const WEB_STACK_OPTIONS: Array<{ id: string; label: string; badge: string; badgeClass: string }> = [
+  {
+    id: 'html',
+    label: 'HTML',
+    badge: 'H5',
+    badgeClass: 'bg-orange-500/25 border-orange-400/50 text-orange-300',
+  },
+  {
+    id: 'css',
+    label: 'CSS',
+    badge: 'C3',
+    badgeClass: 'bg-sky-500/25 border-sky-400/50 text-sky-300',
+  },
+  {
+    id: 'javascript',
+    label: 'JavaScript',
+    badge: 'JS',
+    badgeClass: 'bg-yellow-500/25 border-yellow-400/50 text-yellow-300',
+  },
 ];
 
 function LanguageIcon({ lang }: { lang: StackLanguage }) {
@@ -244,6 +268,7 @@ export function CodeStrikeInteractiveBoard({
   timeLimit,
   difficulty,
   algoLanguage,
+  webTags = ['html', 'css', 'javascript'],
   inlineSearching,
   faceOffStatus,
   countdownNum,
@@ -251,6 +276,7 @@ export function CodeStrikeInteractiveBoard({
   onChangeTime,
   onChangeDifficulty,
   onChangeLanguage,
+  onToggleWebTag,
   onBack,
   onLaunchLiveDuel,
   onCancelSearch,
@@ -258,9 +284,20 @@ export function CodeStrikeInteractiveBoard({
   onOpenHistory,
   onOpenIdentity,
 }: CodeStrikeInteractiveBoardProps) {
+  const isWebClash = combatMode === 'web_clash';
   const modeMeta = MODE_DEMO_CONFIG[combatMode] || MODE_DEMO_CONFIG.blitz;
+  const runCmdPrefix = isWebClash ? 'node' : 'python3';
   const part1 = modeMeta.part1;
   const part2 = part1.replace(modeMeta.boringToken, modeMeta.duelToken);
+
+  // Ensure mode-appropriate language selection
+  useEffect(() => {
+    if (isWebClash && algoLanguage !== 'web') {
+      onChangeLanguage('web');
+    } else if (!isWebClash && algoLanguage === 'web') {
+      onChangeLanguage('python');
+    }
+  }, [isWebClash, algoLanguage]);
 
   const [code, setCode] = useState('');
   const [autoPlaying, setAutoPlaying] = useState(true);
@@ -268,7 +305,7 @@ export function CodeStrikeInteractiveBoard({
   const [runState, setRunState] = useState<RunState>('idle');
   const [outputTab, setOutputTab] = useState<'output' | 'tests'>('output');
   const [outputLines, setOutputLines] = useState<string[]>([
-    `> python3 ${modeMeta.fileName}`,
+    `> ${runCmdPrefix} ${modeMeta.fileName}`,
     '$ Running your code...',
     '$ Waiting for opponent...',
   ]);
@@ -282,7 +319,7 @@ export function CodeStrikeInteractiveBoard({
     if (hasBoring || !hasDuel) {
       setRunState('error');
       setOutputLines([
-        `> python3 ${modeMeta.fileName}`,
+        `> ${runCmdPrefix} ${modeMeta.fileName}`,
         '$ Traceback (most recent call last):',
         `$   File "${modeMeta.fileName}", line 7, in <module>`,
         `$ ❌ ${modeMeta.errorTitle}`,
@@ -292,7 +329,7 @@ export function CodeStrikeInteractiveBoard({
 
     setRunState('passed');
     setOutputLines([
-      `> python3 ${modeMeta.fileName}`,
+      `> ${runCmdPrefix} ${modeMeta.fileName}`,
       '$ Compiling & running 3 live test cases...',
       ...modeMeta.passCases.map((c) => `$ ✓ ${c}`),
       `$ ✅ ${modeMeta.passBanner}`,
@@ -313,7 +350,7 @@ export function CodeStrikeInteractiveBoard({
     (async () => {
       setRunState('idle');
       setOutputLines([
-        `> python3 ${modeMeta.fileName}`,
+        `> ${runCmdPrefix} ${modeMeta.fileName}`,
         '$ Running your code...',
         '$ Waiting for opponent...',
       ]);
@@ -405,8 +442,8 @@ export function CodeStrikeInteractiveBoard({
         </div>
       </header>
 
-      {/* MAIN WORKSPACE */}
-      <main className="flex-1 max-w-[1360px] w-full mx-auto px-4 sm:px-7 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      {/* FULL-WIDTH MAIN WORKSPACE (No side margin gutters) */}
+      <main className="flex-1 w-full px-3 sm:px-5 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         {/* LEFT 8 COLS: SUBHEADER + CODE EDITOR CARD + COMPILER OUTPUT CARD */}
         <div className="lg:col-span-8 flex flex-col gap-3.5 min-w-0">
           {/* Subheader Row */}
@@ -424,7 +461,8 @@ export function CodeStrikeInteractiveBoard({
             </button>
 
             <span className="px-3.5 py-1 rounded-full bg-[#0D1424] border border-blue-400/30 font-mono text-[11px] font-bold text-[#60A5FA]">
-              {modeMeta.title} • {crystal.label.toUpperCase()}
+              {modeMeta.title} •{' '}
+              {isWebClash ? 'HTML / CSS / JS' : crystal.label.toUpperCase()}
             </span>
           </div>
 
@@ -776,31 +814,58 @@ export function CodeStrikeInteractiveBoard({
                   </div>
                 </div>
 
-                {/* Language Selector with Icons */}
+                {/* Language / Web Stack Selector */}
                 <div className="space-y-2">
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                    Language
+                    {isWebClash ? 'Web Stack' : 'Language'}
                   </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {LANG_OPTIONS.map((lang) => {
-                      const active = algoLanguage === lang.id;
-                      return (
-                        <button
-                          key={lang.id}
-                          type="button"
-                          onClick={() => onChangeLanguage(lang.id)}
-                          className={`py-2.5 px-3 rounded-full text-xs font-bold border inline-flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                            active
-                              ? 'bg-[#3B82F6]/20 border-[#38BDF8] text-white shadow-[0_0_16px_rgba(56,189,248,0.28)]'
-                              : 'bg-[#0E1526] border-white/10 text-slate-300 hover:text-white hover:border-white/25'
-                          }`}
-                        >
-                          <LanguageIcon lang={lang.id} />
-                          <span>{lang.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {isWebClash ? (
+                    <div className="grid grid-cols-3 gap-2">
+                      {WEB_STACK_OPTIONS.map((item) => {
+                        const active = webTags.includes(item.id);
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => onToggleWebTag && onToggleWebTag(item.id)}
+                            className={`py-2.5 px-2.5 rounded-full text-xs font-bold border inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                              active
+                                ? 'bg-[#3B82F6]/20 border-[#38BDF8] text-white shadow-[0_0_16px_rgba(56,189,248,0.28)]'
+                                : 'bg-[#0E1526] border-white/10 text-slate-400 hover:text-white hover:border-white/25'
+                            }`}
+                          >
+                            <span
+                              className={`w-4 h-4 rounded text-[8.5px] font-black border inline-flex items-center justify-center shrink-0 ${item.badgeClass}`}
+                            >
+                              {item.badge}
+                            </span>
+                            <span>{item.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-2">
+                      {ALGO_LANG_OPTIONS.map((lang) => {
+                        const active = algoLanguage === lang.id;
+                        return (
+                          <button
+                            key={lang.id}
+                            type="button"
+                            onClick={() => onChangeLanguage(lang.id)}
+                            className={`py-2.5 px-3 rounded-full text-xs font-bold border inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                              active
+                                ? 'bg-[#3B82F6]/20 border-[#38BDF8] text-white shadow-[0_0_16px_rgba(56,189,248,0.28)]'
+                                : 'bg-[#0E1526] border-white/10 text-slate-300 hover:text-white hover:border-white/25'
+                            }`}
+                          >
+                            <LanguageIcon lang={lang.id} />
+                            <span>{lang.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
 

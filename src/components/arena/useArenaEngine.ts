@@ -166,7 +166,11 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
   // Sync identity: reset cleanly for guests; hydrate server + user-scoped identity for logged-in accounts
   useEffect(() => {
     if (!user?.id) {
-      setPlayerName(generateGuestCallsign());
+      let cachedGuestName = '';
+      try {
+        cachedGuestName = localStorage.getItem('kollabrix_arena_guest_callsign') || '';
+      } catch {}
+      setPlayerName(cachedGuestName ? sanitizeCallsign(cachedGuestName) : generateGuestCallsign());
       setSelectedAvatarId('walker');
       setBinaryUid('');
       setCustomAvatarUrl('');
@@ -240,11 +244,11 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
     async (callsign: string, avatarId: string, customUrl?: string): Promise<{ ok: boolean; error?: string }> => {
       const normalizedCustomUrl = typeof customUrl === 'string' ? customUrl.trim() : '';
       if (!user?.id) {
-        // Guests can preview Battle Arena skins or custom '+' uploads locally until reload/tab switch
-        const safeGuestId = /^G-[A-Z0-9]{8}$/.test(callsign.trim())
-          ? callsign.trim()
-          : generateGuestCallsign();
-        setPlayerName(safeGuestId);
+        const cleanGuest = callsign.trim().length >= 3 ? sanitizeCallsign(callsign) : generateGuestCallsign();
+        setPlayerName(cleanGuest);
+        try {
+          localStorage.setItem('kollabrix_arena_guest_callsign', cleanGuest);
+        } catch {}
         setSelectedAvatarId(avatarId);
         setCustomAvatarUrl(normalizedCustomUrl);
         setHasCompletedIdentitySetup(true);

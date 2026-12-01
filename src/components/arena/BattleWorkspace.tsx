@@ -802,7 +802,7 @@ export function BattleWorkspace({ engine }: BattleWorkspaceProps) {
           </div>
         </div>
 
-        {/* RIGHT PANE: Protocol Objectives + Rival Monitor */}
+        {/* RIGHT PANE: Clean Rival Monitor (No RING/SPIKE/Protocol strips) */}
         <section
           style={{ '--pane-w': `${split.widths.rightPct}%` } as React.CSSProperties}
           className="w-full lg:w-[var(--pane-w)] shrink-0 min-h-[260px] lg:min-h-0 rounded-2xl bg-[#0A0E17] border border-white/10 flex flex-col overflow-hidden"
@@ -811,84 +811,6 @@ export function BattleWorkspace({ engine }: BattleWorkspaceProps) {
             <span className="text-cyan-300">RIVAL MONITOR</span>
             <span className="text-slate-400">YOU {yourPct}% vs {rivalPct}%</span>
           </div>
-
-          {/* Protocol Interactive HUD Strip */}
-          {engine.gameProtocol === 'breach' && (
-            <div className="px-3 py-2 border-b border-white/10 bg-[#060910] grid grid-cols-3 gap-1.5 text-[9px] font-mono">
-              {[
-                { label: 'RING 01', on: yourPct >= 25 },
-                { label: 'RING 02', on: yourPct >= 60 },
-                { label: 'SPIKE', on: yourPct >= 100 },
-              ].map((step) => (
-                <div
-                  key={step.label}
-                  className={`px-2 py-1 rounded border text-center font-bold ${
-                    step.on
-                      ? 'bg-cyan-500/15 border-cyan-400/50 text-cyan-300'
-                      : 'bg-rose-950/30 border-rose-500/25 text-rose-300/70'
-                  }`}
-                >
-                  {step.on ? '🔓 ' : '🔒 '}
-                  {step.label}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {engine.gameProtocol === 'deadzone' && (
-            <div className="px-3 py-2 border-b border-white/10 bg-[#060910] grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                disabled={engine.empUsed || engine.userTestsPassed < 1}
-                onClick={engine.activateEmpDrop}
-                className={`px-2 py-1.5 rounded border font-mono text-[10px] font-bold transition-all cursor-pointer ${
-                  engine.empUsed
-                    ? 'bg-white/[0.02] border-white/10 text-zinc-600 cursor-not-allowed'
-                    : engine.userTestsPassed >= 1
-                      ? 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-400/50 text-amber-300'
-                      : 'bg-white/[0.03] border-white/10 text-zinc-500 cursor-not-allowed'
-                }`}
-              >
-                {engine.empUsed ? '⚡ EMP USED' : engine.userTestsPassed >= 1 ? '⚡ EMP JAM (READY)' : '🔒 EMP (Pass 1)'}
-              </button>
-              <button
-                type="button"
-                disabled={engine.stealthUsed || engine.userTestsPassed < 1}
-                onClick={engine.activateStealthDrop}
-                className={`px-2 py-1.5 rounded border font-mono text-[10px] font-bold transition-all cursor-pointer ${
-                  engine.stealthUsed
-                    ? 'bg-white/[0.02] border-white/10 text-zinc-600 cursor-not-allowed'
-                    : engine.userTestsPassed >= 1
-                      ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-400/50 text-emerald-300'
-                      : 'bg-white/[0.03] border-white/10 text-zinc-500 cursor-not-allowed'
-                }`}
-              >
-                {engine.stealthUsed ? '🕶️ CLOAK USED' : engine.userTestsPassed >= 1 ? '🕶️ STEALTH (READY)' : '🔒 CLOAK (Pass 1)'}
-              </button>
-            </div>
-          )}
-
-          {engine.gameProtocol === 'titan_forge' && (
-            <div className="px-3 py-2 border-b border-white/10 bg-[#060910] grid grid-cols-4 gap-1 text-[9px] font-mono">
-              {[
-                { label: 'CORE', on: yourPct >= 20 },
-                { label: 'ARMOR', on: yourPct >= 50 },
-                { label: 'CANNON', on: yourPct >= 80 },
-                { label: 'MAX', on: yourPct >= 100 },
-              ].map((mod) => (
-                <div
-                  key={mod.label}
-                  className={`px-1.5 py-1 rounded border text-center font-bold ${
-                    mod.on
-                      ? 'bg-sky-500/15 border-sky-400/50 text-sky-300'
-                      : 'bg-white/[0.02] border-white/10 text-zinc-600'
-                  }`}
-                >
-                  {mod.label}
-                </div>
-              ))}
-            </div>
-          )}
 
           <div className="px-3.5 py-2 border-b border-white/10 bg-[#060910] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">

@@ -20,6 +20,7 @@ import {
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { useArenaEngine } from './useArenaEngine';
 import { ArenaIdentitySetupModal } from './ArenaIdentitySetupModal';
+import { ArenaFirstTimeOnboarding } from './ArenaFirstTimeOnboarding';
 import { ArenaWarRoomModals, type WarRoomModalType } from './ArenaWarRoomModals';
 import { CodeStrikeInteractiveBoard } from './CodeStrikeInteractiveBoard';
 import { type InvitedFriendStage } from './ArenaRightFriendsWing';
@@ -68,10 +69,19 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
   const [activeBoardMode, setActiveBoardMode] = useState<CombatModeId | null>(null);
   const [invitedFriend, setInvitedFriend] = useState<InvitedFriendStage | null>(null);
   const [mounted, setMounted] = useState(false);
+  const [showFirstTimeOnboarding, setShowFirstTimeOnboarding] = useState(false);
+
+  const onboardingKey = `kollabrix_arena_onboarded_v1_${engine.userId || 'guest'}`;
 
   useEffect(() => {
     setMounted(true);
-  }, []);
+    try {
+      const done = window.localStorage.getItem(onboardingKey) === '1';
+      setShowFirstTimeOnboarding(!done);
+    } catch {
+      setShowFirstTimeOnboarding(false);
+    }
+  }, [onboardingKey]);
 
   const ownName = mounted
     ? engine.playerName || (engine.userId ? 'goyalmayank142' : 'GUEST_01')
@@ -80,8 +90,23 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
   const selectedMins = Math.round((engine.timeLimit || 300) / 60);
   const initialLetter = (ownName?.[0] || 'G').toUpperCase();
 
+  const toggleWebTag = (tag: string) => {
+    const current = engine.webTags || ['html', 'css', 'javascript'];
+    if (current.includes(tag)) {
+      if (current.length <= 1) return; // Keep at least 1 selected
+      engine.setWebTags(current.filter((t) => t !== tag));
+    } else {
+      engine.setWebTags([...current, tag]);
+    }
+  };
+
   const launchMode = (modeId: CombatModeId) => {
     engine.setCombatMode(modeId);
+    if (modeId === 'web_clash') {
+      engine.selectStackLanguage('web');
+    } else if (engine.algoLanguage === 'web') {
+      engine.selectStackLanguage('python');
+    }
     if (
       engine.teamSize === '1v1' ||
       modeId === 'blitz' ||
@@ -94,6 +119,26 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
     engine.createCustomRoom();
   };
 
+  if (mounted && showFirstTimeOnboarding) {
+    return (
+      <ArenaFirstTimeOnboarding
+        initialUsername={engine.playerName}
+        userId={engine.userId}
+        selectedAvatarId={engine.selectedAvatarId}
+        customAvatarUrl={engine.customAvatarUrl}
+        onSaveIdentity={(name, avId, custom) => engine.saveGamerIdentity(name, avId, custom)}
+        onSelectDifficulty={(diff) => engine.selectDifficulty(diff)}
+        onComplete={() => {
+          try {
+            window.localStorage.setItem(onboardingKey, '1');
+          } catch {}
+          setShowFirstTimeOnboarding(false);
+        }}
+        onExitHome={engine.onClose}
+      />
+    );
+  }
+
   if (activeBoardMode) {
     return (
       <CodeStrikeInteractiveBoard
@@ -104,6 +149,7 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
         timeLimit={engine.timeLimit}
         difficulty={engine.difficulty}
         algoLanguage={engine.algoLanguage}
+        webTags={engine.webTags}
         inlineSearching={engine.inlineSearching}
         faceOffStatus={engine.faceOffStatus}
         countdownNum={engine.countdownNum}
@@ -111,6 +157,7 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
         onChangeTime={(secs) => engine.setTimeLimit(secs)}
         onChangeDifficulty={(diff) => engine.selectDifficulty(diff)}
         onChangeLanguage={(lang) => engine.selectStackLanguage(lang)}
+        onToggleWebTag={toggleWebTag}
         onBack={() => setActiveBoardMode(null)}
         onLaunchLiveDuel={() => engine.launchInstantMatch(false, true)}
         onCancelSearch={() => engine.cancelInlineMatchmaking()}
