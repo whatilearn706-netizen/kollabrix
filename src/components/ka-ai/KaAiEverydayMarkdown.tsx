@@ -110,7 +110,10 @@ function renderInline(text: string, isLight: boolean): React.ReactNode[] {
     }
     if (tok.startsWith('**') && tok.endsWith('**') && tok.length >= 4) {
       return (
-        <strong key={i} className={isLight ? 'font-bold text-slate-950' : 'font-bold text-white'}>
+        <strong
+          key={i}
+          className={isLight ? 'font-bold text-black tracking-[-0.01em]' : 'font-bold text-white'}
+        >
           {tok.slice(2, -2)}
         </strong>
       );
@@ -289,7 +292,7 @@ export function KaAiEverydayMarkdown({
   return (
     <div
       className={`text-[15.5px] leading-[1.7] space-y-1.5 ${
-        isLight ? 'text-zinc-800' : 'text-zinc-200'
+        isLight ? 'text-zinc-600' : 'text-zinc-300'
       }`}
     >
       {parts.map((part, idx) => {

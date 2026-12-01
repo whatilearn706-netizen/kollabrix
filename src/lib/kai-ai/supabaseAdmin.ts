@@ -4,8 +4,12 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { DEFAULT_SUPABASE_URL, isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 import { DEFAULT_SUPABASE_SERVICE_ROLE_KEY } from '@/lib/supabase/serviceKey';
 
-export const DAILY_POINT_LIMIT = 60;
-export const DAILY_IMAGE_LIMIT = 2;
+export const DAILY_POINT_LIMIT = 30;
+export const LIFETIME_FREE_IMAGE_LIMIT = 1;
+export const GLOBAL_DAILY_POINT_LIMIT = 1000;
+export const GLOBAL_DAILY_IMAGE_LIMIT = 25;
+
+export type KaiDenialReason = 'QUOTA_EXCEEDED' | 'IMAGE_TRIAL_USED' | 'GLOBAL_CAP';
 
 export interface KaiMemoryFact {
   id: string;
@@ -17,11 +21,13 @@ export interface KaiQuotaResult {
   allowed: boolean;
   pointsUsed: number;
   imagesUsed: number;
+  lifetimeImagesUsed: number;
   dailyLimit: number;
-  denialReason: 'QUOTA_EXCEEDED' | 'IMAGE_LIMIT' | null;
+  denialReason: KaiDenialReason | null;
 }
 
 const fallbackUsageMap = new Map<string, { day: string; points: number; images: number }>();
+const fallbackLifetimeImages = new Map<string, number>();
 
 /**
  * Returns a server-only Supabase admin client (bypasses RLS for atomic quota & cache).
@@ -99,18 +105,25 @@ export async function consumeWeightedKaiQuota(params: {
         p_daily_limit: DAILY_POINT_LIMIT,
         p_is_image: isImage,
         p_is_web: isWeb,
+        p_lifetime_image_limit: LIFETIME_FREE_IMAGE_LIMIT,
+        p_global_daily_limit: GLOBAL_DAILY_POINT_LIMIT,
+        p_global_image_limit: GLOBAL_DAILY_IMAGE_LIMIT,
       });
       const row = Array.isArray(data) ? data[0] : data;
       if (!error && row) {
+        const reason =
+          row.denial_reason === 'IMAGE_TRIAL_USED' ||
+          row.denial_reason === 'QUOTA_EXCEEDED' ||
+          row.denial_reason === 'GLOBAL_CAP'
+            ? (row.denial_reason as KaiDenialReason)
+            : null;
         return {
           allowed: Boolean(row.allowed),
           pointsUsed: Number(row.points_used ?? 0),
           imagesUsed: Number(row.images_used ?? 0),
+          lifetimeImagesUsed: Number(row.lifetime_images_used ?? 0),
           dailyLimit: Number(row.daily_limit ?? DAILY_POINT_LIMIT),
-          denialReason:
-            row.denial_reason === 'IMAGE_LIMIT' || row.denial_reason === 'QUOTA_EXCEEDED'
-              ? row.denial_reason
-              : null,
+          denialReason: reason,
         };
       }
     } catch {}
@@ -120,13 +133,15 @@ export async function consumeWeightedKaiQuota(params: {
   const today = new Date().toISOString().slice(0, 10);
   const prev = fallbackUsageMap.get(userId);
   const cur = !prev || prev.day !== today ? { day: today, points: 0, images: 0 } : prev;
-  if (isImage && cur.images >= DAILY_IMAGE_LIMIT) {
+  const lifetimeImgs = fallbackLifetimeImages.get(userId) || 0;
+  if (isImage && lifetimeImgs >= LIFETIME_FREE_IMAGE_LIMIT) {
     return {
       allowed: false,
       pointsUsed: cur.points,
       imagesUsed: cur.images,
+      lifetimeImagesUsed: lifetimeImgs,
       dailyLimit: DAILY_POINT_LIMIT,
-      denialReason: 'IMAGE_LIMIT',
+      denialReason: 'IMAGE_TRIAL_USED',
     };
   }
   if (cur.points + points > DAILY_POINT_LIMIT) {
@@ -134,47 +149,63 @@ export async function consumeWeightedKaiQuota(params: {
       allowed: false,
       pointsUsed: cur.points,
       imagesUsed: cur.images,
+      lifetimeImagesUsed: lifetimeImgs,
       dailyLimit: DAILY_POINT_LIMIT,
       denialReason: 'QUOTA_EXCEEDED',
     };
   }
   cur.points += points;
-  if (isImage) cur.images += 1;
+  if (isImage) {
+    cur.images += 1;
+    fallbackLifetimeImages.set(userId, lifetimeImgs + 1);
+  }
   fallbackUsageMap.set(userId, cur);
   return {
     allowed: true,
     pointsUsed: cur.points,
     imagesUsed: cur.images,
+    lifetimeImagesUsed: fallbackLifetimeImages.get(userId) || 0,
     dailyLimit: DAILY_POINT_LIMIT,
     denialReason: null,
   };
 }
 
 /**
- * Fetches current daily point usage for the signed-in user without deducting points.
+ * Fetches current daily point and lifetime trial image usage for the signed-in user without deducting points.
  */
 export async function getKaiDailyUsage(userId: string): Promise<{
   pointsUsed: number;
   imagesUsed: number;
+  lifetimeImagesUsed: number;
   dailyLimit: number;
 }> {
   const admin = getKaiAdminClient();
-  if (!admin) return { pointsUsed: 0, imagesUsed: 0, dailyLimit: DAILY_POINT_LIMIT };
+  if (!admin) {
+    return { pointsUsed: 0, imagesUsed: 0, lifetimeImagesUsed: 0, dailyLimit: DAILY_POINT_LIMIT };
+  }
   try {
     const istDate = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const { data } = await admin
-      .from('kai_daily_usage')
-      .select('points_used, images_used')
-      .eq('user_id', userId)
-      .eq('usage_date', istDate)
-      .maybeSingle();
+    const [{ data }, { data: allRows }] = await Promise.all([
+      admin
+        .from('kai_daily_usage')
+        .select('points_used, images_used')
+        .eq('user_id', userId)
+        .eq('usage_date', istDate)
+        .maybeSingle(),
+      admin.from('kai_daily_usage').select('images_used').eq('user_id', userId),
+    ]);
+    const lifetimeImagesUsed = (allRows || []).reduce(
+      (sum, row) => sum + Number(row?.images_used ?? 0),
+      0
+    );
     return {
       pointsUsed: Number(data?.points_used ?? 0),
       imagesUsed: Number(data?.images_used ?? 0),
+      lifetimeImagesUsed,
       dailyLimit: DAILY_POINT_LIMIT,
     };
   } catch {
-    return { pointsUsed: 0, imagesUsed: 0, dailyLimit: DAILY_POINT_LIMIT };
+    return { pointsUsed: 0, imagesUsed: 0, lifetimeImagesUsed: 0, dailyLimit: DAILY_POINT_LIMIT };
   }
 }
 

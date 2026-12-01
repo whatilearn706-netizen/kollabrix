@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { checkIpRateLimit, getClientIp } from '@/lib/security/ipRateLimit';
 import {
   consumeWeightedKaiQuota,
-  DAILY_IMAGE_LIMIT,
   DAILY_POINT_LIMIT,
   getAuthenticatedKaiUser,
+  LIFETIME_FREE_IMAGE_LIMIT,
   resolveGeminiKeys,
 } from '@/lib/kai-ai/supabaseAdmin';
 
@@ -47,15 +47,18 @@ export async function POST(request: NextRequest) {
 
     if (!quota.allowed) {
       const msg =
-        quota.denialReason === 'IMAGE_LIMIT'
-          ? `Free plan includes ${DAILY_IMAGE_LIMIT} image creations per day. Upgrade or try again tomorrow.`
-          : `Daily free limit (${DAILY_POINT_LIMIT} points/day) reached. Upgrade or come back tomorrow.`;
+        quota.denialReason === 'GLOBAL_CAP'
+          ? 'Daily platform budget reached — new image creations pause until midnight IST.'
+          : quota.denialReason === 'IMAGE_TRIAL_USED'
+            ? `Free plan includes ${LIFETIME_FREE_IMAGE_LIMIT} complimentary trial image per account. Upgrade to KAI Go for more.`
+            : `Daily free limit (${DAILY_POINT_LIMIT} points/day) reached. Upgrade or come back tomorrow.`;
       return NextResponse.json(
         {
           error: msg,
           code: quota.denialReason || 'QUOTA_EXCEEDED',
           pointsUsed: quota.pointsUsed,
           dailyLimit: quota.dailyLimit,
+          lifetimeImagesUsed: quota.lifetimeImagesUsed,
           requiredPoints: IMAGE_POINT_COST,
         },
         { status: 429 }
@@ -107,6 +110,7 @@ export async function POST(request: NextRequest) {
               caption: caption.trim() || 'Generated image',
               pointsUsed: quota.pointsUsed,
               imagesUsed: quota.imagesUsed,
+              lifetimeImagesUsed: quota.lifetimeImagesUsed,
               dailyLimit: quota.dailyLimit,
             });
           }

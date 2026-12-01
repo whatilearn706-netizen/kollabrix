@@ -32,8 +32,8 @@ interface SourceCitation {
   uri: string;
 }
 
-const FAST_MODELS = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-2.0-flash'];
-const MAX_PROMPT_CHARS = 6000;
+const FAST_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash-lite', 'gemini-2.0-flash'];
+const MAX_PROMPT_CHARS = 3500;
 
 const LIVE_SEARCH_REGEX =
   /\b(2025|2026|2027|latest|today|aaj|kal|news|weather|mausam|khabar|price|rate|bhav|scheme|yojana|pm kisan|scholarship|result|exam date|train|score|winner|who won|current|last date|new rule|cutoff|budget|holiday|chhutti|aadhaar|pan card|ration)\b/i;
@@ -85,19 +85,25 @@ function buildLeanEverydayPrompt(params: {
           : 'Reply in plain, friendly, everyday English using simple short sentences.';
 
   const modeRule: Record<EverydayMode, string> = {
-    ask: 'Give direct, practical, 3-to-6 line answers with clear bullet points when helpful.',
+    ask: 'Give direct, practical answers with clear structure.',
     study:
       'Explain concepts step-by-step like a patient Indian school/college teacher, using an everyday real-life example first.',
     photo:
-      'Read any uploaded letter, bill, form, document, spreadsheet, medicine strip, or notebook carefully. Summarize key details, dates, amounts, warnings, and exact next steps.',
+      'Read any uploaded letter, bill, form, document, spreadsheet, medicine strip, or notebook carefully. Lead immediately with the single most important takeaway, final solved value, due amount, date, or urgent action in **bold**, followed by plain supporting details underneath.',
     write:
       'Write clean, ready-to-use applications, letters, WhatsApp messages, notices, or resumes that the user can copy immediately.',
   };
+
+  const formatRule =
+    mode === 'write'
+      ? 'Output the requested message or document cleanly without adding unnecessary summary headers.'
+      : 'RESPONSE FORMAT RULE: Whenever the user asks a factual question, problem, comparison, summary, yes/no question, or uploads a photo/document/URL, put the direct quick answer or main result FIRST on line 1 wrapped in **bold** (max 1-2 short sentences — only the key answer/value, nothing else bolded there), add a blank line, and then give a short clear explanation in normal plain text below. Never bold entire paragraphs. Skip this bold header only for casual greetings ("hi", "kaise ho") or stories/poems.';
 
   const parts = [
     'You are KAI AI, a helpful everyday personal assistant built for students, teachers, families, and everyday phone users.',
     langRule,
     `${modeRule[mode] || modeRule.ask}${hasFiles ? ' Inspect attached files/URLs carefully and answer clearly.' : ''}`,
+    formatRule,
     'For math or science formulas, use clean plain Unicode (e.g. CO₂, H₂O, →, ×, ÷, ²) instead of raw LaTeX ($...$, \\text{}, \\xrightarrow).',
     'Never show developer jargon or robotic filler like "As an AI language model".',
   ];
@@ -132,10 +138,11 @@ function computeWeightedPointCost(params: {
   promptLength: number;
   attachmentCount: number;
   enableWeb: boolean;
+  hasExplicitUrls: boolean;
 }): number {
   if (params.enableWeb) return 25;
   if (params.attachmentCount > 0) return 15;
-  if (params.promptLength > 500) return 10;
+  if (params.promptLength > 400 || params.hasExplicitUrls) return 10;
   return 1;
 }
 
@@ -218,8 +225,8 @@ export async function POST(request: NextRequest) {
     }
 
     const cleanPrompt = rawPrompt || 'Please read and explain the attached photo or document simply.';
-    const safeAttachments = Array.isArray(attachments) ? attachments.slice(0, 3) : [];
-    const safeHistory = Array.isArray(messages) ? messages.slice(-8) : [];
+    const safeAttachments = Array.isArray(attachments) ? attachments.slice(0, 1) : [];
+    const safeHistory = Array.isArray(messages) ? messages.slice(-4) : [];
     const detectedLang = detectMessageLanguage(cleanPrompt, safeHistory, lang);
 
     const extractedUrls = await extractWebPagesFromPrompt(cleanPrompt);
@@ -232,6 +239,7 @@ export async function POST(request: NextRequest) {
       promptLength: cleanPrompt.length,
       attachmentCount: safeAttachments.length,
       enableWeb,
+      hasExplicitUrls,
     });
 
     const quota = await consumeWeightedKaiQuota({
@@ -241,12 +249,17 @@ export async function POST(request: NextRequest) {
     });
 
     if (!quota.allowed) {
+      const errMsg =
+        quota.denialReason === 'GLOBAL_CAP'
+          ? 'Daily platform budget reached — service resumes automatically at midnight IST.'
+          : `Daily free limit (${quota.dailyLimit} points/day) reached. Upgrade or come back tomorrow.`;
       return NextResponse.json(
         {
-          error: `Daily free limit (${quota.dailyLimit} points/day) reached. Upgrade or come back tomorrow.`,
-          code: 'QUOTA_EXCEEDED',
+          error: errMsg,
+          code: quota.denialReason || 'QUOTA_EXCEEDED',
           pointsUsed: quota.pointsUsed,
           dailyLimit: quota.dailyLimit,
+          lifetimeImagesUsed: quota.lifetimeImagesUsed,
           requiredPoints,
         },
         { status: 429 }
@@ -358,7 +371,7 @@ export async function POST(request: NextRequest) {
             contents,
             generationConfig: {
               temperature: mode === 'study' ? 0.35 : 0.6,
-              maxOutputTokens: 1600,
+              maxOutputTokens: 650,
               ...((model.includes('2.5') || model.includes('3-')) && model.includes('flash')
                 ? { thinkingConfig: { thinkingBudget: 0 } }
                 : {}),

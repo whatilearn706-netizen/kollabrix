@@ -12,7 +12,7 @@ export interface ExtractedUrlContent {
   text: string;
 }
 
-const MAX_EXTRACTED_CHARS = 10000;
+const MAX_EXTRACTED_CHARS = 2500;
 
 function decodeXmlEntities(input: string): string {
   return input
@@ -97,7 +97,7 @@ export async function extractWebPagesFromPrompt(prompt: string): Promise<Extract
         .replace(/[ \t]+/g, ' ')
         .replace(/\n{3,}/g, '\n\n')
         .trim()
-        .slice(0, 4800);
+        .slice(0, 2200);
 
       if (readable.length > 30) {
         results.push({ url: safeUrl.toString(), title, text: readable });

@@ -9,6 +9,7 @@ interface KaAiSettingsModalProps {
   isLight: boolean;
   pointsUsed: number;
   dailyLimit: number;
+  lifetimeImagesUsed?: number;
   onClose: () => void;
   onAccountDeleted: () => void;
 }
@@ -21,6 +22,7 @@ export function KaAiSettingsModal({
   isLight,
   pointsUsed,
   dailyLimit,
+  lifetimeImagesUsed = 0,
   onClose,
   onAccountDeleted,
 }: KaAiSettingsModalProps) {
@@ -274,14 +276,24 @@ export function KaAiSettingsModal({
         ) : (
           <div className="space-y-4 text-[13px]">
             <div
-              className={`rounded-xl border p-3.5 flex items-center justify-between ${
+              className={`rounded-xl border p-3.5 space-y-1.5 ${
                 isLight ? 'border-zinc-200 bg-zinc-50' : 'border-white/10 bg-white/[0.03]'
               }`}
             >
-              <span className="font-medium">Today&apos;s Free Usage</span>
-              <span className="text-xs">
-                {pointsUsed} / {dailyLimit} pts
-              </span>
+              <div className="flex items-center justify-between">
+                <span className="font-medium">Today&apos;s Free Usage</span>
+                <span className="text-xs font-medium">
+                  {pointsUsed} / {dailyLimit} pts
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className={`text-xs ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                  Free Trial Image
+                </span>
+                <span className="text-xs font-medium">
+                  {Math.min(1, lifetimeImagesUsed)} / 1 used
+                </span>
+              </div>
             </div>
 
             <div

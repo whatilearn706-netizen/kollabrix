@@ -27,7 +27,8 @@ export function KaAiQuotaModal({
   if (!open) return null;
 
   const pct = Math.min(100, Math.round((pointsUsed / Math.max(1, dailyLimit)) * 100));
-  const isImageCap = reason === 'IMAGE_LIMIT';
+  const isImageTrialUsed = reason === 'IMAGE_TRIAL_USED' || reason === 'IMAGE_LIMIT';
+  const isGlobalCap = reason === 'GLOBAL_CAP';
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -56,10 +57,16 @@ export function KaAiQuotaModal({
             </div>
             <div>
               <h2 className="text-[17px] font-semibold">
-                {isImageCap ? 'Daily image limit reached' : 'Daily free limit reached'}
+                {isImageTrialUsed
+                  ? 'Free image trial used'
+                  : isGlobalCap
+                    ? 'Daily AI capacity reached'
+                    : 'Daily free limit reached'}
               </h2>
               <p className={`text-xs ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
-                Resets automatically every day at midnight IST
+                {isImageTrialUsed
+                  ? 'Free accounts include 1 complimentary trial image'
+                  : 'Resets automatically every day at midnight IST'}
               </p>
             </div>
           </div>
@@ -100,8 +107,9 @@ export function KaAiQuotaModal({
             />
           </div>
           <p className={`text-[11.5px] leading-relaxed ${isLight ? 'text-zinc-600' : 'text-zinc-400'}`}>
-            Normal short chats use <strong>1 pt</strong> (up to 60/day). Photos, Office files, web
-            searches, and image creation use <strong>15–25 pts</strong>.
+            Short chats use <strong>1 pt</strong> (up to 30/day). Long prompts &amp; links use{' '}
+            <strong>10 pts</strong>, photos/Office files use <strong>15 pts</strong>, live web search
+            uses <strong>25 pts</strong>, plus <strong>1 free trial image</strong> per account.
           </p>
         </div>
 

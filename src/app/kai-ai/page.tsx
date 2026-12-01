@@ -121,7 +121,8 @@ export default function KaiAiPage() {
 
   // Quota, Upgrade Modal & Settings/Memory Modal states
   const [pointsUsed, setPointsUsed] = useState(0);
-  const [dailyLimit, setDailyLimit] = useState(60);
+  const [dailyLimit, setDailyLimit] = useState(30);
+  const [lifetimeImagesUsed, setLifetimeImagesUsed] = useState(0);
   const [quotaModalOpen, setQuotaModalOpen] = useState(false);
   const [quotaReason, setQuotaReason] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -174,6 +175,9 @@ export default function KaiAiPage() {
         if (!data) return;
         if (typeof data.usage?.pointsUsed === 'number') setPointsUsed(data.usage.pointsUsed);
         if (typeof data.usage?.dailyLimit === 'number') setDailyLimit(data.usage.dailyLimit);
+        if (typeof data.usage?.lifetimeImagesUsed === 'number') {
+          setLifetimeImagesUsed(data.usage.lifetimeImagesUsed);
+        }
         if (Array.isArray(data.threads) && data.threads.length > 0) {
           setThreads(data.threads);
           try {
@@ -285,7 +289,7 @@ export default function KaiAiPage() {
     if (!files.length) return;
     setErrorMsg('');
     const picked: EverydayAttachment[] = [];
-    for (const f of files.slice(0, 3)) {
+    for (const f of files.slice(0, 1)) {
       if (f.size > 4 * 1024 * 1024) {
         setErrorMsg(`"${f.name}" is over 4MB.`);
         continue;
@@ -306,7 +310,7 @@ export default function KaiAiPage() {
       });
     }
     if (picked.length > 0) {
-      setAttachments((prev) => [...prev, ...picked].slice(0, 3));
+      setAttachments(picked.slice(0, 1));
     }
   };
 
@@ -338,6 +342,9 @@ export default function KaiAiPage() {
       const data = await res.json().catch(() => null);
       if (typeof data?.pointsUsed === 'number') setPointsUsed(data.pointsUsed);
       if (typeof data?.dailyLimit === 'number') setDailyLimit(data.dailyLimit);
+      if (typeof data?.lifetimeImagesUsed === 'number') {
+        setLifetimeImagesUsed(data.lifetimeImagesUsed);
+      }
 
       if (!res.ok) {
         setMessages(baseHistory);
@@ -345,7 +352,13 @@ export default function KaiAiPage() {
           await signOut();
           return;
         }
-        if (res.status === 429 && (data?.code === 'QUOTA_EXCEEDED' || data?.code === 'IMAGE_LIMIT')) {
+        if (
+          res.status === 429 &&
+          (data?.code === 'QUOTA_EXCEEDED' ||
+            data?.code === 'IMAGE_TRIAL_USED' ||
+            data?.code === 'IMAGE_LIMIT' ||
+            data?.code === 'GLOBAL_CAP')
+        ) {
           setQuotaReason(data.code);
           setQuotaModalOpen(true);
           return;
@@ -464,8 +477,8 @@ export default function KaiAiPage() {
           await signOut();
           return;
         }
-        if (res.status === 429 && err?.code === 'QUOTA_EXCEEDED') {
-          setQuotaReason('QUOTA_EXCEEDED');
+        if (res.status === 429 && (err?.code === 'QUOTA_EXCEEDED' || err?.code === 'GLOBAL_CAP')) {
+          setQuotaReason(err.code);
           setQuotaModalOpen(true);
           return;
         }
@@ -743,7 +756,22 @@ export default function KaiAiPage() {
             }`}
           >
             <Icon className={`w-[18px] h-[18px] shrink-0 ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`} />
-            <span>{item.label}</span>
+            <span className="flex-1">{item.label}</span>
+            {item.openImage && (
+              <span
+                className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
+                  lifetimeImagesUsed >= 1
+                    ? isLight
+                      ? 'bg-amber-100 text-amber-800'
+                      : 'bg-amber-500/15 text-amber-300'
+                    : isLight
+                      ? 'bg-zinc-100 text-zinc-600'
+                      : 'bg-white/10 text-zinc-300'
+                }`}
+              >
+                {lifetimeImagesUsed >= 1 ? 'Trial used · Pro' : '1 free trial'}
+              </span>
+            )}
           </button>
         );
       })}
@@ -1287,6 +1315,7 @@ export default function KaiAiPage() {
         isLight={isLight}
         pointsUsed={pointsUsed}
         dailyLimit={dailyLimit}
+        lifetimeImagesUsed={lifetimeImagesUsed}
         onClose={() => setSettingsOpen(false)}
         onAccountDeleted={() => {
           setSettingsOpen(false);
