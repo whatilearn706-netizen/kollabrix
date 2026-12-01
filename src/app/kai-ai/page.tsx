@@ -16,7 +16,6 @@ import {
   Lightbulb,
   Loader2,
   Mic,
-  MicOff,
   Moon,
   Pencil,
   Plus,
@@ -114,6 +113,9 @@ export default function KaiAiPage() {
   const [attachments, setAttachments] = useState<EverydayAttachment[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [listening, setListening] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [voiceLang, setVoiceLang] = useState<'en-IN' | 'hi-IN'>('en-IN');
+  const [voiceLevel, setVoiceLevel] = useState(0);
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [reportedIdx, setReportedIdx] = useState<Record<number, boolean>>({});
@@ -143,6 +145,17 @@ export default function KaiAiPage() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const recognitionRef = useRef<any>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const micStreamRef = useRef<MediaStream | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const voiceRafRef = useRef<number | null>(null);
+  const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const voiceChunksRef = useRef<Blob[]>([]);
+  const voiceBaseInputRef = useRef('');
+  const peakVoiceRef = useRef(0);
+  const voiceLangRef = useRef<'en-IN' | 'hi-IN'>('en-IN');
+  const listeningRef = useRef(false);
+  const manualStopRef = useRef(false);
 
   const threadsStorageKey = user?.id ? `${THREADS_KEY}_${user.id}` : THREADS_KEY;
 
@@ -271,37 +284,321 @@ export default function KaiAiPage() {
     window.speechSynthesis.speak(utter);
   };
 
-  const toggleVoiceInput = () => {
-    if (typeof window === 'undefined') return;
-    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRec) {
-      setErrorMsg('Voice mic works best in Chrome / Android Edge browsers.');
-      return;
+  const resizeComposer = () => {
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = `${Math.min(el.scrollHeight, 136)}px`;
+    });
+  };
+
+  const cleanupVoiceAudioHardware = () => {
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
     }
-    if (listening && recognitionRef.current) {
-      recognitionRef.current.stop();
+    if (voiceRafRef.current) {
+      cancelAnimationFrame(voiceRafRef.current);
+      voiceRafRef.current = null;
+    }
+    if (micStreamRef.current) {
+      micStreamRef.current.getTracks().forEach((t) => {
+        try {
+          t.stop();
+        } catch {}
+      });
+      micStreamRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      try {
+        void audioCtxRef.current.close();
+      } catch {}
+      audioCtxRef.current = null;
+    }
+    setVoiceLevel(0);
+  };
+
+  const stopVoiceInput = () => {
+    manualStopRef.current = true;
+    listeningRef.current = false;
+    setListening(false);
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {}
+      recognitionRef.current = null;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {}
+    } else {
+      cleanupVoiceAudioHardware();
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      manualStopRef.current = true;
+      listeningRef.current = false;
+      try {
+        recognitionRef.current?.stop();
+      } catch {}
+      try {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+          mediaRecorderRef.current.stop();
+        }
+      } catch {}
+      cleanupVoiceAudioHardware();
+    };
+  }, []);
+
+  const blobToBase64 = (blob: Blob): Promise<string> =>
+    new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onerror = () => resolve('');
+      reader.onloadend = () => {
+        const res = String(reader.result || '');
+        const idx = res.indexOf(',');
+        resolve(idx >= 0 ? res.slice(idx + 1) : res);
+      };
+      reader.readAsDataURL(blob);
+    });
+
+  const startRecorderVoiceCapture = async () => {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setErrorMsg('Microphone recording is not supported in this browser.');
+      listeningRef.current = false;
       setListening(false);
       return;
     }
 
-    setErrorMsg('');
-    const rec = new SpeechRec();
-    const lastUserText = [...messages].reverse().find((m) => m.role === 'user')?.content || '';
-    rec.lang = /[\u0900-\u097F]/.test(lastUserText) ? 'hi-IN' : 'en-IN';
-    rec.interimResults = true;
-    rec.continuous = false;
-    rec.onresult = (ev: any) => {
-      let transcript = '';
-      for (let i = 0; i < ev.results.length; i++) {
-        transcript += ev.results[i][0]?.transcript || '';
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      micStreamRef.current = stream;
+      voiceChunksRef.current = [];
+      peakVoiceRef.current = 0;
+
+      // Live mic level visualization + silent-input guard
+      const AudioCtx = (window as any).AudioContext || (window as any).webkitAudioContext;
+      if (AudioCtx) {
+        const ctx: AudioContext = new AudioCtx();
+        audioCtxRef.current = ctx;
+        const src = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        const tick = () => {
+          if (!listeningRef.current) return;
+          analyser.getByteTimeDomainData(data);
+          let peak = 0;
+          for (let i = 0; i < data.length; i++) {
+            const amp = Math.abs(data[i] - 128) / 128;
+            if (amp > peak) peak = amp;
+          }
+          if (peak > peakVoiceRef.current) peakVoiceRef.current = peak;
+          setVoiceLevel(Math.min(1, peak * 3.2));
+          voiceRafRef.current = requestAnimationFrame(tick);
+        };
+        voiceRafRef.current = requestAnimationFrame(tick);
       }
-      if (transcript.trim()) setInput(transcript.trim());
-    };
-    rec.onend = () => setListening(false);
-    rec.onerror = () => setListening(false);
-    recognitionRef.current = rec;
-    setListening(true);
-    rec.start();
+
+      const preferredTypes = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
+      const chosenMime = preferredTypes.find((t) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(t));
+      const recorder = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime }) : new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (ev: BlobEvent) => {
+        if (ev.data && ev.data.size > 0) voiceChunksRef.current.push(ev.data);
+      };
+
+      recorder.onstop = async () => {
+        const finalMime = recorder.mimeType || chosenMime || 'audio/webm';
+        const chunks = [...voiceChunksRef.current];
+        const peak = peakVoiceRef.current;
+        cleanupVoiceAudioHardware();
+        mediaRecorderRef.current = null;
+        listeningRef.current = false;
+        setListening(false);
+
+        if (chunks.length === 0 || peak < 0.015) {
+          setErrorMsg('No voice detected — check your mic and speak clearly.');
+          return;
+        }
+
+        const blob = new Blob(chunks, { type: finalMime });
+        if (blob.size < 600) return;
+
+        setTranscribing(true);
+        try {
+          const audioBase64 = await blobToBase64(blob);
+          const res = await fetch('/api/kai-ai/transcribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ audioBase64, mimeType: finalMime, langHint: voiceLangRef.current }),
+          });
+          const data = await res.json().catch(() => null);
+          if (!res.ok) {
+            setErrorMsg(data?.error || 'Could not catch voice clearly. Please try again.');
+            return;
+          }
+          const spoken = String(data?.transcript || '').trim();
+          if (!spoken) {
+            setErrorMsg('Could not catch words clearly — try speaking a little closer to the mic.');
+            return;
+          }
+          const combined = [voiceBaseInputRef.current, spoken].filter(Boolean).join(' ');
+          setInput(combined);
+          resizeComposer();
+          inputRef.current?.focus();
+        } catch {
+          setErrorMsg('Network issue while catching voice. Please try again.');
+        } finally {
+          setTranscribing(false);
+        }
+      };
+
+      // Auto-stop after 22s so clips stay fast and concise
+      silenceTimerRef.current = setTimeout(() => {
+        if (listeningRef.current) stopVoiceInput();
+      }, 22000);
+
+      listeningRef.current = true;
+      manualStopRef.current = false;
+      setListening(true);
+      recorder.start(250);
+    } catch (err: any) {
+      cleanupVoiceAudioHardware();
+      listeningRef.current = false;
+      setListening(false);
+      const denied = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError';
+      setErrorMsg(
+        denied
+          ? 'Microphone permission blocked — allow mic access in browser settings and retry.'
+          : 'Could not open your microphone. Check no other app is locking it.'
+      );
+    }
+  };
+
+  const toggleVoiceInput = (overrideLang?: 'en-IN' | 'hi-IN') => {
+    if (typeof window === 'undefined' || transcribing) return;
+
+    if (listening && !overrideLang) {
+      stopVoiceInput();
+      return;
+    }
+
+    if (listening && overrideLang) {
+      setVoiceLang(overrideLang);
+      voiceLangRef.current = overrideLang;
+      if (mediaRecorderRef.current) return;
+      stopVoiceInput();
+      setTimeout(() => toggleVoiceInput(overrideLang), 120);
+      return;
+    }
+
+    setErrorMsg('');
+    const lastUserText = [...messages].reverse().find((m) => m.role === 'user')?.content || '';
+    const autoLang: 'en-IN' | 'hi-IN' =
+      overrideLang || (/[\u0900-\u097F]/.test(lastUserText) ? 'hi-IN' : voiceLang);
+    voiceLangRef.current = autoLang;
+    if (overrideLang) setVoiceLang(overrideLang);
+
+    voiceBaseInputRef.current = input.trim();
+
+    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const isSafariBrowser = /^((?!chrome|chromium|crios|android|edg).)*safari/i.test(navigator.userAgent);
+
+    // Safari WebSpeech frequently freezes/drops words without error; use direct audio capture + Flash-Lite STT
+    if (!SpeechRec || isSafariBrowser) {
+      void startRecorderVoiceCapture();
+      return;
+    }
+
+    try {
+      const rec = new SpeechRec();
+      rec.lang = autoLang;
+      rec.interimResults = true;
+      rec.continuous = true;
+      rec.maxAlternatives = 3;
+
+      let heardAnyWord = false;
+      const resetSilenceTimeout = (ms: number) => {
+        if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+        silenceTimerRef.current = setTimeout(() => {
+          if (listeningRef.current) stopVoiceInput();
+        }, ms);
+      };
+
+      rec.onresult = (ev: any) => {
+        let sessionFinal = '';
+        let sessionInterim = '';
+        for (let i = 0; i < ev.results.length; i++) {
+          const result = ev.results[i];
+          const txt = String(result?.[0]?.transcript || '').trim();
+          if (!txt) continue;
+          if (result.isFinal) sessionFinal += `${txt} `;
+          else sessionInterim += `${txt} `;
+        }
+        const spoken = `${sessionFinal}${sessionInterim}`.trim();
+        if (spoken) {
+          heardAnyWord = true;
+          const combined = [voiceBaseInputRef.current, spoken].filter(Boolean).join(' ');
+          setInput(combined);
+          resizeComposer();
+          resetSilenceTimeout(4500);
+        }
+      };
+
+      rec.onerror = (ev: any) => {
+        const code = String(ev?.error || '');
+        if (code === 'aborted' && manualStopRef.current) return;
+        recognitionRef.current = null;
+        if (silenceTimerRef.current) {
+          clearTimeout(silenceTimerRef.current);
+          silenceTimerRef.current = null;
+        }
+        if (code === 'not-allowed' || code === 'audio-capture') {
+          listeningRef.current = false;
+          setListening(false);
+          setErrorMsg('Microphone permission blocked — allow mic access in your browser and try again.');
+          return;
+        }
+        if (code === 'network' || code === 'service-not-allowed' || code === 'language-not-supported') {
+          void startRecorderVoiceCapture();
+          return;
+        }
+        listeningRef.current = false;
+        setListening(false);
+        if (code === 'no-speech' && !heardAnyWord) {
+          setErrorMsg('No speech detected — tap the glowing mic and speak clearly.');
+        }
+      };
+
+      rec.onend = () => {
+        if (silenceTimerRef.current) {
+          clearTimeout(silenceTimerRef.current);
+          silenceTimerRef.current = null;
+        }
+        recognitionRef.current = null;
+        listeningRef.current = false;
+        setListening(false);
+        inputRef.current?.focus();
+      };
+
+      recognitionRef.current = rec;
+      listeningRef.current = true;
+      manualStopRef.current = false;
+      setListening(true);
+      resetSilenceTimeout(10000);
+      rec.start();
+    } catch {
+      void startRecorderVoiceCapture();
+    }
   };
 
   const compressImageToDataUrl = (file: File): Promise<{ dataUrl: string; mimeType: string }> =>
@@ -497,6 +794,7 @@ export default function KaiAiPage() {
     setErrorMsg('');
     setEditingMsgIdx(null);
     stopSpeaking();
+    if (listeningRef.current) stopVoiceInput();
 
     if (wantsImage) {
       await handleGenerateImage(text, baseHistory);
@@ -739,8 +1037,46 @@ export default function KaiAiPage() {
             : 'bg-[#1E1E22] border-white/[0.1] focus-within:border-white/25'
         }`}
       >
-        {(attachments.length > 0 || imageMode) && (
-          <div className="flex flex-wrap gap-1.5 px-2.5 pt-1.5 pb-1">
+        {(attachments.length > 0 || imageMode || listening || transcribing) && (
+          <div className="flex flex-wrap items-center gap-1.5 px-2.5 pt-1.5 pb-1">
+            {(listening || transcribing) && (
+              <div
+                className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium border ${
+                  isLight
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300 shadow-[0_0_16px_rgba(16,185,129,0.25)]'
+                }`}
+              >
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+                </span>
+                <span>{transcribing ? 'Catching words...' : 'Listening — speak now'}</span>
+                {listening && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => toggleVoiceInput(voiceLang === 'en-IN' ? 'hi-IN' : 'en-IN')}
+                      title="Switch voice language"
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border cursor-pointer ${
+                        isLight
+                          ? 'bg-white border-emerald-300 text-emerald-800 hover:bg-emerald-100'
+                          : 'bg-white/10 border-emerald-400/30 text-emerald-200 hover:bg-white/20'
+                      }`}
+                    >
+                      {voiceLang === 'hi-IN' ? 'HI' : 'EN'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={stopVoiceInput}
+                      className="underline underline-offset-2 text-[11px] font-semibold cursor-pointer hover:opacity-80"
+                    >
+                      Done
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
             {imageMode && (
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${
@@ -829,7 +1165,15 @@ export default function KaiAiPage() {
                 sendMessage();
               }
             }}
-            placeholder={imageMode ? 'Describe the image to create...' : 'Ask KΛI'}
+            placeholder={
+              transcribing
+                ? 'Catching your words...'
+                : listening
+                  ? 'Listening — speak clearly...'
+                  : imageMode
+                    ? 'Describe the image to create...'
+                    : 'Ask KΛI'
+            }
             className={`flex-1 bg-transparent py-2 text-[15.5px] focus:outline-none resize-none max-h-36 leading-relaxed ${
               isLight ? 'text-zinc-900 placeholder:text-zinc-500' : 'text-zinc-100 placeholder:text-zinc-400'
             }`}
@@ -838,18 +1182,40 @@ export default function KaiAiPage() {
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              onClick={toggleVoiceInput}
-              title={listening ? 'Stop voice input' : 'Speak'}
-              aria-label={listening ? 'Stop voice input' : 'Speak'}
-              className={`w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+              onClick={() => toggleVoiceInput()}
+              disabled={transcribing}
+              title={listening ? 'Listening — tap when done' : 'Speak'}
+              aria-label={listening ? 'Listening — tap to finish voice input' : 'Speak'}
+              style={
                 listening
-                  ? 'bg-rose-500 text-white animate-pulse'
-                  : isLight
-                    ? 'text-zinc-600 hover:bg-zinc-200/80 hover:text-zinc-950'
-                    : 'text-zinc-300 hover:bg-white/[0.1] hover:text-white'
+                  ? {
+                      boxShadow: `0 0 ${14 + Math.round(voiceLevel * 18)}px rgba(16, 185, 129, 0.85)`,
+                    }
+                  : undefined
+              }
+              className={`relative w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer disabled:opacity-60 ${
+                listening
+                  ? 'bg-emerald-500 text-white ring-2 ring-emerald-300/80'
+                  : transcribing
+                    ? isLight
+                      ? 'bg-zinc-200 text-zinc-700'
+                      : 'bg-white/15 text-emerald-300'
+                    : isLight
+                      ? 'text-zinc-600 hover:bg-zinc-200/80 hover:text-zinc-950'
+                      : 'text-zinc-300 hover:bg-white/[0.1] hover:text-white'
               }`}
             >
-              {listening ? <MicOff className="w-[18px] h-[18px]" /> : <Mic className="w-[18px] h-[18px]" />}
+              {listening && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-full bg-emerald-400/50 animate-ping"
+                />
+              )}
+              {transcribing ? (
+                <Loader2 className="w-[17px] h-[17px] animate-spin" />
+              ) : (
+                <Mic className="relative z-10 w-[18px] h-[18px]" />
+              )}
             </button>
 
             {streaming ? (
