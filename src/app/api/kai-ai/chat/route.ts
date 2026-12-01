@@ -7,6 +7,7 @@ import {
   getSharedCachedReply,
   loadUserMemoryFacts,
   normalizeKaiCacheKey,
+  reconcileActualKaiSpend,
   resolveGeminiKeys,
   setSharedCachedReply,
 } from '@/lib/kai-ai/supabaseAdmin';
@@ -43,10 +44,14 @@ const PRO_MODELS = [
   'gemini-3.5-flash',
   'gemini-3.1-flash-lite',
 ];
+const GO_OCR_MODELS = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite'];
 
 // Tightened so timeless everyday prompts ("kal leave letter", "aadhaar KYC") stay Rs 0 search cost
 const LIVE_SEARCH_REGEX =
   /\b(live score|cricket score|match score|weather today|aaj ka mausam|mausam today|breaking news|today news|aaj ki khabar|gold rate today|silver rate|petrol price|diesel price|share price|stock price|nifty|sensex|exchange rate|who won yesterday|latest 202[6-9]|exam date 202[6-9]|result date 202[6-9]|pm kisan status|current cm|current pm)\b/i;
+
+const COMPLEX_PRO_REGEX =
+  /\b(code|bug|debug|prove|derive|calculate|equation|matrix|integral|algorithm|compare|analyze|strategy|sql|react|python|c\+\+|java|javascript|typescript|explain|why)\b/i;
 
 const DEVANAGARI_REGEX = /[\u0900-\u097F]/;
 const HINGLISH_REGEX =
@@ -168,10 +173,9 @@ async function maybeSaveExplicitMemory(userId: string, prompt: string) {
 
 /**
  * Standalone KΛI AI streaming chat endpoint with:
- * - Soft-downgrade free tier (never blocks text prematurely, silently switches to Lean mode)
- * - Silent web-search fallback (never blocks user after 2 search queries)
- * - Tiered models (Lite for Free, Pro reasoning for Rs 899 Pro)
- * - 30-day normalized cluster cache + strict single-bold answers
+ * - Server-enforced 30-day age taper (Days 1-10: 7/5/2, Days 11-19: 4/2, Day 20+: 2/day)
+ * - Monthly paise cost ceilings (Go Rs 150 / Pro Rs 580) & step-down throttling
+ * - Smart model routing + actual Gemini usageMetadata spend reconciliation
  */
 export async function POST(request: NextRequest) {
   try {
@@ -198,6 +202,7 @@ export async function POST(request: NextRequest) {
     }
 
     const {
+      threadId = 'default',
       mode = 'ask',
       lang = 'auto',
       userMessage = '',
@@ -205,6 +210,7 @@ export async function POST(request: NextRequest) {
       attachments = [],
       webSearch = 'auto',
     }: {
+      threadId?: string;
       mode?: EverydayMode;
       lang?: EverydayLang;
       userMessage?: string;
@@ -213,7 +219,6 @@ export async function POST(request: NextRequest) {
       webSearch?: 'auto' | boolean;
     } = body;
 
-    // Silently compact oversized prompts instead of frustrating the user with an error
     const rawPrompt = String(userMessage || '').trim().slice(0, 24000);
     const cleanPrompt = rawPrompt || 'Please read and explain the attached photo or document simply.';
     const rawAttachments = Array.isArray(attachments) ? attachments.slice(0, 3) : [];
@@ -226,47 +231,77 @@ export async function POST(request: NextRequest) {
       !hasExplicitUrls &&
       (webSearch === true || (webSearch === 'auto' && LIVE_SEARCH_REGEX.test(cleanPrompt)));
 
+    const estInputChars =
+      cleanPrompt.length +
+      rawHistory.slice(-6).reduce((s, m) => s + String(m?.content || '').length, 0) +
+      rawAttachments.length * 1800 +
+      extractedUrls.reduce((s, u) => s + u.text.length, 0);
+
     const usage = await consumeSmartKaiUsage({
       userId: user.id,
       isImage: false,
       isWeb: wantsLiveWeb,
       hasAttachment: rawAttachments.length > 0,
+      threadId: String(threadId || 'default'),
+      estInputChars,
     });
 
     if (!usage.allowed) {
+      const code = usage.denialReason || 'QUOTA_EXCEEDED';
       const errMsg =
-        usage.denialReason === 'ATTACHMENT_LIMIT'
-          ? 'Daily photo & file upload limit reached — you can still ask text questions anytime, or upgrade to KΛI Go.'
-          : usage.denialReason === 'GLOBAL_CAP'
-            ? 'Free capacity is temporarily busy — resets automatically at midnight IST, or upgrade to KΛI Go for uninterrupted access.'
-            : "You've reached today's usage limit. Limits reset automatically at midnight IST, or upgrade to continue.";
+        code === 'CHAT_TURN_LIMIT'
+          ? 'This conversation reached its free reply limit. Start a New Chat to keep asking, or upgrade to KΛI Go for longer uninterrupted chats.'
+          : code === 'ATTACHMENT_LIMIT'
+            ? 'Daily photo & file upload limit reached — you can still ask text questions anytime, or upgrade to KΛI Go.'
+            : code === 'GLOBAL_CAP'
+              ? 'Free capacity is temporarily busy — resets automatically at midnight IST, or upgrade to KΛI Go for uninterrupted access.'
+              : "You've reached today's free limit. Limits reset automatically at midnight IST, or upgrade for unlimited conversations.";
       return NextResponse.json(
         {
           error: errMsg,
-          code: usage.denialReason || 'QUOTA_EXCEEDED',
+          code,
           activePlan: usage.activePlan,
+          threadTurnsUsed: usage.threadTurnsUsed,
+          threadTurnCap: usage.threadTurnCap,
+          chatsUsedToday: usage.chatsUsedToday,
+          chatsAllowedToday: usage.chatsAllowedToday,
         },
         { status: 429 }
       );
     }
 
-    // Tier-aware shaping (user never sees errors for prompt length or search fallback)
-    const promptCap = usage.activePlan === 'pro' ? 12000 : usage.activePlan === 'go' ? 6500 : 4200;
+    const isThrottled = usage.tierMode === 'throttled';
+    const isLean = usage.tierMode === 'lean';
+    const promptCap = isThrottled
+      ? usage.activePlan === 'pro'
+        ? 4000
+        : 1800
+      : usage.activePlan === 'pro'
+        ? 12000
+        : usage.activePlan === 'go'
+          ? 6500
+          : isLean
+            ? 2000
+            : 4000;
+
     const shapedPrompt =
       cleanPrompt.length > promptCap
         ? `${cleanPrompt.slice(0, Math.floor(promptCap * 0.72))}\n...[trimmed]...\n${cleanPrompt.slice(-Math.floor(promptCap * 0.25))}`
         : cleanPrompt;
 
-    const historyLimit =
-      usage.activePlan === 'pro'
-        ? 12
+    const historyLimit = isThrottled
+      ? usage.activePlan === 'pro'
+        ? 4
+        : 2
+      : usage.activePlan === 'pro'
+        ? 8
         : usage.activePlan === 'go'
           ? 6
-          : usage.tierMode === 'lean'
+          : isLean
             ? 2
             : 4;
     const safeHistory = rawHistory.slice(-historyLimit);
-    const maxFiles = usage.activePlan === 'pro' ? 3 : usage.activePlan === 'go' ? 2 : 1;
+    const maxFiles = isThrottled ? 1 : usage.activePlan === 'pro' ? 3 : usage.activePlan === 'go' ? 2 : 1;
     const safeAttachments = rawAttachments.slice(0, maxFiles);
     const useGoogleSearch = wantsLiveWeb && usage.webAllowed;
 
@@ -289,6 +324,14 @@ export async function POST(request: NextRequest) {
     if (cacheKey) {
       const cached = await getSharedCachedReply(cacheKey);
       if (cached) {
+        void reconcileActualKaiSpend({
+          userId: user.id,
+          reservedPaise: usage.estimatedReservedPaise,
+          promptTokens: 1,
+          outputTokens: 1,
+          usedProModel: false,
+          webUsed: false,
+        });
         const cachedStream = new ReadableStream({
           start(ctrl) {
             sendSse(ctrl, 'meta', {
@@ -309,6 +352,10 @@ export async function POST(request: NextRequest) {
               detectedLang,
               activePlan: usage.activePlan,
               tierMode: usage.tierMode,
+              threadTurnsUsed: usage.threadTurnsUsed,
+              threadTurnCap: usage.threadTurnCap,
+              chatsUsedToday: usage.chatsUsedToday,
+              chatsAllowedToday: usage.chatsAllowedToday,
             });
             ctrl.close();
           },
@@ -345,7 +392,7 @@ export async function POST(request: NextRequest) {
       lang,
       detectedLang,
       hasFiles: safeAttachments.length > 0 || urlContextBlocks.length > 0,
-      isLeanTurn: usage.tierMode === 'lean',
+      isLeanTurn: isLean || isThrottled,
       memoryFacts: memoryTexts,
     });
 
@@ -362,17 +409,38 @@ export async function POST(request: NextRequest) {
       parts: [{ text: enrichedPromptParts.join('\n') }, ...inlineParts],
     });
 
-    const modelList = usage.activePlan === 'pro' ? PRO_MODELS : LITE_MODELS;
-    const maxOutputTokens =
-      usage.activePlan === 'pro'
-        ? 1600
+    // Smart Model Routing: cheap fast brain for easy prompts, strong Pro brain only when complexity warrants it
+    const needsProBrain =
+      safeAttachments.length > 0 ||
+      useGoogleSearch ||
+      hasExplicitUrls ||
+      mode === 'study' ||
+      shapedPrompt.length >= 220 ||
+      COMPLEX_PRO_REGEX.test(shapedPrompt);
+
+    let modelList = LITE_MODELS;
+    if (usage.activePlan === 'pro' && !isThrottled && needsProBrain) {
+      modelList = PRO_MODELS;
+    } else if (usage.activePlan === 'go' && !isThrottled && safeAttachments.length > 0) {
+      modelList = GO_OCR_MODELS;
+    }
+
+    const maxOutputTokens = isThrottled
+      ? usage.activePlan === 'pro'
+        ? 500
+        : 350
+      : usage.activePlan === 'pro'
+        ? needsProBrain
+          ? 1600
+          : 900
         : usage.activePlan === 'go'
           ? 900
-          : usage.tierMode === 'lean'
+          : isLean
             ? 300
             : 650;
 
     let upstreamResponse: Response | null = null;
+    let chosenModel = modelList[0];
     for (const model of modelList) {
       for (const apiKey of keys.slice(0, 2)) {
         try {
@@ -405,6 +473,7 @@ export async function POST(request: NextRequest) {
 
           if (res.ok && res.body) {
             upstreamResponse = res;
+            chosenModel = model;
             break;
           }
           if (res.status === 404) break;
@@ -426,11 +495,14 @@ export async function POST(request: NextRequest) {
     const reader = upstreamResponse.body.getReader();
     const decoder = new TextDecoder();
     const urlSources: SourceCitation[] = extractedUrls.map((u) => ({ title: u.title, uri: u.url }));
+    const usedProRate = chosenModel === 'gemini-3-flash-preview' || chosenModel === 'gemini-3.5-flash';
 
     const sseStream = new ReadableStream({
       async start(ctrl) {
         let buf = '';
         let fullText = '';
+        let promptTokens = 0;
+        let outputTokens = 0;
         const sourcesMap = new Map<string, SourceCitation>(urlSources.map((s) => [s.uri, s]));
 
         sendSse(ctrl, 'meta', {
@@ -457,6 +529,13 @@ export async function POST(request: NextRequest) {
 
               try {
                 const parsed = JSON.parse(jsonStr);
+                if (parsed?.usageMetadata) {
+                  promptTokens = Number(parsed.usageMetadata.promptTokenCount ?? promptTokens);
+                  outputTokens = Number(
+                    (parsed.usageMetadata.candidatesTokenCount ?? 0) +
+                      (parsed.usageMetadata.thoughtsTokenCount ?? 0)
+                  ) || outputTokens;
+                }
                 const candidate = parsed?.candidates?.[0];
                 const parts = candidate?.content?.parts || [];
                 for (const part of parts) {
@@ -479,6 +558,15 @@ export async function POST(request: NextRequest) {
           }
         } catch {}
 
+        void reconcileActualKaiSpend({
+          userId: user.id,
+          reservedPaise: usage.estimatedReservedPaise,
+          promptTokens,
+          outputTokens,
+          usedProModel: usedProRate,
+          webUsed: useGoogleSearch,
+        });
+
         const sources = Array.from(sourcesMap.values()).slice(0, 5);
         if (sources.length > 0) {
           sendSse(ctrl, 'sources', { sources });
@@ -500,6 +588,10 @@ export async function POST(request: NextRequest) {
           detectedLang: finalDetectedLang,
           activePlan: usage.activePlan,
           tierMode: usage.tierMode,
+          threadTurnsUsed: usage.threadTurnsUsed,
+          threadTurnCap: usage.threadTurnCap,
+          chatsUsedToday: usage.chatsUsedToday,
+          chatsAllowedToday: usage.chatsAllowedToday,
         });
         ctrl.close();
       },

@@ -4,17 +4,16 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { DEFAULT_SUPABASE_URL, isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 import { DEFAULT_SUPABASE_SERVICE_ROLE_KEY } from '@/lib/supabase/serviceKey';
 
-export const FREE_FAST_DAILY_MESSAGES = 20;
-export const FREE_TOTAL_DAILY_MESSAGES = 60;
 export const FREE_DAILY_ATTACHMENTS = 3;
-export const FREE_THREAD_TURN_LIMIT = 7;
 export const LIFETIME_FREE_IMAGE_LIMIT = 1;
 
 export type KaiPlanId = 'free' | 'go' | 'pro';
-export type KaiTierMode = 'fast' | 'lean';
+export type KaiTierMode = 'fast' | 'lean' | 'throttled';
 export type KaiDenialReason =
   | 'QUOTA_EXCEEDED'
+  | 'CHAT_TURN_LIMIT'
   | 'IMAGE_TRIAL_USED'
+  | 'IMAGE_WARMUP_NEEDED'
   | 'IMAGE_LIMIT'
   | 'ATTACHMENT_LIMIT'
   | 'GLOBAL_CAP';
@@ -51,10 +50,13 @@ export interface KaiUsageResult {
   webAllowed: boolean;
   tierMode: KaiTierMode;
   activePlan: KaiPlanId;
-  messagesUsed: number;
-  attachmentsUsed: number;
+  threadTurnsUsed: number;
+  threadTurnCap: number;
+  chatsUsedToday: number;
+  chatsAllowedToday: number;
   imagesUsed: number;
   lifetimeImagesUsed: number;
+  estimatedReservedPaise: number;
   denialReason: KaiDenialReason | null;
 }
 
@@ -120,16 +122,41 @@ export async function resolveGeminiKeys(): Promise<string[]> {
   );
 }
 
+function estimateReservedPaise(params: {
+  plan: KaiPlanId;
+  tierMode: KaiTierMode;
+  isImage: boolean;
+  webAllowed: boolean;
+  estInputChars: number;
+}): number {
+  if (params.isImage) return 335;
+  const clamped = Math.min(params.estInputChars, 24000);
+  const base =
+    params.plan === 'pro' && params.tierMode === 'fast'
+      ? Math.max(12, Math.round(14 + (clamped / 4000) * 18))
+      : Math.max(5, Math.round(6 + (clamped / 4000) * 6));
+  return base + (params.webAllowed ? 120 : 0);
+}
+
 /**
- * Atomically checks and updates usage across all PM2 workers without prematurely blocking text chats.
+ * Atomically checks and reserves usage in paise + age-based free thread caps across all workers.
  */
 export async function consumeSmartKaiUsage(params: {
   userId: string;
   isImage?: boolean;
   isWeb?: boolean;
   hasAttachment?: boolean;
+  threadId?: string;
+  estInputChars?: number;
 }): Promise<KaiUsageResult> {
-  const { userId, isImage = false, isWeb = false, hasAttachment = false } = params;
+  const {
+    userId,
+    isImage = false,
+    isWeb = false,
+    hasAttachment = false,
+    threadId = 'default',
+    estInputChars = 400,
+  } = params;
   const admin = getKaiAdminClient();
 
   if (admin) {
@@ -139,11 +166,15 @@ export async function consumeSmartKaiUsage(params: {
         p_is_image: isImage,
         p_is_web: isWeb,
         p_has_attachment: hasAttachment,
+        p_thread_id: threadId || 'default',
+        p_est_input_chars: Math.max(50, Math.round(estInputChars)),
       });
       const row = Array.isArray(data) ? data[0] : data;
       if (!error && row) {
         const reason: KaiDenialReason | null =
+          row.denial_reason === 'CHAT_TURN_LIMIT' ||
           row.denial_reason === 'IMAGE_TRIAL_USED' ||
+          row.denial_reason === 'IMAGE_WARMUP_NEEDED' ||
           row.denial_reason === 'IMAGE_LIMIT' ||
           row.denial_reason === 'ATTACHMENT_LIMIT' ||
           row.denial_reason === 'QUOTA_EXCEEDED' ||
@@ -152,15 +183,27 @@ export async function consumeSmartKaiUsage(params: {
             : null;
         const plan: KaiPlanId =
           row.active_plan === 'pro' || row.active_plan === 'go' ? row.active_plan : 'free';
+        const tierMode: KaiTierMode =
+          row.tier_mode === 'throttled' ? 'throttled' : row.tier_mode === 'lean' ? 'lean' : 'fast';
+        const webAllowed = Boolean(row.web_allowed);
         return {
           allowed: Boolean(row.allowed),
-          webAllowed: Boolean(row.web_allowed),
-          tierMode: row.tier_mode === 'lean' ? 'lean' : 'fast',
+          webAllowed,
+          tierMode,
           activePlan: plan,
-          messagesUsed: Number(row.messages_used ?? 0),
-          attachmentsUsed: Number(row.attachments_used ?? 0),
+          threadTurnsUsed: Number(row.thread_turns_used ?? 0),
+          threadTurnCap: Number(row.thread_turn_cap ?? 7),
+          chatsUsedToday: Number(row.chats_used_today ?? 1),
+          chatsAllowedToday: Number(row.chats_allowed_today ?? 3),
           imagesUsed: Number(row.images_used ?? 0),
           lifetimeImagesUsed: Number(row.lifetime_images_used ?? 0),
+          estimatedReservedPaise: estimateReservedPaise({
+            plan,
+            tierMode,
+            isImage,
+            webAllowed,
+            estInputChars,
+          }),
           denialReason: reason,
         };
       }
@@ -180,10 +223,13 @@ export async function consumeSmartKaiUsage(params: {
       webAllowed: false,
       tierMode: 'fast',
       activePlan: 'free',
-      messagesUsed: cur.msgs,
-      attachmentsUsed: cur.attachments,
+      threadTurnsUsed: 0,
+      threadTurnCap: 7,
+      chatsUsedToday: 1,
+      chatsAllowedToday: 3,
       imagesUsed: cur.images,
       lifetimeImagesUsed: lifetimeImgs,
+      estimatedReservedPaise: 0,
       denialReason: 'IMAGE_TRIAL_USED',
     };
   }
@@ -193,28 +239,17 @@ export async function consumeSmartKaiUsage(params: {
       webAllowed: false,
       tierMode: 'fast',
       activePlan: 'free',
-      messagesUsed: cur.msgs,
-      attachmentsUsed: cur.attachments,
+      threadTurnsUsed: 0,
+      threadTurnCap: 7,
+      chatsUsedToday: 1,
+      chatsAllowedToday: 3,
       imagesUsed: cur.images,
       lifetimeImagesUsed: lifetimeImgs,
+      estimatedReservedPaise: 0,
       denialReason: 'ATTACHMENT_LIMIT',
     };
   }
-  if (cur.msgs >= FREE_TOTAL_DAILY_MESSAGES) {
-    return {
-      allowed: false,
-      webAllowed: false,
-      tierMode: 'lean',
-      activePlan: 'free',
-      messagesUsed: cur.msgs,
-      attachmentsUsed: cur.attachments,
-      imagesUsed: cur.images,
-      lifetimeImagesUsed: lifetimeImgs,
-      denialReason: 'QUOTA_EXCEEDED',
-    };
-  }
 
-  const tierMode: KaiTierMode = cur.msgs >= FREE_FAST_DAILY_MESSAGES ? 'lean' : 'fast';
   const webAllowed = isWeb && cur.web < 2;
   cur.msgs += 1;
   if (hasAttachment) cur.attachments += 1;
@@ -228,14 +263,50 @@ export async function consumeSmartKaiUsage(params: {
   return {
     allowed: true,
     webAllowed,
-    tierMode,
+    tierMode: 'fast',
     activePlan: 'free',
-    messagesUsed: cur.msgs,
-    attachmentsUsed: cur.attachments,
+    threadTurnsUsed: cur.msgs,
+    threadTurnCap: 7,
+    chatsUsedToday: 1,
+    chatsAllowedToday: 3,
     imagesUsed: cur.images,
     lifetimeImagesUsed: fallbackLifetimeImages.get(userId) || 0,
+    estimatedReservedPaise: 8,
     denialReason: null,
   };
+}
+
+/**
+ * Reconciles estimated reserved spend against actual Gemini token usage after streaming completes.
+ */
+export async function reconcileActualKaiSpend(params: {
+  userId: string;
+  reservedPaise: number;
+  promptTokens: number;
+  outputTokens: number;
+  usedProModel: boolean;
+  webUsed: boolean;
+}) {
+  const admin = getKaiAdminClient();
+  if (!admin || (params.promptTokens <= 0 && params.outputTokens <= 0)) return;
+  try {
+    const inRatePerMillionUsd = params.usedProModel ? 0.5 : 0.25;
+    const outRatePerMillionUsd = params.usedProModel ? 3.0 : 1.5;
+    const usdCost =
+      (params.promptTokens * inRatePerMillionUsd + params.outputTokens * outRatePerMillionUsd) /
+      1_000_000;
+    const actualPaise = Math.max(
+      1,
+      Math.round(usdCost * 85 * 100) + (params.webUsed ? 120 : 0)
+    );
+    const delta = actualPaise - params.reservedPaise;
+    if (delta !== 0) {
+      await admin.rpc('reconcile_kai_spend', {
+        p_user_id: params.userId,
+        p_delta_paise: delta,
+      });
+    }
+  } catch {}
 }
 
 /**
@@ -266,59 +337,69 @@ export async function getKaiUserSubscription(userId: string): Promise<{
 }
 
 /**
- * Fetches current user subscription plan & daily counts without deducting quota.
+ * Fetches current user subscription plan & today's free thread/day status without deducting quota.
  */
-export async function getKaiDailyUsage(userId: string): Promise<{
-  messagesUsed: number;
-  attachmentsUsed: number;
-  imagesUsed: number;
-  lifetimeImagesUsed: number;
+export async function getKaiDailyUsage(
+  userId: string,
+  userCreatedAt?: string
+): Promise<{
   activePlan: KaiPlanId;
   expiresAt: string | null;
+  threadOrder: string[];
+  threadTurns: Record<string, number>;
+  chatsAllowedToday: number;
+  chatTurnCaps: number[];
 }> {
+  const istToday = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const istSignup = userCreatedAt
+    ? new Date(new Date(userCreatedAt).getTime() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    : istToday;
+  const ageDays = Math.max(
+    0,
+    Math.floor((new Date(istToday).getTime() - new Date(istSignup).getTime()) / 86400000)
+  );
+  const chatTurnCaps = ageDays <= 9 ? [7, 5, 2] : ageDays <= 18 ? [4, 2] : [2];
+
   const admin = getKaiAdminClient();
   if (!admin) {
     return {
-      messagesUsed: 0,
-      attachmentsUsed: 0,
-      imagesUsed: 0,
-      lifetimeImagesUsed: 0,
       activePlan: 'free',
       expiresAt: null,
+      threadOrder: [],
+      threadTurns: {},
+      chatsAllowedToday: chatTurnCaps.length,
+      chatTurnCaps,
     };
   }
   try {
-    const istDate = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const [{ data }, { data: allRows }, sub] = await Promise.all([
+    const [{ data }, sub] = await Promise.all([
       admin
         .from('kai_daily_usage')
-        .select('messages_count, attachments_used, images_used')
+        .select('thread_order, thread_turns')
         .eq('user_id', userId)
-        .eq('usage_date', istDate)
+        .eq('usage_date', istToday)
         .maybeSingle(),
-      admin.from('kai_daily_usage').select('images_used').eq('user_id', userId),
       getKaiUserSubscription(userId),
     ]);
-    const lifetimeImagesUsed = (allRows || []).reduce(
-      (sum, row) => sum + Number(row?.images_used ?? 0),
-      0
-    );
     return {
-      messagesUsed: Number(data?.messages_count ?? 0),
-      attachmentsUsed: Number(data?.attachments_used ?? 0),
-      imagesUsed: Number(data?.images_used ?? 0),
-      lifetimeImagesUsed,
       activePlan: sub.plan,
       expiresAt: sub.expiresAt,
+      threadOrder: Array.isArray(data?.thread_order) ? (data.thread_order as string[]) : [],
+      threadTurns:
+        data?.thread_turns && typeof data.thread_turns === 'object'
+          ? (data.thread_turns as Record<string, number>)
+          : {},
+      chatsAllowedToday: sub.plan === 'free' ? chatTurnCaps.length : 999,
+      chatTurnCaps,
     };
   } catch {
     return {
-      messagesUsed: 0,
-      attachmentsUsed: 0,
-      imagesUsed: 0,
-      lifetimeImagesUsed: 0,
       activePlan: 'free',
       expiresAt: null,
+      threadOrder: [],
+      threadTurns: {},
+      chatsAllowedToday: chatTurnCaps.length,
+      chatTurnCaps,
     };
   }
 }

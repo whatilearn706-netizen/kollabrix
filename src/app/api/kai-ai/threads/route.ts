@@ -18,7 +18,7 @@ export async function GET() {
   }
 
   const admin = getKaiAdminClient();
-  const usage = await getKaiDailyUsage(user.id);
+  const usage = await getKaiDailyUsage(user.id, user.created_at);
   if (!admin) {
     return NextResponse.json({ threads: [], usage });
   }

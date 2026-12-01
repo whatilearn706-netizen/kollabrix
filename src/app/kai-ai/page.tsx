@@ -121,8 +121,19 @@ export default function KaiAiPage() {
   const [editDraft, setEditDraft] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Subscription, Upgrade Sheet & Settings/Memory Modal states
+  // Subscription, Server-Enforced Taper Meta, Upgrade Sheet & Settings Modal states
   const [activePlan, setActivePlan] = useState<KaiPlanId>('free');
+  const [freeUsageMeta, setFreeUsageMeta] = useState<{
+    threadOrder: string[];
+    threadTurns: Record<string, number>;
+    chatTurnCaps: number[];
+    chatsAllowedToday: number;
+  }>({
+    threadOrder: [],
+    threadTurns: {},
+    chatTurnCaps: [7, 5, 2],
+    chatsAllowedToday: 3,
+  });
   const [quotaModalOpen, setQuotaModalOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -174,6 +185,17 @@ export default function KaiAiPage() {
         if (!data) return;
         if (data.usage?.activePlan === 'go' || data.usage?.activePlan === 'pro' || data.usage?.activePlan === 'free') {
           setActivePlan(data.usage.activePlan);
+        }
+        if (Array.isArray(data.usage?.chatTurnCaps)) {
+          setFreeUsageMeta({
+            threadOrder: Array.isArray(data.usage.threadOrder) ? data.usage.threadOrder : [],
+            threadTurns:
+              data.usage.threadTurns && typeof data.usage.threadTurns === 'object'
+                ? data.usage.threadTurns
+                : {},
+            chatTurnCaps: data.usage.chatTurnCaps,
+            chatsAllowedToday: Number(data.usage.chatsAllowedToday ?? 3),
+          });
         }
         if (Array.isArray(data.threads) && data.threads.length > 0) {
           setThreads(data.threads);
@@ -388,6 +410,7 @@ export default function KaiAiPage() {
           res.status === 429 &&
           (data?.code === 'QUOTA_EXCEEDED' ||
             data?.code === 'IMAGE_TRIAL_USED' ||
+            data?.code === 'IMAGE_WARMUP_NEEDED' ||
             data?.code === 'IMAGE_LIMIT' ||
             data?.code === 'GLOBAL_CAP')
         ) {
@@ -506,6 +529,7 @@ export default function KaiAiPage() {
         signal: ctrl.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          threadId,
           mode: usedMode,
           lang: 'auto',
           userMessage: promptDisplay,
@@ -528,6 +552,20 @@ export default function KaiAiPage() {
         if (res.status === 401) {
           setMessages(baseHistory);
           await signOut();
+          return;
+        }
+        if (res.status === 429 && err?.code === 'CHAT_TURN_LIMIT') {
+          setMessages(baseHistory);
+          if (typeof err.threadTurnsUsed === 'number' && typeof err.threadTurnCap === 'number') {
+            setFreeUsageMeta((prev) => ({
+              ...prev,
+              threadOrder: prev.threadOrder.includes(threadId)
+                ? prev.threadOrder
+                : [...prev.threadOrder, threadId],
+              threadTurns: { ...prev.threadTurns, [threadId]: err.threadTurnsUsed },
+              chatsAllowedToday: Number(err.chatsAllowedToday ?? prev.chatsAllowedToday),
+            }));
+          }
           return;
         }
         if (
@@ -602,8 +640,18 @@ export default function KaiAiPage() {
               ]);
             } else if (evt === 'sources' && Array.isArray(p.sources)) {
               sources = p.sources;
-            } else if (evt === 'done' && Array.isArray(p.followUps)) {
-              followUps = p.followUps;
+            } else if (evt === 'done') {
+              if (Array.isArray(p.followUps)) followUps = p.followUps;
+              if (typeof p.threadTurnsUsed === 'number') {
+                setFreeUsageMeta((prev) => ({
+                  ...prev,
+                  threadOrder: prev.threadOrder.includes(threadId)
+                    ? prev.threadOrder
+                    : [...prev.threadOrder, threadId],
+                  threadTurns: { ...prev.threadTurns, [threadId]: p.threadTurnsUsed },
+                  chatsAllowedToday: Number(p.chatsAllowedToday ?? prev.chatsAllowedToday),
+                }));
+              }
             }
           } catch {}
         }
@@ -1434,44 +1482,68 @@ export default function KaiAiPage() {
                 isLight ? 'bg-white' : 'bg-black'
               }`}
             >
-              {activePlan === 'free' &&
-              !streaming &&
-              messages.filter((m) => m.role === 'assistant' && !m.limitNotice && m.content).length >= 7 ? (
-                <div
-                  className={`w-full max-w-[700px] mx-auto rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                    isLight
-                      ? 'bg-zinc-50 border-zinc-200 text-zinc-800'
-                      : 'bg-white/[0.04] border-white/10 text-zinc-200'
-                  }`}
-                >
-                  <p className="text-[13.5px] leading-snug">
-                    This chat reached the free conversation length. Start a <strong>New Chat</strong> to keep asking, or upgrade for longer chats.
-                  </p>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={handleNewChat}
-                      className={`px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
-                        isLight
-                          ? 'bg-zinc-900 hover:bg-zinc-800 text-white'
-                          : 'bg-white hover:bg-zinc-200 text-zinc-950'
-                      }`}
-                    >
-                      New Chat
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setQuotaModalOpen(true)}
-                      className="px-3.5 py-2 rounded-full text-xs font-semibold bg-rose-500 hover:bg-rose-600 text-white inline-flex items-center gap-1 cursor-pointer transition-colors"
-                    >
-                      <Sparkles className="w-3 h-3" />
-                      <span>Upgrade</span>
-                    </button>
+              {(() => {
+                if (activePlan !== 'free' || streaming) return renderComposer();
+                const ordIdx = activeThreadId ? freeUsageMeta.threadOrder.indexOf(activeThreadId) : -1;
+                const activeCap =
+                  ordIdx >= 0
+                    ? freeUsageMeta.chatTurnCaps[ordIdx] ?? 2
+                    : freeUsageMeta.chatTurnCaps[0] ?? 7;
+                const serverTurns = activeThreadId ? freeUsageMeta.threadTurns[activeThreadId] ?? 0 : 0;
+                const localTurns = messages.filter(
+                  (m) => m.role === 'assistant' && !m.limitNotice && m.content
+                ).length;
+                const turnsReached = Math.max(serverTurns, localTurns) >= activeCap;
+                const usedAllChatsToday =
+                  freeUsageMeta.threadOrder.length >= freeUsageMeta.chatsAllowedToday;
+
+                if (!turnsReached) return renderComposer();
+
+                return (
+                  <div
+                    className={`w-full max-w-[700px] mx-auto rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                      isLight
+                        ? 'bg-zinc-50 border-zinc-200 text-zinc-800'
+                        : 'bg-white/[0.04] border-white/10 text-zinc-200'
+                    }`}
+                  >
+                    <p className="text-[13.5px] leading-snug">
+                      {usedAllChatsToday ? (
+                        <>
+                          You&apos;ve finished today&apos;s free sessions. Resets at midnight IST, or upgrade to <strong>KΛI Go</strong> for uninterrupted chats.
+                        </>
+                      ) : (
+                        <>
+                          This chat reached its free reply limit. Start a <strong>New Chat</strong> to keep asking, or upgrade for unlimited conversations.
+                        </>
+                      )}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {!usedAllChatsToday && (
+                        <button
+                          type="button"
+                          onClick={handleNewChat}
+                          className={`px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
+                            isLight
+                              ? 'bg-zinc-900 hover:bg-zinc-800 text-white'
+                              : 'bg-white hover:bg-zinc-200 text-zinc-950'
+                          }`}
+                        >
+                          New Chat
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setQuotaModalOpen(true)}
+                        className="px-3.5 py-2 rounded-full text-xs font-semibold bg-rose-500 hover:bg-rose-600 text-white inline-flex items-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        <span>Upgrade</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ) : (
-                renderComposer()
-              )}
+                );
+              })()}
             </div>
           </>
         )}
