@@ -286,19 +286,24 @@ export async function reconcileActualKaiSpend(params: {
   outputTokens: number;
   usedProModel: boolean;
   webUsed: boolean;
+  cachedHit?: boolean;
 }) {
   const admin = getKaiAdminClient();
-  if (!admin || (params.promptTokens <= 0 && params.outputTokens <= 0)) return;
+  if (!admin) return;
+  if (!params.cachedHit && params.promptTokens <= 0 && params.outputTokens <= 0) return;
   try {
-    const inRatePerMillionUsd = params.usedProModel ? 0.5 : 0.25;
-    const outRatePerMillionUsd = params.usedProModel ? 3.0 : 1.5;
-    const usdCost =
-      (params.promptTokens * inRatePerMillionUsd + params.outputTokens * outRatePerMillionUsd) /
-      1_000_000;
-    const actualPaise = Math.max(
-      1,
-      Math.round(usdCost * 85 * 100) + (params.webUsed ? 120 : 0)
-    );
+    let actualPaise = 0;
+    if (!params.cachedHit) {
+      const inRatePerMillionUsd = params.usedProModel ? 0.5 : 0.25;
+      const outRatePerMillionUsd = params.usedProModel ? 3.0 : 1.5;
+      const usdCost =
+        (params.promptTokens * inRatePerMillionUsd + params.outputTokens * outRatePerMillionUsd) /
+        1_000_000;
+      actualPaise = Math.max(
+        1,
+        Math.round(usdCost * 85 * 100) + (params.webUsed ? 120 : 0)
+      );
+    }
     const delta = actualPaise - params.reservedPaise;
     if (delta !== 0) {
       await admin.rpc('reconcile_kai_spend', {

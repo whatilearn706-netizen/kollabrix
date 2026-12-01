@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedKaiUser, getKaiAdminClient } from '@/lib/kai-ai/supabaseAdmin';
+import { removeReportedCachedAnswer } from '@/lib/kai-ai/cacheEngine';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -30,6 +31,7 @@ export async function POST(request: NextRequest) {
       message_content: messageContent,
       reason,
     });
+    void removeReportedCachedAnswer(messageContent);
   }
 
   return NextResponse.json({ ok: true });

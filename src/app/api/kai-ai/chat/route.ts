@@ -4,13 +4,15 @@ import {
   consumeSmartKaiUsage,
   getAuthenticatedKaiUser,
   getKaiAdminClient,
-  getSharedCachedReply,
   loadUserMemoryFacts,
-  normalizeKaiCacheKey,
   reconcileActualKaiSpend,
   resolveGeminiKeys,
-  setSharedCachedReply,
 } from '@/lib/kai-ai/supabaseAdmin';
+import {
+  buildSmartCacheMeta,
+  lookupSmartCachedAnswer,
+  storeSmartCachedAnswer,
+} from '@/lib/kai-ai/cacheEngine';
 import {
   extractWebPagesFromPrompt,
   partitionAttachmentsForGemini,
@@ -121,6 +123,7 @@ function buildLeanEverydayPrompt(params: {
     `${modeRule[mode] || modeRule.ask}${hasFiles ? ' Inspect attached files/URLs carefully and answer clearly.' : ''}`,
     formatRule,
     isLeanTurn ? 'Keep the total explanation crisp (2-4 short lines max).' : '',
+    'For comparisons ("X vs Y"), include a clean compact Markdown table below the bold line. For process questions ("how to"), use short numbered steps. Verify math steps before giving the final answer, and never invent dates, laws, or facts if uncertain.',
     'For math or science formulas, use clean plain Unicode (e.g. CO₂, H₂O, →, ×, ÷, ²) instead of raw LaTeX ($...$, \\text{}, \\xrightarrow).',
     'Never show developer jargon or robotic filler like "As an AI language model".',
   ].filter(Boolean);
@@ -307,13 +310,16 @@ export async function POST(request: NextRequest) {
 
     const memory = await loadUserMemoryFacts(user.id);
     const memoryTexts = memory.enabled ? memory.facts.map((f) => f.text) : [];
-    const canUseCache =
-      safeAttachments.length === 0 &&
-      safeHistory.length === 0 &&
-      !hasExplicitUrls &&
-      !wantsLiveWeb &&
-      memoryTexts.length === 0;
-    const cacheKey = canUseCache ? normalizeKaiCacheKey(mode, detectedLang, shapedPrompt) : null;
+    const smartCache = buildSmartCacheMeta({
+      mode,
+      lang: detectedLang,
+      prompt: shapedPrompt,
+      hasFiles: safeAttachments.length > 0,
+      hasUrls: hasExplicitUrls,
+      wantsLiveWeb,
+      historyLength: safeHistory.length,
+      memoryTexts,
+    });
 
     const followUps = buildFollowUps(mode, detectedLang);
     const encoder = new TextEncoder();
@@ -321,16 +327,22 @@ export async function POST(request: NextRequest) {
       ctrl.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
     };
 
-    if (cacheKey) {
-      const cached = await getSharedCachedReply(cacheKey);
+    if (smartCache.cacheable && smartCache.cacheKey) {
+      const cached = await lookupSmartCachedAnswer({
+        cacheKey: smartCache.cacheKey,
+        keywordSig: smartCache.keywordSig,
+        mode,
+        lang: detectedLang,
+      });
       if (cached) {
         void reconcileActualKaiSpend({
           userId: user.id,
           reservedPaise: usage.estimatedReservedPaise,
-          promptTokens: 1,
-          outputTokens: 1,
+          promptTokens: 0,
+          outputTokens: 0,
           usedProModel: false,
           webUsed: false,
+          cachedHit: true,
         });
         const cachedStream = new ReadableStream({
           start(ctrl) {
@@ -572,8 +584,16 @@ export async function POST(request: NextRequest) {
           sendSse(ctrl, 'sources', { sources });
         }
 
-        if (cacheKey && fullText.trim().length > 0) {
-          void setSharedCachedReply(cacheKey, fullText, sources);
+        if (smartCache.cacheable && smartCache.cacheKey && fullText.trim().length > 0) {
+          void storeSmartCachedAnswer({
+            cacheKey: smartCache.cacheKey,
+            keywordSig: smartCache.keywordSig,
+            mode,
+            lang: detectedLang,
+            prompt: shapedPrompt,
+            text: fullText,
+            sources,
+          });
         }
 
         const finalDetectedLang = DEVANAGARI_REGEX.test(fullText)
