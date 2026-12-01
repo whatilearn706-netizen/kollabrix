@@ -20,6 +20,7 @@ import {
 import { useArenaEngine } from './useArenaEngine';
 import { ArenaIdentitySetupModal } from './ArenaIdentitySetupModal';
 import { ArenaWarRoomModals, type WarRoomModalType } from './ArenaWarRoomModals';
+import { CodeStrikeInteractiveBoard } from './CodeStrikeInteractiveBoard';
 import { type InvitedFriendStage } from './ArenaRightFriendsWing';
 import { PROVING_GROUNDS_AVATARS, type CombatModeId } from './arenaTypes';
 
@@ -117,6 +118,7 @@ const LANG_OPTIONS = [
 export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
   const [activeModal, setActiveModal] = useState<WarRoomModalType>(null);
   const [showIdentityModal, setShowIdentityModal] = useState(false);
+  const [showCodeStrikeBoard, setShowCodeStrikeBoard] = useState(false);
   const [invitedFriend, setInvitedFriend] = useState<InvitedFriendStage | null>(null);
   const [mounted, setMounted] = useState(false);
 
@@ -132,12 +134,31 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
 
   const launchMode = (modeId: CombatModeId) => {
     engine.setCombatMode(modeId);
+    if (modeId === 'blitz') {
+      setShowCodeStrikeBoard(true);
+      return;
+    }
     if (engine.teamSize === '1v1') {
       engine.launchInstantMatch(false);
     } else {
       engine.createCustomRoom();
     }
   };
+
+  if (showCodeStrikeBoard) {
+    return (
+      <CodeStrikeInteractiveBoard
+        playerName={ownName}
+        avatarUrl={avatarUrl}
+        elo={engine.stats.elo}
+        onBack={() => setShowCodeStrikeBoard(false)}
+        onLaunchLiveDuel={() => {
+          setShowCodeStrikeBoard(false);
+          engine.launchInstantMatch(false);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen w-full bg-[#07090d] text-zinc-100 flex flex-col lg:flex-row">
@@ -262,26 +283,18 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
           </div>
         </div>
 
-        {/* MAIN CHESS.COM-STYLE PLAY CARD */}
-        <section className="rounded-2xl bg-[#0d1016] border border-white/10 p-4 sm:p-5 shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            {/* LEFT CONTROL COLUMN (Time Controls + Start Game + Mode Buttons) */}
+        {/* MAIN CHESS.COM-STYLE PLAY CARD WITH OBSIDIAN GLOW */}
+        <section className="relative rounded-2xl bg-[#10141d] border border-white/15 p-4 sm:p-5 shadow-[0_24px_70px_rgba(0,0,0,0.65),0_0_60px_rgba(16,185,129,0.06)] overflow-hidden">
+          <div className="pointer-events-none absolute -top-24 left-1/3 w-96 h-48 rounded-full bg-emerald-500/10 blur-3xl" />
+          <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            {/* LEFT CONTROL COLUMN (Time Controls + Start Duel + Mode Buttons, no language dropdown) */}
             <div className="lg:col-span-3 flex flex-col justify-between gap-3">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-zinc-200">Play Online</span>
-                  <select
-                    value={engine.algoLanguage}
-                    onChange={(e) => engine.setAlgoLanguage(e.target.value as any)}
-                    aria-label="Select coding language"
-                    className="bg-[#151922] border border-white/15 rounded-md px-2 py-1 text-[11px] font-mono text-zinc-200 focus:outline-none cursor-pointer"
-                  >
-                    {LANG_OPTIONS.map((l) => (
-                      <option key={l.id} value={l.id}>
-                        {l.label}
-                      </option>
-                    ))}
-                  </select>
+                  <span className="text-xs font-bold text-white tracking-wide">Play Online</span>
+                  <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 font-mono text-[10px] font-bold text-emerald-300">
+                    LIVE
+                  </span>
                 </div>
 
                 {/* Time Controls (10 min | 5 min | 3 min) */}
@@ -293,10 +306,10 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
                         key={t.secs}
                         type="button"
                         onClick={() => engine.setTimeLimit(t.secs)}
-                        className={`py-2 rounded-lg text-xs font-mono font-semibold border transition-colors cursor-pointer ${
+                        className={`py-2 rounded-lg text-xs font-mono font-semibold border transition-all cursor-pointer ${
                           active
-                            ? 'bg-white/15 border-emerald-400/70 text-white'
-                            : 'bg-[#151922] border-white/10 text-zinc-400 hover:text-white'
+                            ? 'bg-emerald-500/15 border-emerald-400/75 text-white shadow-[0_0_16px_rgba(16,185,129,0.22)]'
+                            : 'bg-[#171c28] border-white/10 text-zinc-400 hover:text-white hover:border-white/25'
                         }`}
                       >
                         {t.label}
@@ -305,11 +318,11 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
                   })}
                 </div>
 
-                {/* Primary CTA: Start Duel */}
+                {/* Primary CTA: Tactile Glowing Start Duel */}
                 <button
                   type="button"
                   onClick={() => engine.launchInstantMatch(false)}
-                  className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-heading text-sm font-black tracking-wide transition-colors cursor-pointer shadow-[0_6px_20px_rgba(16,185,129,0.28)]"
+                  className="w-full py-3 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-500 hover:from-emerald-300 hover:to-emerald-400 text-slate-950 font-heading text-sm font-black tracking-wide transition-all cursor-pointer shadow-[0_4px_0_#047857,0_10px_28px_rgba(16,185,129,0.42)] active:translate-y-[2px] active:shadow-[0_2px_0_#047857]"
                 >
                   Start Duel
                 </button>
@@ -363,8 +376,10 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
                 return (
                   <div
                     key={mode.id}
-                    className={`rounded-xl bg-[#11151d] border p-3 flex flex-col justify-between gap-3 transition-all ${
-                      isSelected ? 'border-white/35 ring-1 ring-white/15' : 'border-white/10'
+                    className={`group rounded-xl bg-[#141923] hover:bg-[#181f2c] border p-3 flex flex-col justify-between gap-3 transition-all duration-200 hover:-translate-y-0.5 ${
+                      isSelected
+                        ? 'border-white/35 ring-1 ring-white/15 shadow-[0_0_32px_rgba(34,211,238,0.14)]'
+                        : 'border-white/10 hover:border-white/25 hover:shadow-[0_12px_32px_rgba(0,0,0,0.45)]'
                     }`}
                   >
                     {/* Visual Code-Board Preview */}
@@ -403,7 +418,7 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
                       <button
                         type="button"
                         onClick={() => launchMode(mode.id)}
-                        className="w-full py-2.5 rounded-lg bg-[#1d222d] hover:bg-[#262c3a] border border-white/15 text-xs font-bold text-white transition-colors cursor-pointer"
+                        className="w-full py-2.5 rounded-lg bg-[#1f2633] hover:bg-[#2a3344] border border-white/15 group-hover:border-white/30 text-xs font-bold text-white transition-all cursor-pointer shadow-[0_3px_0_rgba(0,0,0,0.45)]"
                       >
                         {mode.cta}
                       </button>
