@@ -1,16 +1,15 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Brain, Loader2, Plus, Shield, Trash2, X } from 'lucide-react';
-import type { KaiMemoryFact } from '@/lib/kai-ai/supabaseAdmin';
+import { Brain, Loader2, Plus, Shield, Sparkles, Trash2, X } from 'lucide-react';
+import type { KaiMemoryFact, KaiPlanId } from '@/lib/kai-ai/supabaseAdmin';
 
 interface KaAiSettingsModalProps {
   open: boolean;
   isLight: boolean;
-  pointsUsed: number;
-  dailyLimit: number;
-  lifetimeImagesUsed?: number;
+  activePlan: KaiPlanId;
   onClose: () => void;
+  onOpenUpgrade: () => void;
   onAccountDeleted: () => void;
 }
 
@@ -20,10 +19,9 @@ interface KaAiSettingsModalProps {
 export function KaAiSettingsModal({
   open,
   isLight,
-  pointsUsed,
-  dailyLimit,
-  lifetimeImagesUsed = 0,
+  activePlan,
   onClose,
+  onOpenUpgrade,
   onAccountDeleted,
 }: KaAiSettingsModalProps) {
   const [tab, setTab] = useState<'memory' | 'privacy'>('memory');
@@ -276,24 +274,33 @@ export function KaAiSettingsModal({
         ) : (
           <div className="space-y-4 text-[13px]">
             <div
-              className={`rounded-xl border p-3.5 space-y-1.5 ${
+              className={`rounded-xl border p-3.5 flex items-center justify-between gap-3 ${
                 isLight ? 'border-zinc-200 bg-zinc-50' : 'border-white/10 bg-white/[0.03]'
               }`}
             >
-              <div className="flex items-center justify-between">
-                <span className="font-medium">Today&apos;s Free Usage</span>
-                <span className="text-xs font-medium">
-                  {pointsUsed} / {dailyLimit} pts
-                </span>
+              <div>
+                <div className="font-medium">Subscription Plan</div>
+                <div className={`text-xs ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                  {activePlan === 'pro'
+                    ? 'KAI Pro (₹299/mo)'
+                    : activePlan === 'go'
+                      ? 'KAI Go (₹149/mo)'
+                      : 'Free Plan'}
+                </div>
               </div>
-              <div className="flex items-center justify-between">
-                <span className={`text-xs ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
-                  Free Trial Image
-                </span>
-                <span className="text-xs font-medium">
-                  {Math.min(1, lifetimeImagesUsed)} / 1 used
-                </span>
-              </div>
+              {activePlan !== 'pro' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenUpgrade();
+                  }}
+                  className="px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-500 hover:bg-rose-600 text-white inline-flex items-center gap-1 cursor-pointer transition-colors"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>Upgrade</span>
+                </button>
+              )}
             </div>
 
             <div

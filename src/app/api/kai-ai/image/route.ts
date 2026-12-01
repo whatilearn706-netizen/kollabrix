@@ -2,9 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { checkIpRateLimit, getClientIp } from '@/lib/security/ipRateLimit';
 import {
   consumeWeightedKaiQuota,
-  DAILY_POINT_LIMIT,
   getAuthenticatedKaiUser,
-  LIFETIME_FREE_IMAGE_LIMIT,
   resolveGeminiKeys,
 } from '@/lib/kai-ai/supabaseAdmin';
 
@@ -48,14 +46,17 @@ export async function POST(request: NextRequest) {
     if (!quota.allowed) {
       const msg =
         quota.denialReason === 'GLOBAL_CAP'
-          ? 'Daily platform budget reached — new image creations pause until midnight IST.'
+          ? 'Daily image capacity is full right now — upgrade to KAI Go to continue creating anytime.'
           : quota.denialReason === 'IMAGE_TRIAL_USED'
-            ? `Free plan includes ${LIFETIME_FREE_IMAGE_LIMIT} complimentary trial image per account. Upgrade to KAI Go for more.`
-            : `Daily free limit (${DAILY_POINT_LIMIT} points/day) reached. Upgrade or come back tomorrow.`;
+            ? 'Your complimentary image creation has been used. Upgrade to KAI Go to unlock monthly images.'
+            : quota.denialReason === 'IMAGE_LIMIT'
+              ? 'Monthly image creation limit reached for your plan. Upgrade to KAI Pro for more images.'
+              : "You've reached today's usage limit. Resets at midnight IST, or upgrade for higher limits.";
       return NextResponse.json(
         {
           error: msg,
           code: quota.denialReason || 'QUOTA_EXCEEDED',
+          activePlan: quota.activePlan,
           pointsUsed: quota.pointsUsed,
           dailyLimit: quota.dailyLimit,
           lifetimeImagesUsed: quota.lifetimeImagesUsed,
@@ -108,6 +109,7 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({
               imageDataUrl,
               caption: caption.trim() || 'Generated image',
+              activePlan: quota.activePlan,
               pointsUsed: quota.pointsUsed,
               imagesUsed: quota.imagesUsed,
               lifetimeImagesUsed: quota.lifetimeImagesUsed,

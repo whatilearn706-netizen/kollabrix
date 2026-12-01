@@ -256,12 +256,13 @@ export async function POST(request: NextRequest) {
     if (!quota.allowed) {
       const errMsg =
         quota.denialReason === 'GLOBAL_CAP'
-          ? 'Daily platform budget reached — service resumes automatically at midnight IST.'
-          : `Daily free limit (${quota.dailyLimit} points/day) reached. Upgrade or come back tomorrow.`;
+          ? 'Daily capacity is temporarily full — resets at midnight IST, or upgrade to KAI Go for uninterrupted access.'
+          : "You've reached today's free limit. Limits reset at midnight IST, or upgrade for expanded access.";
       return NextResponse.json(
         {
           error: errMsg,
           code: quota.denialReason || 'QUOTA_EXCEEDED',
+          activePlan: quota.activePlan,
           pointsUsed: quota.pointsUsed,
           dailyLimit: quota.dailyLimit,
           lifetimeImagesUsed: quota.lifetimeImagesUsed,
@@ -298,8 +299,9 @@ export async function POST(request: NextRequest) {
               webUsed: enableWeb,
               model: 'KAI AI',
               detectedLang,
+              activePlan: quota.activePlan,
               pointsUsed: quota.pointsUsed,
-              dailyLimit: DAILY_POINT_LIMIT,
+              dailyLimit: quota.dailyLimit,
             });
             sendSse(ctrl, 'delta', { text: cached.text });
             if (cached.sources.length > 0) {
@@ -309,8 +311,9 @@ export async function POST(request: NextRequest) {
               followUps,
               cached: true,
               detectedLang,
+              activePlan: quota.activePlan,
               pointsUsed: quota.pointsUsed,
-              dailyLimit: DAILY_POINT_LIMIT,
+              dailyLimit: quota.dailyLimit,
             });
             ctrl.close();
           },
@@ -376,7 +379,8 @@ export async function POST(request: NextRequest) {
             contents,
             generationConfig: {
               temperature: mode === 'study' ? 0.35 : 0.6,
-              maxOutputTokens: 650,
+              maxOutputTokens:
+                quota.activePlan === 'pro' ? 1100 : quota.activePlan === 'go' ? 850 : 650,
               ...(model === 'gemini-3.1-flash-lite' || model === 'gemini-3-flash-preview'
                 ? { thinkingConfig: { thinkingBudget: 0 } }
                 : {}),
@@ -428,8 +432,9 @@ export async function POST(request: NextRequest) {
           cached: false,
           webUsed: enableWeb || hasExplicitUrls,
           model: 'KAI AI',
+          activePlan: quota.activePlan,
           pointsUsed: quota.pointsUsed,
-          dailyLimit: DAILY_POINT_LIMIT,
+          dailyLimit: quota.dailyLimit,
         });
 
         try {
@@ -489,8 +494,9 @@ export async function POST(request: NextRequest) {
           followUps: finalFollowUps,
           cached: false,
           detectedLang: finalDetectedLang,
+          activePlan: quota.activePlan,
           pointsUsed: quota.pointsUsed,
-          dailyLimit: DAILY_POINT_LIMIT,
+          dailyLimit: quota.dailyLimit,
         });
         ctrl.close();
       },

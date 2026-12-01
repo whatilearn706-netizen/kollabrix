@@ -9,7 +9,25 @@ export const LIFETIME_FREE_IMAGE_LIMIT = 1;
 export const GLOBAL_DAILY_POINT_LIMIT = 1000;
 export const GLOBAL_DAILY_IMAGE_LIMIT = 25;
 
-export type KaiDenialReason = 'QUOTA_EXCEEDED' | 'IMAGE_TRIAL_USED' | 'GLOBAL_CAP';
+export type KaiPlanId = 'free' | 'go' | 'pro';
+export type KaiDenialReason = 'QUOTA_EXCEEDED' | 'IMAGE_TRIAL_USED' | 'IMAGE_LIMIT' | 'GLOBAL_CAP';
+
+export const KAI_SUBSCRIPTION_PLANS = {
+  go: {
+    id: 'go' as const,
+    name: 'KAI Go',
+    priceInr: 149,
+    dailyLimit: 150,
+    monthlyImages: 10,
+  },
+  pro: {
+    id: 'pro' as const,
+    name: 'KAI Pro',
+    priceInr: 299,
+    dailyLimit: 450,
+    monthlyImages: 35,
+  },
+};
 
 export interface KaiMemoryFact {
   id: string;
@@ -23,6 +41,7 @@ export interface KaiQuotaResult {
   imagesUsed: number;
   lifetimeImagesUsed: number;
   dailyLimit: number;
+  activePlan: KaiPlanId;
   denialReason: KaiDenialReason | null;
 }
 
@@ -113,16 +132,20 @@ export async function consumeWeightedKaiQuota(params: {
       if (!error && row) {
         const reason =
           row.denial_reason === 'IMAGE_TRIAL_USED' ||
+          row.denial_reason === 'IMAGE_LIMIT' ||
           row.denial_reason === 'QUOTA_EXCEEDED' ||
           row.denial_reason === 'GLOBAL_CAP'
             ? (row.denial_reason as KaiDenialReason)
             : null;
+        const plan: KaiPlanId =
+          row.active_plan === 'pro' || row.active_plan === 'go' ? row.active_plan : 'free';
         return {
           allowed: Boolean(row.allowed),
           pointsUsed: Number(row.points_used ?? 0),
           imagesUsed: Number(row.images_used ?? 0),
           lifetimeImagesUsed: Number(row.lifetime_images_used ?? 0),
           dailyLimit: Number(row.daily_limit ?? DAILY_POINT_LIMIT),
+          activePlan: plan,
           denialReason: reason,
         };
       }
@@ -141,6 +164,7 @@ export async function consumeWeightedKaiQuota(params: {
       imagesUsed: cur.images,
       lifetimeImagesUsed: lifetimeImgs,
       dailyLimit: DAILY_POINT_LIMIT,
+      activePlan: 'free',
       denialReason: 'IMAGE_TRIAL_USED',
     };
   }
@@ -151,6 +175,7 @@ export async function consumeWeightedKaiQuota(params: {
       imagesUsed: cur.images,
       lifetimeImagesUsed: lifetimeImgs,
       dailyLimit: DAILY_POINT_LIMIT,
+      activePlan: 'free',
       denialReason: 'QUOTA_EXCEEDED',
     };
   }
@@ -166,26 +191,63 @@ export async function consumeWeightedKaiQuota(params: {
     imagesUsed: cur.images,
     lifetimeImagesUsed: fallbackLifetimeImages.get(userId) || 0,
     dailyLimit: DAILY_POINT_LIMIT,
+    activePlan: 'free',
     denialReason: null,
   };
 }
 
 /**
- * Fetches current daily point and lifetime trial image usage for the signed-in user without deducting points.
+ * Fetches current active KAI AI subscription plan for a user.
+ */
+export async function getKaiUserSubscription(userId: string): Promise<{
+  plan: KaiPlanId;
+  expiresAt: string | null;
+}> {
+  const admin = getKaiAdminClient();
+  if (!admin) return { plan: 'free', expiresAt: null };
+  try {
+    const { data } = await admin
+      .from('kai_subscriptions')
+      .select('plan, status, expires_at')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (
+      data &&
+      data.status === 'active' &&
+      (data.plan === 'go' || data.plan === 'pro') &&
+      (!data.expires_at || new Date(data.expires_at).getTime() > Date.now())
+    ) {
+      return { plan: data.plan, expiresAt: data.expires_at || null };
+    }
+  } catch {}
+  return { plan: 'free', expiresAt: null };
+}
+
+/**
+ * Fetches current daily point, subscription plan, and lifetime trial image usage without deducting points.
  */
 export async function getKaiDailyUsage(userId: string): Promise<{
   pointsUsed: number;
   imagesUsed: number;
   lifetimeImagesUsed: number;
   dailyLimit: number;
+  activePlan: KaiPlanId;
+  expiresAt: string | null;
 }> {
   const admin = getKaiAdminClient();
   if (!admin) {
-    return { pointsUsed: 0, imagesUsed: 0, lifetimeImagesUsed: 0, dailyLimit: DAILY_POINT_LIMIT };
+    return {
+      pointsUsed: 0,
+      imagesUsed: 0,
+      lifetimeImagesUsed: 0,
+      dailyLimit: DAILY_POINT_LIMIT,
+      activePlan: 'free',
+      expiresAt: null,
+    };
   }
   try {
     const istDate = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const [{ data }, { data: allRows }] = await Promise.all([
+    const [{ data }, { data: allRows }, sub] = await Promise.all([
       admin
         .from('kai_daily_usage')
         .select('points_used, images_used')
@@ -193,19 +255,35 @@ export async function getKaiDailyUsage(userId: string): Promise<{
         .eq('usage_date', istDate)
         .maybeSingle(),
       admin.from('kai_daily_usage').select('images_used').eq('user_id', userId),
+      getKaiUserSubscription(userId),
     ]);
     const lifetimeImagesUsed = (allRows || []).reduce(
       (sum, row) => sum + Number(row?.images_used ?? 0),
       0
     );
+    const effectiveLimit =
+      sub.plan === 'pro'
+        ? KAI_SUBSCRIPTION_PLANS.pro.dailyLimit
+        : sub.plan === 'go'
+          ? KAI_SUBSCRIPTION_PLANS.go.dailyLimit
+          : DAILY_POINT_LIMIT;
     return {
       pointsUsed: Number(data?.points_used ?? 0),
       imagesUsed: Number(data?.images_used ?? 0),
       lifetimeImagesUsed,
-      dailyLimit: DAILY_POINT_LIMIT,
+      dailyLimit: effectiveLimit,
+      activePlan: sub.plan,
+      expiresAt: sub.expiresAt,
     };
   } catch {
-    return { pointsUsed: 0, imagesUsed: 0, lifetimeImagesUsed: 0, dailyLimit: DAILY_POINT_LIMIT };
+    return {
+      pointsUsed: 0,
+      imagesUsed: 0,
+      lifetimeImagesUsed: 0,
+      dailyLimit: DAILY_POINT_LIMIT,
+      activePlan: 'free',
+      expiresAt: null,
+    };
   }
 }
 

@@ -22,6 +22,7 @@ import {
   Plus,
   RotateCcw,
   Share2,
+  Sparkles,
   Square,
   SquarePen,
   Sun,
@@ -31,6 +32,7 @@ import {
 import { KaBrandEmblem } from '@/components/brands/KaBrandSuite';
 import { useAuth } from '@/components/auth/AuthProvider';
 import type { EverydayMode } from '@/app/api/kai-ai/chat/route';
+import type { KaiPlanId } from '@/lib/kai-ai/supabaseAdmin';
 import { KaAiEverydayMarkdown } from '@/components/ka-ai/KaAiEverydayMarkdown';
 import { KaAiEverydaySidebar, type EverydayThread } from '@/components/ka-ai/KaAiEverydaySidebar';
 import { KaAiPhotoDropzone, type EverydayAttachment } from '@/components/ka-ai/KaAiPhotoDropzone';
@@ -119,12 +121,9 @@ export default function KaiAiPage() {
   const [editDraft, setEditDraft] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Quota, Upgrade Modal & Settings/Memory Modal states
-  const [pointsUsed, setPointsUsed] = useState(0);
-  const [dailyLimit, setDailyLimit] = useState(30);
-  const [lifetimeImagesUsed, setLifetimeImagesUsed] = useState(0);
+  // Subscription, Upgrade Sheet & Settings/Memory Modal states
+  const [activePlan, setActivePlan] = useState<KaiPlanId>('free');
   const [quotaModalOpen, setQuotaModalOpen] = useState(false);
-  const [quotaReason, setQuotaReason] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -173,10 +172,8 @@ export default function KaiAiPage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!data) return;
-        if (typeof data.usage?.pointsUsed === 'number') setPointsUsed(data.usage.pointsUsed);
-        if (typeof data.usage?.dailyLimit === 'number') setDailyLimit(data.usage.dailyLimit);
-        if (typeof data.usage?.lifetimeImagesUsed === 'number') {
-          setLifetimeImagesUsed(data.usage.lifetimeImagesUsed);
+        if (data.usage?.activePlan === 'go' || data.usage?.activePlan === 'pro' || data.usage?.activePlan === 'free') {
+          setActivePlan(data.usage.activePlan);
         }
         if (Array.isArray(data.threads) && data.threads.length > 0) {
           setThreads(data.threads);
@@ -340,15 +337,13 @@ export default function KaiAiPage() {
       });
 
       const data = await res.json().catch(() => null);
-      if (typeof data?.pointsUsed === 'number') setPointsUsed(data.pointsUsed);
-      if (typeof data?.dailyLimit === 'number') setDailyLimit(data.dailyLimit);
-      if (typeof data?.lifetimeImagesUsed === 'number') {
-        setLifetimeImagesUsed(data.lifetimeImagesUsed);
+      if (data?.activePlan === 'go' || data?.activePlan === 'pro' || data?.activePlan === 'free') {
+        setActivePlan(data.activePlan);
       }
 
       if (!res.ok) {
-        setMessages(baseHistory);
         if (res.status === 401) {
+          setMessages(baseHistory);
           await signOut();
           return;
         }
@@ -359,10 +354,30 @@ export default function KaiAiPage() {
             data?.code === 'IMAGE_LIMIT' ||
             data?.code === 'GLOBAL_CAP')
         ) {
-          setQuotaReason(data.code);
-          setQuotaModalOpen(true);
+          const limitMsgs: EverydayThread['messages'] = [
+            ...baseHistory,
+            userMsg,
+            {
+              role: 'assistant',
+              content:
+                data?.error ||
+                'You have reached your free image limit. Upgrade to KAI Go to unlock monthly images.',
+              limitNotice: true,
+            },
+          ];
+          setMessages(limitMsgs);
+          const nextThread: EverydayThread = {
+            id: threadId,
+            title: threadTitle || 'Image Request',
+            mode: 'ask',
+            pinned: existingThread?.pinned,
+            messages: limitMsgs,
+            updatedAt: new Date().toISOString(),
+          };
+          saveThreadsLocal([nextThread, ...threads.filter((t) => t.id !== threadId)]);
           return;
         }
+        setMessages(baseHistory);
         setErrorMsg(data?.error || 'Could not create that image right now.');
         return;
       }
@@ -469,19 +484,40 @@ export default function KaiAiPage() {
 
       if (!res.ok || !res.body) {
         const err = await res.json().catch(() => null);
-        if (typeof err?.pointsUsed === 'number') setPointsUsed(err.pointsUsed);
-        if (typeof err?.dailyLimit === 'number') setDailyLimit(err.dailyLimit);
+        if (err?.activePlan === 'go' || err?.activePlan === 'pro' || err?.activePlan === 'free') {
+          setActivePlan(err.activePlan);
+        }
 
-        setMessages(baseHistory);
         if (res.status === 401) {
+          setMessages(baseHistory);
           await signOut();
           return;
         }
         if (res.status === 429 && (err?.code === 'QUOTA_EXCEEDED' || err?.code === 'GLOBAL_CAP')) {
-          setQuotaReason(err.code);
-          setQuotaModalOpen(true);
+          const limitMsgs: EverydayThread['messages'] = [
+            ...baseHistory,
+            userMsg,
+            {
+              role: 'assistant',
+              content:
+                err?.error ||
+                "You've reached today's free limit. Limits reset at midnight IST, or upgrade for expanded access.",
+              limitNotice: true,
+            },
+          ];
+          setMessages(limitMsgs);
+          const nextThread: EverydayThread = {
+            id: threadId,
+            title: threadTitle || 'Daily Limit',
+            mode: usedMode,
+            pinned: existingThread?.pinned,
+            messages: limitMsgs,
+            updatedAt: new Date().toISOString(),
+          };
+          saveThreadsLocal([nextThread, ...threads.filter((t) => t.id !== threadId)]);
           return;
         }
+        setMessages(baseHistory);
         setErrorMsg(err?.error || 'KAI AI could not respond right now.');
         return;
       }
@@ -511,8 +547,9 @@ export default function KaiAiPage() {
           if (!dataStr) continue;
           try {
             const p = JSON.parse(dataStr);
-            if (typeof p.pointsUsed === 'number') setPointsUsed(p.pointsUsed);
-            if (typeof p.dailyLimit === 'number') setDailyLimit(p.dailyLimit);
+            if (p.activePlan === 'go' || p.activePlan === 'pro' || p.activePlan === 'free') {
+              setActivePlan(p.activePlan);
+            }
             if (evt === 'meta' && p.cached) cached = true;
             if (evt === 'delta' && p.text) {
               reply += p.text;
@@ -756,22 +793,7 @@ export default function KaiAiPage() {
             }`}
           >
             <Icon className={`w-[18px] h-[18px] shrink-0 ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`} />
-            <span className="flex-1">{item.label}</span>
-            {item.openImage && (
-              <span
-                className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
-                  lifetimeImagesUsed >= 1
-                    ? isLight
-                      ? 'bg-amber-100 text-amber-800'
-                      : 'bg-amber-500/15 text-amber-300'
-                    : isLight
-                      ? 'bg-zinc-100 text-zinc-600'
-                      : 'bg-white/10 text-zinc-300'
-                }`}
-              >
-                {lifetimeImagesUsed >= 1 ? 'Trial used · Pro' : '1 free trial'}
-              </span>
-            )}
+            <span>{item.label}</span>
           </button>
         );
       })}
@@ -920,6 +942,25 @@ export default function KaiAiPage() {
               </span>
               <span className="font-semibold text-[15px] tracking-tight">KAI AI</span>
             </Link>
+
+            {activePlan === 'free' ? (
+              <button
+                type="button"
+                onClick={() => setQuotaModalOpen(true)}
+                className="px-2.5 py-1 rounded-full text-[11.5px] font-semibold bg-rose-500 hover:bg-rose-600 text-white shadow-xs inline-flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                <Sparkles className="w-3 h-3" />
+                <span>Upgrade</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setQuotaModalOpen(true)}
+                className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-500 border border-sky-500/30 uppercase tracking-wide cursor-pointer"
+              >
+                {activePlan}
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -1145,7 +1186,27 @@ export default function KaiAiPage() {
                             </div>
                           )}
 
-                          {msg.content ? (
+                          {msg.limitNotice ? (
+                            <div
+                              className={`rounded-2xl border p-4 space-y-3 ${
+                                isLight
+                                  ? 'bg-rose-50/70 border-rose-200 text-zinc-800'
+                                  : 'bg-rose-500/10 border-rose-500/25 text-zinc-200'
+                              }`}
+                            >
+                              <p className="text-[14.5px] leading-relaxed font-medium">
+                                {msg.content}
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => setQuotaModalOpen(true)}
+                                className="px-4 py-2 rounded-full text-[13px] font-semibold bg-rose-500 hover:bg-rose-600 text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs"
+                              >
+                                <Sparkles className="w-3.5 h-3.5" />
+                                <span>Upgrade</span>
+                              </button>
+                            </div>
+                          ) : msg.content ? (
                             <KaAiEverydayMarkdown content={msg.content} isLight={isLight} />
                           ) : !msg.imageDataUrl ? (
                             <div className="flex items-center gap-2 text-xs text-zinc-400 py-1">
@@ -1175,7 +1236,7 @@ export default function KaiAiPage() {
                             </div>
                           )}
 
-                          {msg.content && (
+                          {msg.content && !msg.limitNotice && (
                             <div
                               className={`flex flex-wrap items-center gap-3.5 pt-1 text-[12px] ${
                                 isLight ? 'text-zinc-500' : 'text-zinc-400'
@@ -1304,19 +1365,18 @@ export default function KaiAiPage() {
       <KaAiQuotaModal
         open={quotaModalOpen}
         isLight={isLight}
-        pointsUsed={pointsUsed}
-        dailyLimit={dailyLimit}
-        reason={quotaReason}
+        activePlan={activePlan}
+        initialTab={activePlan === 'go' ? 'pro' : 'go'}
         onClose={() => setQuotaModalOpen(false)}
+        onPlanActivated={(plan) => setActivePlan(plan)}
       />
 
       <KaAiSettingsModal
         open={settingsOpen}
         isLight={isLight}
-        pointsUsed={pointsUsed}
-        dailyLimit={dailyLimit}
-        lifetimeImagesUsed={lifetimeImagesUsed}
+        activePlan={activePlan}
         onClose={() => setSettingsOpen(false)}
+        onOpenUpgrade={() => setQuotaModalOpen(true)}
         onAccountDeleted={() => {
           setSettingsOpen(false);
           handleNewChat();

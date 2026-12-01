@@ -36,6 +36,7 @@ export interface EverydayThread {
     sources?: Array<{ title: string; uri: string }>;
     followUps?: string[];
     cached?: boolean;
+    limitNotice?: boolean;
   }>;
   updatedAt: string;
 }
