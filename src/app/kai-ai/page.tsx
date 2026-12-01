@@ -737,7 +737,7 @@ export default function KaiAiPage() {
               <button
                 key={pill.label}
                 type="button"
-                onClick={() => void sendMessage(pill.prompt, 'photo')}
+                onClick={() => void sendMessage(pill.prompt, 'photo', undefined, true)}
                 className={`px-2.5 py-1 rounded-full text-[11.5px] font-medium border transition-colors cursor-pointer ${
                   isLight
                     ? 'bg-white hover:bg-zinc-100 border-zinc-200 text-zinc-700'
