@@ -66,7 +66,7 @@ export function BattleWorkspace({ engine }: BattleWorkspaceProps) {
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
-  const split = useResizableSplit(isWeb ? 33 : 27, isWeb ? 21 : 25);
+  const split = useResizableSplit(isWeb ? 26 : 18, 18);
 
   useEffect(() => {
     if (!pasteNotice) return;
