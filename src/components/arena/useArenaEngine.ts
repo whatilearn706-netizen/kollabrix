@@ -334,6 +334,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
   isRankedMatchRef.current = isRankedMatch;
   const [rivalProfile, setRivalProfile] = useState<BotProfile>(() => pickRivalProfile(0));
   const [faceOffStatus, setFaceOffStatus] = useState<'scanning' | 'locked' | 'countdown'>('scanning');
+  const [inlineSearching, setInlineSearching] = useState<boolean>(false);
   const [countdownNum, setCountdownNum] = useState<number | 'COMPILE!'>(3);
   const [joinError, setJoinError] = useState<string | null>(null);
   const [isJoiningRoom, setIsJoiningRoom] = useState<boolean>(false);
@@ -700,7 +701,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
   }, [rivalToast]);
 
   // Launch 1-click Quick Blitz / Bug Hunt / Web Clash OR Warmup vs Ghost
-  const launchInstantMatch = async (ghostOnly: boolean) => {
+  const launchInstantMatch = async (ghostOnly: boolean, inlineSearch = false) => {
     if (usernameStatus === 'taken') return;
     setLobbyNotice('');
     const duration = combatMode === 'bug_hunt' ? 60 : (timeLimit || getSmartDurationSeconds(combatMode, difficulty, algoLanguage));
@@ -725,7 +726,11 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
       setIsRankedMatch(false);
       setRivalProfile(pickRivalProfile());
       setFaceOffStatus('locked');
-      setStage('faceoff');
+      if (inlineSearch) {
+        setInlineSearching(true);
+      } else {
+        setStage('faceoff');
+      }
       trackEvent('arena_match_started', { mode: combatMode, ghostOnly: true, language: algoLanguage });
       return;
     }
@@ -735,7 +740,11 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
     // Ranked Matchmaking: Scan for real human contender first!
     setRivalProfile(pickRivalProfile());
     setFaceOffStatus('scanning');
-    setStage('faceoff');
+    if (inlineSearch) {
+      setInlineSearching(true);
+    } else {
+      setStage('faceoff');
+    }
 
     try {
       const res = await fetch('/api/arena/matchmake', {
@@ -921,7 +930,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
 
   // Face-off Queue Scanner (max 4.2s) -> Real PvP match OR seamless bot fallback -> Lock -> 3-2-1-COMPILE Countdown -> Battle
   useEffect(() => {
-    if (stage !== 'faceoff') return;
+    if (stage !== 'faceoff' && !inlineSearching) return;
     if (faceOffStatus === 'scanning') {
       let isSubscribed = true;
       const ticketId = queueTicketIdRef.current;
@@ -1008,6 +1017,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
       if (countdownNum === 'COMPILE!') {
         if (audioEnabled) playCyberSwordClashSound();
         const t = setTimeout(() => {
+          setInlineSearching(false);
           setStage('battle');
           if (!isGhostDuel && roomCode) {
             fetch('/api/arena/rooms/sync', {
@@ -1020,7 +1030,17 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
         return () => clearTimeout(t);
       }
     }
-  }, [stage, faceOffStatus, countdownNum, audioEnabled, roomCode]);
+  }, [stage, inlineSearching, faceOffStatus, countdownNum, audioEnabled, roomCode]);
+
+  const cancelInlineMatchmaking = useCallback(() => {
+    setInlineSearching(false);
+    setFaceOffStatus('scanning');
+    const staleId = queueTicketIdRef.current;
+    if (staleId) {
+      queueTicketIdRef.current = null;
+      fetch(`/api/arena/matchmake?ticketId=${staleId}`, { method: 'DELETE' }).catch(() => {});
+    }
+  }, []);
 
   // Countdown clock during battle (uses refs so test passes never stall the 1s tick interval)
   useEffect(() => {
@@ -1596,6 +1616,8 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
     isRankedMatch,
     rivalProfile,
     faceOffStatus,
+    inlineSearching,
+    cancelInlineMatchmaking,
     countdownNum,
     joinError,
     isJoiningRoom,

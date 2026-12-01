@@ -151,11 +151,19 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
         playerName={ownName}
         avatarUrl={avatarUrl}
         elo={engine.stats.elo}
+        timeLimit={engine.timeLimit}
+        difficulty={engine.difficulty}
+        algoLanguage={engine.algoLanguage}
+        inlineSearching={engine.inlineSearching}
+        faceOffStatus={engine.faceOffStatus}
+        countdownNum={engine.countdownNum}
+        rivalProfile={engine.rivalProfile}
+        onChangeTime={(secs) => engine.setTimeLimit(secs)}
+        onChangeDifficulty={(diff) => engine.selectDifficulty(diff)}
+        onChangeLanguage={(lang) => engine.selectStackLanguage(lang)}
         onBack={() => setShowCodeStrikeBoard(false)}
-        onLaunchLiveDuel={() => {
-          setShowCodeStrikeBoard(false);
-          engine.launchInstantMatch(false);
-        }}
+        onLaunchLiveDuel={() => engine.launchInstantMatch(false, true)}
+        onCancelSearch={() => engine.cancelInlineMatchmaking()}
       />
     );
   }
@@ -172,13 +180,13 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
             title="Return to Kollabrix Home"
             className="flex items-center gap-2.5 text-left group cursor-pointer shrink-0"
           >
-            <div className="w-8 h-8 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center">
-              <svg viewBox="0 0 28 28" className="w-4 h-4 text-white" fill="none">
+            <div className="w-9 h-9 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center">
+              <svg viewBox="0 0 28 28" className="w-5 h-5 text-white" fill="none">
                 <path d="M14 2L25 25H19.4L14 13.2L8.6 25H3L14 2Z" fill="currentColor" />
               </svg>
             </div>
             <span
-              className="text-base font-extrabold tracking-tight text-white group-hover:text-emerald-300 transition-colors"
+              className="text-xl font-black tracking-tight text-white group-hover:text-emerald-300 transition-colors"
               style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
             >
               KΛ ARENA
@@ -186,44 +194,44 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
           </button>
 
           {/* Primary Nav */}
-          <nav className="flex lg:flex-col gap-1 overflow-x-auto">
+          <nav className="flex lg:flex-col gap-1.5 overflow-x-auto">
             <button
               type="button"
               onClick={() => setActiveModal(null)}
-              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[15px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
                 activeModal === null
                   ? 'bg-white/10 text-white border border-white/15'
-                  : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                  : 'text-zinc-300 hover:text-white hover:bg-white/5'
               }`}
             >
-              <Swords className="w-4 h-4 text-emerald-400 shrink-0" />
+              <Swords className="w-4.5 h-4.5 text-emerald-400 shrink-0" />
               <span>Play</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveModal('challenges')}
-              className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer whitespace-nowrap"
+              className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[15px] font-bold text-zinc-300 hover:text-white hover:bg-white/5 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Terminal className="w-4 h-4 text-amber-400 shrink-0" />
+              <Terminal className="w-4.5 h-4.5 text-amber-400 shrink-0" />
               <span>Challenges</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveModal('leaderboard')}
-              className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer whitespace-nowrap"
+              className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[15px] font-bold text-zinc-300 hover:text-white hover:bg-white/5 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Trophy className="w-4 h-4 text-cyan-400 shrink-0" />
+              <Trophy className="w-4.5 h-4.5 text-cyan-400 shrink-0" />
               <span>Leaderboard</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveModal('history')}
-              className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer whitespace-nowrap"
+              className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[15px] font-bold text-zinc-300 hover:text-white hover:bg-white/5 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <History className="w-4 h-4 text-violet-400 shrink-0" />
+              <History className="w-4.5 h-4.5 text-violet-400 shrink-0" />
               <span>History</span>
             </button>
           </nav>
@@ -301,12 +309,12 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span
-                    className="text-sm font-bold text-white"
+                    className="text-base font-extrabold text-white"
                     style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
                   >
                     Play Online
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-bold text-emerald-300">
+                  <span className="px-2.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 text-[11px] font-bold text-emerald-300">
                     LIVE
                   </span>
                 </div>
@@ -320,7 +328,7 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
                         key={t.secs}
                         type="button"
                         onClick={() => engine.setTimeLimit(t.secs)}
-                        className={`py-2 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                        className={`py-2.5 rounded-lg text-sm font-bold border transition-all cursor-pointer ${
                           active
                             ? 'bg-emerald-500/15 border-emerald-400/75 text-white shadow-[0_0_16px_rgba(16,185,129,0.22)]'
                             : 'bg-[#171c28] border-white/10 text-zinc-300 hover:text-white hover:border-white/25'
@@ -337,7 +345,7 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
                   type="button"
                   onClick={() => engine.launchInstantMatch(false)}
                   style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
-                  className="w-full py-3 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-500 hover:from-emerald-300 hover:to-emerald-400 text-slate-950 text-base font-extrabold tracking-tight transition-all cursor-pointer shadow-[0_4px_0_#047857,0_10px_28px_rgba(16,185,129,0.42)] active:translate-y-[2px] active:shadow-[0_2px_0_#047857]"
+                  className="w-full py-3.5 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-500 hover:from-emerald-300 hover:to-emerald-400 text-slate-950 text-lg font-extrabold tracking-tight transition-all cursor-pointer shadow-[0_4px_0_#047857,0_10px_28px_rgba(16,185,129,0.42)] active:translate-y-[2px] active:shadow-[0_2px_0_#047857]"
                 >
                   Start Duel
                 </button>
@@ -348,36 +356,36 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
                 <button
                   type="button"
                   onClick={() => engine.launchInstantMatch(false)}
-                  className="w-full py-2.5 px-3 rounded-xl bg-[#151922] hover:bg-[#1b202b] border border-white/10 text-xs font-semibold text-zinc-200 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full py-3 px-3 rounded-xl bg-[#151922] hover:bg-[#1b202b] border border-white/10 text-sm font-bold text-zinc-100 flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
-                  <Swords className="w-3.5 h-3.5 text-cyan-400" />
+                  <Swords className="w-4 h-4 text-cyan-400" />
                   <span>Play Online</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveModal('leaderboard')}
-                  className="w-full py-2.5 px-3 rounded-xl bg-[#151922] hover:bg-[#1b202b] border border-white/10 text-xs font-semibold text-zinc-200 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full py-3 px-3 rounded-xl bg-[#151922] hover:bg-[#1b202b] border border-white/10 text-sm font-bold text-zinc-100 flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
-                  <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                  <Trophy className="w-4 h-4 text-amber-400" />
                   <span>Tournaments</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => engine.launchInstantMatch(true)}
-                  className="w-full py-2.5 px-3 rounded-xl bg-[#151922] hover:bg-[#1b202b] border border-white/10 text-xs font-semibold text-zinc-200 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full py-3 px-3 rounded-xl bg-[#151922] hover:bg-[#1b202b] border border-white/10 text-sm font-bold text-zinc-100 flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
-                  <Bot className="w-3.5 h-3.5 text-violet-400" />
+                  <Bot className="w-4 h-4 text-violet-400" />
                   <span>Play Bots</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveModal('invite')}
-                  className="w-full py-2.5 px-3 rounded-xl bg-[#151922] hover:bg-[#1b202b] border border-white/10 text-xs font-semibold text-zinc-200 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full py-3 px-3 rounded-xl bg-[#151922] hover:bg-[#1b202b] border border-white/10 text-sm font-bold text-zinc-100 flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
-                  <UserPlus className="w-3.5 h-3.5 text-emerald-400" />
+                  <UserPlus className="w-4 h-4 text-emerald-400" />
                   <span>{invitedFriend ? `VS ${invitedFriend.name}` : 'Play a Friend'}</span>
                 </button>
               </div>

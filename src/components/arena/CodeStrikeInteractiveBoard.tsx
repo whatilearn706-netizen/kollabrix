@@ -1,31 +1,44 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
   Flame,
   Play,
   RotateCcw,
-  Sparkles,
   Swords,
   Terminal,
+  X,
   XCircle,
-  Zap,
 } from 'lucide-react';
+import type { BotProfile, StackLanguage } from './arenaTypes';
+
+type ArenaDifficulty = 'easy' | 'medium' | 'hard';
 
 interface CodeStrikeInteractiveBoardProps {
   playerName: string;
   avatarUrl: string;
   elo: number;
+  timeLimit: number;
+  difficulty: ArenaDifficulty;
+  algoLanguage: StackLanguage;
+  inlineSearching: boolean;
+  faceOffStatus: 'scanning' | 'locked' | 'countdown';
+  countdownNum: number | 'COMPILE!';
+  rivalProfile: BotProfile;
+  onChangeTime: (secs: number) => void;
+  onChangeDifficulty: (diff: ArenaDifficulty) => void;
+  onChangeLanguage: (lang: StackLanguage) => void;
   onBack: () => void;
   onLaunchLiveDuel: () => void;
+  onCancelSearch: () => void;
 }
 
-const STARTER_CODE = `# ⚔️ CODE STRIKE // KΛ ARENA
+const DEMO_PART_1 = `# ⚔️ CODE STRIKE // KΛ ARENA
 # 2:00 AM. Still grinding boring LeetCode alone?
 
-mode = "boring_leetcode"  # 👈 Change to "kollabrix_duel"
+mode = "boring_leetcode"
 
 def enter_arena(mode):
     if mode == "boring_leetcode":
@@ -34,33 +47,95 @@ def enter_arena(mode):
 
 print(enter_arena(mode))`;
 
+const DEMO_PART_2 = DEMO_PART_1.replace('"boring_leetcode"', '"kollabrix_duel"');
+
+const CRYSTAL_META: Record<
+  string,
+  { symbol: string; label: string; color: string; glow: string }
+> = {
+  python: {
+    symbol: 'PY',
+    label: 'Python',
+    color: 'from-cyan-400 via-sky-500 to-emerald-400 text-cyan-200 border-cyan-300/60',
+    glow: 'shadow-[0_0_45px_rgba(34,211,238,0.45)]',
+  },
+  java: {
+    symbol: 'J',
+    label: 'Java',
+    color: 'from-amber-400 via-orange-500 to-rose-500 text-amber-200 border-amber-300/60',
+    glow: 'shadow-[0_0_45px_rgba(251,146,60,0.45)]',
+  },
+  cpp: {
+    symbol: 'C',
+    label: 'C++',
+    color: 'from-indigo-400 via-blue-500 to-cyan-400 text-indigo-200 border-indigo-300/60',
+    glow: 'shadow-[0_0_45px_rgba(99,102,241,0.45)]',
+  },
+  web: {
+    symbol: 'JS',
+    label: 'Web',
+    color: 'from-yellow-300 via-amber-400 to-emerald-400 text-yellow-100 border-yellow-300/60',
+    glow: 'shadow-[0_0_45px_rgba(250,204,21,0.45)]',
+  },
+};
+
+const TIME_OPTIONS = [
+  { label: '3 min', secs: 180 },
+  { label: '5 min', secs: 300 },
+  { label: '10 min', secs: 600 },
+];
+
+const LEVEL_OPTIONS: Array<{ id: ArenaDifficulty; label: string }> = [
+  { id: 'easy', label: 'Easy' },
+  { id: 'medium', label: 'Medium' },
+  { id: 'hard', label: 'Hard' },
+];
+
+const LANG_OPTIONS: Array<{ id: StackLanguage; label: string }> = [
+  { id: 'python', label: 'Python' },
+  { id: 'cpp', label: 'C++' },
+  { id: 'java', label: 'Java' },
+  { id: 'web', label: 'Web' },
+];
+
 type RunState = 'idle' | 'error' | 'passed';
 
 /**
- * Chess.com Puzzles-inspired split-screen interactive Coding Compiler:
- * - Left: Live editable dark-obsidian compiler where users test & fix the relatable challenge
- * - Right: Coach/Mission panel reacting to errors ("boring leetcode") -> pass ("enjoying with friends") -> Launch Live Duel
+ * Chess.com Puzzles-inspired split-screen Code Strike board:
+ * - Left: Auto-typing live coding demo ("boring_leetcode" -> Error -> "kollabrix_duel" -> 3/3 Pass)
+ * - Right: Synced User + Time/Level/Language controls + Inline PY/J/C/JS crystal matchmaking
  */
 export function CodeStrikeInteractiveBoard({
   playerName,
   avatarUrl,
   elo,
+  timeLimit,
+  difficulty,
+  algoLanguage,
+  inlineSearching,
+  faceOffStatus,
+  countdownNum,
+  rivalProfile,
+  onChangeTime,
+  onChangeDifficulty,
+  onChangeLanguage,
   onBack,
   onLaunchLiveDuel,
+  onCancelSearch,
 }: CodeStrikeInteractiveBoardProps) {
-  const [code, setCode] = useState(STARTER_CODE);
+  const [code, setCode] = useState('');
+  const [autoPlaying, setAutoPlaying] = useState(true);
+  const [demoCycle, setDemoCycle] = useState(0);
   const [runState, setRunState] = useState<RunState>('idle');
   const [outputLines, setOutputLines] = useState<string[]>([
     '$ python3 strike_check.py',
-    'Ready — hit Run Code to test your vibe.',
+    'Typing live demo...',
   ]);
 
-  const handleRunCode = () => {
-    const normalized = code.replace(/\s+/g, ' ');
+  const executeCode = (src: string) => {
+    const normalized = src.replace(/\s+/g, ' ');
     const hasBoring = /mode\s*=\s*["']boring_leetcode["']/.test(normalized);
-    const hasDuel =
-      /mode\s*=\s*["'](kollabrix_duel|with_friends|friends|code_strike)["']/.test(normalized) ||
-      (!hasBoring && /mode\s*=\s*["'][^"']+["']/.test(normalized));
+    const hasDuel = /mode\s*=\s*["'][^"']+["']/.test(normalized) && !hasBoring;
 
     if (hasBoring || !hasDuel) {
       setRunState('error');
@@ -70,8 +145,6 @@ export function CodeStrikeInteractiveBoard({
         '  File "strike_check.py", line 11, in <module>',
         '    print(enter_arena(mode))',
         'RuntimeError: ❌ BORING_LEETCODE_ERR — Zero adrenaline. Grinding alone is boring!',
-        '',
-        '💡 Hint: Replace "boring_leetcode" with "kollabrix_duel" and run again.',
       ]);
       return;
     }
@@ -83,43 +156,110 @@ export function CodeStrikeInteractiveBoard({
       '  ✓ Case 1: Squad Sync ..................... PASS (12ms)',
       '  ✓ Case 2: Rival Pressure ................. PASS (18ms)',
       '  ✓ Case 3: Enjoying With Friends .......... PASS (9ms)',
-      '',
-      '✅ 3/3 TEST CASES PASSED — Rival HP -100! +24 ELO Ready.',
+      '✅ 3/3 TEST CASES PASSED — Welcome to KΛ ARENA!',
     ]);
   };
 
-  const handleAutoFix = () => {
-    setCode((prev) => prev.replace(/["']boring_leetcode["']/, '"kollabrix_duel"'));
-  };
+  // Auto-typing video-style demo loop on the left compiler
+  useEffect(() => {
+    if (!autoPlaying) return;
+
+    let cancelled = false;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const sleep = (ms: number) =>
+      new Promise<void>((res) => {
+        const t = setTimeout(res, ms);
+        timers.push(t);
+      });
+
+    (async () => {
+      setRunState('idle');
+      setOutputLines(['$ python3 strike_check.py', 'Writing code...']);
+      setCode('');
+
+      // 1. Type "boring_leetcode" version fast & smoothly
+      for (let i = 4; i <= DEMO_PART_1.length; i += 4) {
+        if (cancelled) return;
+        setCode(DEMO_PART_1.slice(0, i));
+        await sleep(16);
+      }
+      if (cancelled) return;
+      setCode(DEMO_PART_1);
+      await sleep(350);
+      if (cancelled) return;
+
+      // 2. Auto-Run -> Show relatable error
+      executeCode(DEMO_PART_1);
+      await sleep(1500);
+      if (cancelled) return;
+
+      // 3. Auto-rewrite mode to "kollabrix_duel"
+      const idxStart = DEMO_PART_1.indexOf('"boring_leetcode"');
+      const prefix = DEMO_PART_1.slice(0, idxStart);
+      const suffix = DEMO_PART_1.slice(idxStart + '"boring_leetcode"'.length);
+      const targetWord = '"kollabrix_duel"';
+
+      for (let len = '"boring_leetcode"'.length; len >= 1; len -= 2) {
+        if (cancelled) return;
+        setCode(prefix + '"boring_leetcode"'.slice(0, len) + suffix);
+        await sleep(28);
+      }
+      for (let len = 1; len <= targetWord.length; len += 2) {
+        if (cancelled) return;
+        setCode(prefix + targetWord.slice(0, len) + suffix);
+        await sleep(30);
+      }
+      if (cancelled) return;
+      setCode(DEMO_PART_2);
+      await sleep(350);
+      if (cancelled) return;
+
+      // 4. Auto-Run -> Pass all 3/3 test cases!
+      executeCode(DEMO_PART_2);
+      await sleep(3600);
+      if (cancelled) return;
+
+      setDemoCycle((c) => c + 1);
+    })();
+
+    return () => {
+      cancelled = true;
+      timers.forEach(clearTimeout);
+    };
+  }, [autoPlaying, demoCycle]);
+
+  const crystal = CRYSTAL_META[algoLanguage] || CRYSTAL_META.python;
+  const selectedMins = Math.round((timeLimit || 300) / 60);
 
   return (
     <div className="min-h-screen w-full bg-[#07090d] text-zinc-100 flex flex-col lg:flex-row">
-      {/* LEFT 65%: BIG INTERACTIVE CODING COMPILER ("THE BOARD") */}
+      {/* LEFT 65%: AUTO-PLAYING VIDEO-STYLE INTERACTIVE COMPILER */}
       <div className="flex-1 p-4 sm:p-6 flex flex-col gap-4 min-w-0">
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
-            onClick={onBack}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#11151d] hover:bg-[#181e29] border border-white/10 text-xs font-semibold text-zinc-300 hover:text-white transition-colors cursor-pointer"
+            onClick={() => {
+              if (inlineSearching) onCancelSearch();
+              onBack();
+            }}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#11151d] hover:bg-[#181e29] border border-white/10 text-sm font-semibold text-zinc-200 hover:text-white transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-4 h-4" />
             <span>Back to Arena</span>
           </button>
 
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-1 rounded-md bg-cyan-500/10 border border-cyan-400/30 font-mono text-[11px] font-bold text-cyan-300">
-              PYTHON 3.12 · SANDBOX
-            </span>
-          </div>
+          <span className="px-3 py-1 rounded-md bg-cyan-500/10 border border-cyan-400/30 font-mono text-xs font-bold text-cyan-300">
+            {crystal.label.toUpperCase()} · LIVE SANDBOX
+          </span>
         </div>
 
         {/* Glowing Compiler Window */}
         <div
           className={`flex-1 rounded-2xl bg-[#0c1018] border transition-all duration-300 flex flex-col overflow-hidden shadow-[0_0_50px_rgba(34,211,238,0.08)] ${
             runState === 'passed'
-              ? 'border-emerald-400/50 shadow-[0_0_55px_rgba(16,185,129,0.18)]'
+              ? 'border-emerald-400/55 shadow-[0_0_55px_rgba(16,185,129,0.2)]'
               : runState === 'error'
-                ? 'border-rose-400/45 shadow-[0_0_45px_rgba(244,63,94,0.15)]'
+                ? 'border-rose-400/45 shadow-[0_0_45px_rgba(244,63,94,0.16)]'
                 : 'border-cyan-400/25'
           }`}
         >
@@ -130,25 +270,33 @@ export function CodeStrikeInteractiveBoard({
               <span className="w-2.5 h-2.5 rounded-full bg-amber-400/80" />
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-400/80" />
               <span className="ml-2 font-mono text-xs text-zinc-300">strike_check.py</span>
+              {autoPlaying && (
+                <span className="ml-2 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-bold text-emerald-300">
+                  AUTO DEMO
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
-                  setCode(STARTER_CODE);
-                  setRunState('idle');
-                  setOutputLines(['$ python3 strike_check.py', 'Reset. Hit Run Code to test!']);
+                  setAutoPlaying(true);
+                  setDemoCycle((c) => c + 1);
                 }}
                 className="p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/5 cursor-pointer"
-                title="Reset Code"
+                title="Replay Auto Demo"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
-                onClick={handleRunCode}
-                className="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-heading text-xs font-black inline-flex items-center gap-1.5 shadow-[0_4px_16px_rgba(16,185,129,0.35)] transition-all cursor-pointer"
+                onClick={() => {
+                  setAutoPlaying(false);
+                  executeCode(code);
+                }}
+                className="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-[0_4px_16px_rgba(16,185,129,0.35)] transition-all cursor-pointer"
+                style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
                 <span>Run Code</span>
@@ -159,14 +307,18 @@ export function CodeStrikeInteractiveBoard({
           {/* Editable Code Area */}
           <textarea
             value={code}
-            onChange={(e) => setCode(e.target.value)}
+            onFocus={() => setAutoPlaying(false)}
+            onChange={(e) => {
+              setAutoPlaying(false);
+              setCode(e.target.value);
+            }}
             spellCheck={false}
             aria-label="Code Strike interactive compiler"
             className="flex-1 min-h-[260px] w-full bg-[#0a0d14] text-zinc-100 font-mono text-xs sm:text-sm leading-relaxed p-4 sm:p-5 resize-none focus:outline-none selection:bg-cyan-500/30"
           />
 
           {/* Live Compiler Output Console */}
-          <div className="border-t border-white/10 bg-[#080a0f] p-4 space-y-1.5 min-h-[145px]">
+          <div className="border-t border-white/10 bg-[#080a0f] p-4 space-y-1.5 min-h-[150px]">
             <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-zinc-400 mb-1">
               <span className="inline-flex items-center gap-1.5">
                 <Terminal className="w-3.5 h-3.5 text-cyan-400" />
@@ -185,7 +337,7 @@ export function CodeStrikeInteractiveBoard({
             </div>
 
             <pre
-              className={`font-mono text-xs leading-relaxed whitespace-pre-wrap ${
+              className={`font-mono text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap ${
                 runState === 'error'
                   ? 'text-rose-300'
                   : runState === 'passed'
@@ -199,115 +351,200 @@ export function CodeStrikeInteractiveBoard({
         </div>
       </div>
 
-      {/* RIGHT 35%: CHESS.COM PUZZLES-STYLE COACH & MISSION SIDEBAR */}
-      <aside className="w-full lg:w-96 shrink-0 bg-[#0d1118] border-t lg:border-t-0 lg:border-l border-white/10 p-5 flex flex-col justify-between gap-5">
-        <div className="space-y-5">
-          {/* Header */}
-          <div className="flex items-center justify-between">
-            <div className="inline-flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-400/35 flex items-center justify-center">
-                <Zap className="w-4 h-4 text-cyan-300" />
+      {/* RIGHT 35%: SYNCED MATCH SETUP & INLINE CRYSTAL MATCHMAKING */}
+      <aside className="w-full lg:w-96 shrink-0 bg-[#0d1118] border-t lg:border-t-0 lg:border-l border-white/10 p-6 flex flex-col justify-between gap-6">
+        {inlineSearching ? (
+          /* INLINE RIGHT-PANEL LIVE DUEL SEARCH + LANGUAGE CRYSTAL ANIMATION */
+          <div className="flex-1 flex flex-col items-center justify-between text-center py-4">
+            <div className="space-y-1">
+              <img
+                src={avatarUrl}
+                alt={playerName}
+                className="w-14 h-14 rounded-2xl object-cover border-2 border-cyan-400/50 mx-auto shadow-[0_0_24px_rgba(34,211,238,0.25)]"
+              />
+              <h2
+                className="text-xl font-extrabold text-white pt-2"
+                style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+              >
+                {playerName}
+              </h2>
+              <p className="text-sm font-semibold text-cyan-300">
+                {crystal.label} · {difficulty.toUpperCase()} · {selectedMins} min
+              </p>
+            </div>
+
+            {/* Animated Forming Language Crystal (PY / J / C / JS) */}
+            <div className="my-auto py-8 flex flex-col items-center gap-5">
+              <div className="relative w-32 h-32 flex items-center justify-center">
+                <div
+                  className={`absolute inset-0 rounded-3xl rotate-45 bg-gradient-to-br ${crystal.color} opacity-25 blur-xl animate-pulse`}
+                />
+                <div
+                  className={`relative w-24 h-24 rounded-2xl rotate-45 border-2 bg-[#0b101a] flex items-center justify-center ${crystal.color} ${crystal.glow} animate-[spin_8s_linear_infinite]`}
+                >
+                  <div className="w-16 h-16 rounded-xl border border-white/25 bg-white/5" />
+                </div>
+                <span
+                  className="absolute text-3xl font-black tracking-tight text-white drop-shadow-[0_0_16px_rgba(255,255,255,0.65)]"
+                  style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+                >
+                  {crystal.symbol}
+                </span>
               </div>
-              <div>
-                <h2 className="text-sm font-heading font-black text-white">CODE STRIKE</h2>
-                <p className="text-[11px] font-mono text-zinc-400">Warmup Compiler Check</p>
+
+              <div className="space-y-1">
+                <p
+                  className="text-base font-extrabold text-white"
+                  style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+                >
+                  {faceOffStatus === 'scanning'
+                    ? `${crystal.symbol} Loading · Finding Rival...`
+                    : faceOffStatus === 'locked'
+                      ? `Matched: ${rivalProfile.name}`
+                      : `Launching in ${countdownNum}...`}
+                </p>
+                <p className="text-xs text-zinc-400">
+                  {faceOffStatus === 'scanning'
+                    ? `Matching ~${elo} ELO ${crystal.label} contender`
+                    : `${rivalProfile.college} · ${rivalProfile.elo} ELO`}
+                </p>
               </div>
             </div>
 
             <button
               type="button"
-              onClick={onLaunchLiveDuel}
-              className="text-[11px] font-mono text-cyan-300 hover:text-cyan-200 underline cursor-pointer"
+              onClick={onCancelSearch}
+              className="w-full py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-sm font-bold text-zinc-300 hover:text-white inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
-              Skip to Live Duel →
+              <X className="w-4 h-4" />
+              <span>Cancel Search</span>
             </button>
           </div>
-
-          {/* Speech Bubble (Chess.com Coach Style) */}
-          <div className="flex items-start gap-3">
-            <img
-              src={avatarUrl}
-              alt={playerName}
-              className="w-11 h-11 rounded-xl object-cover border border-cyan-400/40 shrink-0 shadow-[0_0_15px_rgba(34,211,238,0.25)]"
-            />
-            <div className="flex-1 rounded-2xl rounded-tl-sm bg-[#161c28] border border-white/15 p-3.5 text-xs leading-relaxed text-zinc-200 shadow-lg">
-              {runState === 'idle' && (
-                <p>
-                  <strong className="text-white">Your move, {playerName}!</strong> Hit{' '}
-                  <span className="text-emerald-300 font-semibold">Run Code</span> first to see why
-                  grinding LeetCode alone fails.
-                </p>
-              )}
-              {runState === 'error' && (
-                <div className="space-y-2.5">
-                  <p className="text-rose-200">
-                    <strong>Boring LeetCode Error!</strong> Nobody enjoys grinding alone at 2 AM.
-                    Switch <code className="text-cyan-300">mode</code> to{' '}
-                    <code className="text-emerald-300">&quot;kollabrix_duel&quot;</code> and run again!
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handleAutoFix}
-                    className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-[11px] font-mono font-bold text-cyan-200 cursor-pointer"
+        ) : (
+          /* SYNCED MATCH CONTROLS (TIME, LEVEL, LANGUAGE) */
+          <>
+            <div className="space-y-6">
+              {/* Top User Identity */}
+              <div className="flex items-center gap-3 pb-4 border-b border-white/10">
+                <img
+                  src={avatarUrl}
+                  alt={playerName}
+                  className="w-12 h-12 rounded-xl object-cover border border-white/20 shrink-0"
+                />
+                <div className="min-w-0">
+                  <h2
+                    className="text-lg font-extrabold text-white truncate"
+                    style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
                   >
-                    ⚡ Quick-Fill &quot;kollabrix_duel&quot;
-                  </button>
+                    {playerName}
+                  </h2>
+                  <p className="text-xs font-semibold text-zinc-400">
+                    {elo} ELO · CODE STRIKE
+                  </p>
                 </div>
-              )}
-              {runState === 'passed' && (
-                <p className="text-emerald-200">
-                  <strong>BOOM! 3/3 Test Cases Passed!</strong> Coding with friends hits different.
-                  You&apos;re warmed up and ready for a real 1v1 ELO match.
-                </p>
-              )}
-            </div>
-          </div>
+              </div>
 
-          {/* Progress Bar */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400">
-              <span>Test Cases Cleared</span>
-              <span className={runState === 'passed' ? 'text-emerald-400 font-bold' : ''}>
-                {runState === 'passed' ? '3 / 3' : '0 / 3'}
-              </span>
-            </div>
-            <div className="h-2.5 rounded-full bg-[#151b26] border border-white/10 overflow-hidden">
-              <div
-                className={`h-full transition-all duration-500 ${
-                  runState === 'passed'
-                    ? 'w-full bg-gradient-to-r from-emerald-500 to-cyan-400 shadow-[0_0_12px_rgba(16,185,129,0.6)]'
-                    : runState === 'error'
-                      ? 'w-1/4 bg-rose-500'
-                      : 'w-0'
-                }`}
-              />
-            </div>
-          </div>
-        </div>
+              {/* Time Selector (Synced with Lobby) */}
+              <div className="space-y-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400">
+                  Time Control
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {TIME_OPTIONS.map((t) => {
+                    const active = selectedMins === Math.round(t.secs / 60);
+                    return (
+                      <button
+                        key={t.secs}
+                        type="button"
+                        onClick={() => onChangeTime(t.secs)}
+                        className={`py-2.5 rounded-xl text-sm font-bold border transition-all cursor-pointer ${
+                          active
+                            ? 'bg-emerald-500/15 border-emerald-400/75 text-white shadow-[0_0_16px_rgba(16,185,129,0.22)]'
+                            : 'bg-[#151a26] border-white/10 text-zinc-300 hover:text-white'
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-        {/* Bottom Launch Action */}
-        <div className="space-y-3 pt-4 border-t border-white/10">
-          <div className="flex items-center justify-between text-xs font-mono text-zinc-400">
-            <span className="inline-flex items-center gap-1.5">
-              <Flame className="w-3.5 h-3.5 text-amber-400" />
-              {elo} ELO
-            </span>
-            <span className="text-emerald-400">+24 ELO Stakes</span>
-          </div>
+              {/* Level Selector */}
+              <div className="space-y-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400">
+                  Level
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {LEVEL_OPTIONS.map((lvl) => {
+                    const active = difficulty === lvl.id;
+                    return (
+                      <button
+                        key={lvl.id}
+                        type="button"
+                        onClick={() => onChangeDifficulty(lvl.id)}
+                        className={`py-2.5 rounded-xl text-sm font-bold border transition-all cursor-pointer ${
+                          active
+                            ? 'bg-cyan-500/15 border-cyan-400/75 text-white shadow-[0_0_16px_rgba(34,211,238,0.2)]'
+                            : 'bg-[#151a26] border-white/10 text-zinc-300 hover:text-white'
+                        }`}
+                      >
+                        {lvl.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-          <button
-            type="button"
-            onClick={onLaunchLiveDuel}
-            className={`w-full py-3.5 rounded-xl font-heading text-sm font-black tracking-wide inline-flex items-center justify-center gap-2 transition-all cursor-pointer ${
-              runState === 'passed'
-                ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-[0_0_28px_rgba(16,185,129,0.45)] animate-pulse'
-                : 'bg-[#1a202c] hover:bg-[#232b3b] text-white border border-white/15'
-            }`}
-          >
-            <Swords className="w-4 h-4" />
-            <span>{runState === 'passed' ? 'Enter Live 1v1 Duel →' : 'Launch Live Duel'}</span>
-          </button>
-        </div>
+              {/* Language Selector */}
+              <div className="space-y-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400">
+                  Language
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {LANG_OPTIONS.map((lang) => {
+                    const active = algoLanguage === lang.id;
+                    return (
+                      <button
+                        key={lang.id}
+                        type="button"
+                        onClick={() => onChangeLanguage(lang.id)}
+                        className={`py-2.5 rounded-xl text-sm font-bold border transition-all cursor-pointer ${
+                          active
+                            ? 'bg-white/15 border-white/50 text-white'
+                            : 'bg-[#151a26] border-white/10 text-zinc-300 hover:text-white'
+                        }`}
+                      >
+                        {lang.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Launch Action */}
+            <div className="space-y-3 pt-4 border-t border-white/10">
+              <div className="flex items-center justify-between text-xs font-semibold text-zinc-400">
+                <span className="inline-flex items-center gap-1.5">
+                  <Flame className="w-4 h-4 text-amber-400" />
+                  {elo} ELO
+                </span>
+                <span className="text-emerald-400">+24 ELO Stakes</span>
+              </div>
+
+              <button
+                type="button"
+                onClick={onLaunchLiveDuel}
+                style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+                className="w-full py-3.5 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-500 hover:from-emerald-300 hover:to-emerald-400 text-slate-950 text-base font-extrabold tracking-tight inline-flex items-center justify-center gap-2 transition-all cursor-pointer shadow-[0_4px_0_#047857,0_10px_28px_rgba(16,185,129,0.42)] active:translate-y-[2px]"
+              >
+                <Swords className="w-4 h-4" />
+                <span>Launch Live Duel</span>
+              </button>
+            </div>
+          </>
+        )}
       </aside>
     </div>
   );
