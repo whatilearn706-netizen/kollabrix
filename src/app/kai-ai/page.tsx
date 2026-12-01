@@ -714,7 +714,7 @@ export default function KaiAiPage() {
                 sendMessage();
               }
             }}
-            placeholder={imageMode ? 'Describe the image to create...' : 'Ask KAI AI'}
+            placeholder={imageMode ? 'Describe the image to create...' : 'Ask KΛI AI'}
             className={`flex-1 bg-transparent py-2 text-[15.5px] focus:outline-none resize-none max-h-36 leading-relaxed ${
               isLight ? 'text-zinc-900 placeholder:text-zinc-500' : 'text-zinc-100 placeholder:text-zinc-400'
             }`}
@@ -810,7 +810,7 @@ export default function KaiAiPage() {
         }`}
       >
         <div className="inline-flex items-center gap-2.5">
-          <span className="text-[28px] font-semibold tracking-tight">KAI AI</span>
+          <span className="text-[28px] font-semibold tracking-tight">KΛI AI</span>
           <span
             aria-hidden="true"
             className={`inline-block w-5 h-5 rounded-full animate-pulse ${
@@ -936,11 +936,8 @@ export default function KaiAiPage() {
               </span>
             </button>
 
-            <Link href="/ka-ai" className="inline-flex items-center gap-2 px-1">
-              <span className={`inline-flex items-center justify-center rounded-lg px-1.5 py-1 ${isLight ? 'bg-zinc-900' : ''}`}>
-                <KaBrandEmblem size="sm" />
-              </span>
-              <span className="font-semibold text-[15px] tracking-tight">KAI AI</span>
+            <Link href="/ka-ai" className="inline-flex items-center px-1">
+              <span className="font-semibold text-[15px] tracking-tight">KΛI AI</span>
             </Link>
 
             {activePlan === 'free' ? (

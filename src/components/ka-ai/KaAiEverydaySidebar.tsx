@@ -140,11 +140,11 @@ export function KaAiEverydaySidebar({
       >
         <div className="p-3.5 space-y-3">
           <div className="flex items-center justify-between px-1">
-            <Link href="/ka-ai" className="inline-flex items-center gap-2" title="KAI AI Home">
+            <Link href="/ka-ai" className="inline-flex items-center gap-2" title="KΛI AI Home">
               <span className={`inline-flex items-center justify-center rounded-lg px-1.5 py-1 ${isLight ? 'bg-zinc-900' : ''}`}>
                 <KaBrandEmblem size="sm" />
               </span>
-              <span className="text-[16px] font-semibold tracking-tight">KAI AI</span>
+              <span className="text-[16px] font-semibold tracking-tight">KΛI AI</span>
             </Link>
             <div className="flex items-center gap-1">
               <button
@@ -390,7 +390,7 @@ export function KaAiEverydaySidebar({
               <ArrowLeft className="w-3 h-3" />
               <span>Back to Overview</span>
             </Link>
-            <span className={`text-[11px] ${isLight ? 'text-zinc-400' : 'text-zinc-500'}`}>KAI AI</span>
+            <span className={`text-[11px] ${isLight ? 'text-zinc-400' : 'text-zinc-500'}`}>KΛI AI</span>
           </div>
         </div>
       </aside>
