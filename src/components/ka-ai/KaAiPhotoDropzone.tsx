@@ -106,10 +106,10 @@ export function KaAiPhotoDropzone({
 
             <div className="space-y-1">
               <div className={`text-[15.5px] font-semibold ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>
-                Take a photo or upload paper / PDF
+                Take a photo or upload a file
               </div>
               <p className={`text-xs ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
-                Bill, medicine, form, or notebook — JPG, PNG, PDF up to 4MB
+                Photos, PDF, Word (.docx), Excel (.xlsx), CSV, or TXT up to 4MB
               </p>
             </div>
 
@@ -137,7 +137,7 @@ export function KaAiPhotoDropzone({
                 }`}
               >
                 <Upload className="w-4 h-4" />
-                <span>Gallery / PDF</span>
+                <span>Gallery / Files</span>
               </button>
             </div>
           </div>

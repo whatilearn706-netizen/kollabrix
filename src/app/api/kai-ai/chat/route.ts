@@ -1,19 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getMasterControlSubkey } from '@/lib/admin/masterConfigStorage';
 import { checkIpRateLimit, getClientIp } from '@/lib/security/ipRateLimit';
-import { createServerSupabaseClient } from '@/lib/supabase/server';
+import {
+  consumeWeightedKaiQuota,
+  DAILY_POINT_LIMIT,
+  getAuthenticatedKaiUser,
+  getKaiAdminClient,
+  getSharedCachedReply,
+  loadUserMemoryFacts,
+  resolveGeminiKeys,
+  setSharedCachedReply,
+} from '@/lib/kai-ai/supabaseAdmin';
+import {
+  extractWebPagesFromPrompt,
+  partitionAttachmentsForGemini,
+  type AttachmentPayload,
+} from '@/lib/kai-ai/contentExtractors';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 export type EverydayMode = 'ask' | 'study' | 'photo' | 'write';
 export type EverydayLang = 'auto' | 'en' | 'hi' | 'hinglish';
-
-interface AttachmentInput {
-  name: string;
-  mimeType: string;
-  base64: string;
-}
 
 interface HistoryMsg {
   role: 'user' | 'assistant';
@@ -25,66 +32,18 @@ interface SourceCitation {
   uri: string;
 }
 
-interface CachedReply {
-  text: string;
-  sources: SourceCitation[];
-  expiresAt: number;
-}
-
 const FAST_MODELS = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-2.0-flash'];
-
-const everydayResponseCache = new Map<string, CachedReply>();
-const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-const CACHE_MAX_ENTRIES = 250;
-
-const DAILY_USER_LIMIT = 30;
-const dailyUserUsage = new Map<string, { day: string; count: number }>();
-
-function consumeDailyUserQuota(userId: string): { allowed: boolean; remaining: number } {
-  const today = new Date().toISOString().slice(0, 10);
-  const current = dailyUserUsage.get(userId);
-  if (!current || current.day !== today) {
-    dailyUserUsage.set(userId, { day: today, count: 1 });
-    return { allowed: true, remaining: DAILY_USER_LIMIT - 1 };
-  }
-  if (current.count >= DAILY_USER_LIMIT) {
-    return { allowed: false, remaining: 0 };
-  }
-  current.count += 1;
-  return { allowed: true, remaining: DAILY_USER_LIMIT - current.count };
-}
+const MAX_PROMPT_CHARS = 6000;
 
 const LIVE_SEARCH_REGEX =
   /\b(2025|2026|2027|latest|today|aaj|kal|news|weather|mausam|khabar|price|rate|bhav|scheme|yojana|pm kisan|scholarship|result|exam date|train|score|winner|who won|current|last date|new rule|cutoff|budget|holiday|chhutti|aadhaar|pan card|ration)\b/i;
 
-function isValidGeminiKey(key?: string): key is string {
-  const k = (key || '').trim();
-  return k.startsWith('AIza') || k.startsWith('AQ.');
-}
-
-async function resolveGeminiKeys(): Promise<string[]> {
-  let settingsKey = '';
-  try {
-    const settings = await getMasterControlSubkey<{ geminiApiKey?: string }>('sparkSettings', {});
-    settingsKey = settings?.geminiApiKey || '';
-  } catch {}
-  return Array.from(
-    new Set(
-      [
-        settingsKey,
-        process.env.GEMINI_API_KEY || '',
-        ...(process.env.GEMINI_API_KEYS || '').split(','),
-        process.env.GOOGLE_API_KEY || '',
-      ]
-        .map((k) => k.trim())
-        .filter((k) => isValidGeminiKey(k))
-    )
-  );
-}
-
 const DEVANAGARI_REGEX = /[\u0900-\u097F]/;
 const HINGLISH_REGEX =
   /\b(kya|kaise|kaisi|kaun|kab|kahan|kyu|kyon|samjhao|samjho|samjha|batao|bata|likho|likh|karo|karna|chahiye|hai|hain|mera|meri|mere|apna|aap|aapki|tum|bhai|yaar|dawai|yojana|paisa|paise|kitna|kitne|kaam|ghar|banao|dedo|dekho|pehle|baad|mein|nahi|haan|theek|accha|madad|sawal|jawab|padhai|puchho|turant|asaan|easy)\b/i;
+
+const EXPLICIT_MEMORY_REGEX =
+  /\b(remember that|remember i|yaad rakhna|yaad rakh|mera naam|my name is|i am in class|main class|i live in|reply concisely|always reply in)\b/i;
 
 function detectMessageLanguage(
   prompt: string,
@@ -106,21 +65,23 @@ function detectMessageLanguage(
   return 'en';
 }
 
-function buildLeanEverydayPrompt(
-  mode: EverydayMode,
-  lang: EverydayLang,
-  detectedLang: 'en' | 'hi' | 'hinglish',
-  hasFiles: boolean
-): string {
+function buildLeanEverydayPrompt(params: {
+  mode: EverydayMode;
+  lang: EverydayLang;
+  detectedLang: 'en' | 'hi' | 'hinglish';
+  hasFiles: boolean;
+  memoryFacts: string[];
+}): string {
+  const { mode, lang, detectedLang, hasFiles, memoryFacts } = params;
   const langRule =
     lang === 'auto'
       ? `Match the user's exact language and script automatically (currently leaning ${
           detectedLang === 'hi' ? 'Hindi (Devanagari)' : detectedLang === 'hinglish' ? 'Hinglish' : 'plain English'
         }): if they write in Hindi Devanagari, answer in simple Hindi; if they write in Hinglish (Hindi in English letters), answer in natural Hinglish; if they write in English or any other language, answer in that same simple everyday language.`
       : detectedLang === 'hi'
-        ? 'Always reply in clear, warm, everyday simple Hindi (Devanagari script). Avoid difficult English jargon unless helpful in brackets.'
+        ? 'Always reply in clear, warm, everyday simple Hindi (Devanagari script).'
         : detectedLang === 'hinglish'
-          ? 'Always reply in natural, easy-to-read Hinglish (Hindi written in English letters, the way Indians talk on WhatsApp).'
+          ? 'Always reply in natural, easy-to-read Hinglish (Hindi written in English letters).'
           : 'Reply in plain, friendly, everyday English using simple short sentences.';
 
   const modeRule: Record<EverydayMode, string> = {
@@ -128,22 +89,24 @@ function buildLeanEverydayPrompt(
     study:
       'Explain concepts step-by-step like a patient Indian school/college teacher, using an everyday real-life example first.',
     photo:
-      'Read any uploaded letter, bill, form, medicine label, crop photo, or notebook carefully. Summarize what it means, key dates/amounts/warnings, and exact next steps.',
+      'Read any uploaded letter, bill, form, document, spreadsheet, medicine strip, or notebook carefully. Summarize key details, dates, amounts, warnings, and exact next steps.',
     write:
       'Write clean, ready-to-use applications, letters, WhatsApp messages, notices, or resumes that the user can copy immediately.',
   };
 
-  const fileNote = hasFiles
-    ? ' Inspect attached image(s)/PDF carefully and explain clearly.'
-    : '';
-
-  return [
+  const parts = [
     'You are KAI AI, a helpful everyday personal assistant built for students, teachers, families, and everyday phone users.',
     langRule,
-    `${modeRule[mode] || modeRule.ask}${fileNote}`,
+    `${modeRule[mode] || modeRule.ask}${hasFiles ? ' Inspect attached files/URLs carefully and answer clearly.' : ''}`,
     'For math or science formulas, use clean plain Unicode (e.g. CO₂, H₂O, →, ×, ÷, ²) instead of raw LaTeX ($...$, \\text{}, \\xrightarrow).',
-    'Never show technical developer jargon, raw system details, or robotic filler like "As an AI language model". Keep answers honest and easy to listen to out loud.',
-  ].join(' ');
+    'Never show developer jargon or robotic filler like "As an AI language model".',
+  ];
+
+  if (memoryFacts.length > 0) {
+    parts.push(`Remembered preferences/context about this user: ${memoryFacts.join(' | ')}`);
+  }
+
+  return parts.join(' ');
 }
 
 function buildFollowUps(mode: EverydayMode, lang: EverydayLang): string[] {
@@ -165,35 +128,60 @@ function buildFollowUps(mode: EverydayMode, lang: EverydayLang): string[] {
   return ['Explain in simpler words', 'List the key takeaways', 'Give a practical example'];
 }
 
-function getCachedEntry(key: string): CachedReply | null {
-  const hit = everydayResponseCache.get(key);
-  if (!hit) return null;
-  if (Date.now() > hit.expiresAt) {
-    everydayResponseCache.delete(key);
-    return null;
-  }
-  return hit;
+function computeWeightedPointCost(params: {
+  promptLength: number;
+  attachmentCount: number;
+  enableWeb: boolean;
+}): number {
+  if (params.enableWeb) return 25;
+  if (params.attachmentCount > 0) return 15;
+  if (params.promptLength > 500) return 10;
+  return 1;
 }
 
-function setCachedEntry(key: string, value: CachedReply) {
-  if (everydayResponseCache.size >= CACHE_MAX_ENTRIES) {
-    const oldestKey = everydayResponseCache.keys().next().value;
-    if (oldestKey) everydayResponseCache.delete(oldestKey);
-  }
-  everydayResponseCache.set(key, value);
+async function maybeSaveExplicitMemory(userId: string, prompt: string) {
+  if (!EXPLICIT_MEMORY_REGEX.test(prompt) || prompt.length > 220) return;
+  const admin = getKaiAdminClient();
+  if (!admin) return;
+  try {
+    const current = await loadUserMemoryFacts(userId);
+    if (!current.enabled) return;
+    const cleanedFact = prompt.replace(/\s+/g, ' ').trim().slice(0, 140);
+    if (current.facts.some((f) => f.text.toLowerCase() === cleanedFact.toLowerCase())) return;
+    const nextFacts = [
+      { id: `mem-${Date.now()}`, text: cleanedFact, createdAt: new Date().toISOString() },
+      ...current.facts,
+    ].slice(0, 25);
+    await admin.from('kai_user_memory').upsert(
+      { user_id: userId, enabled: current.enabled, facts: nextFacts, updated_at: new Date().toISOString() },
+      { onConflict: 'user_id' }
+    );
+  } catch {}
 }
 
 /**
- * Standalone Everyday KAI AI streaming endpoint (completely separate from Kollabrix /api/spark/chat).
+ * Standalone KAI AI streaming chat endpoint with:
+ * - Supabase cluster-safe 60 weighted points/day quota
+ * - Cluster-shared Postgres response cache
+ * - Safe URL reading + DOCX/XLSX/CSV/TXT parsing
+ * - Lightweight user memory + auto language detection
  */
 export async function POST(request: NextRequest) {
   try {
     const ip = getClientIp(request);
-    const rate = checkIpRateLimit(`kai-everyday:${ip}`, 35, 5 * 60 * 1000, 5 * 60 * 1000);
+    const rate = checkIpRateLimit(`kai-everyday:${ip}`, 40, 5 * 60 * 1000, 5 * 60 * 1000);
     if (!rate.allowed) {
       return NextResponse.json(
-        { error: 'Too many quick questions — please wait a minute and try again.' },
+        { error: 'Too many quick requests — please wait a minute and try again.' },
         { status: 429 }
+      );
+    }
+
+    const user = await getAuthenticatedKaiUser();
+    if (!user?.id) {
+      return NextResponse.json(
+        { error: 'Please log in to use KAI AI.', code: 'AUTH_REQUIRED' },
+        { status: 401 }
       );
     }
 
@@ -214,46 +202,67 @@ export async function POST(request: NextRequest) {
       lang?: EverydayLang;
       userMessage?: string;
       messages?: HistoryMsg[];
-      attachments?: AttachmentInput[];
+      attachments?: AttachmentPayload[];
       webSearch?: 'auto' | boolean;
     } = body;
 
-    const cleanPrompt =
-      String(userMessage || '').trim() || 'Please read and explain this attached photo or document simply.';
+    const rawPrompt = String(userMessage || '').trim();
+    if (rawPrompt.length > MAX_PROMPT_CHARS) {
+      return NextResponse.json(
+        {
+          error: `Message is too long (${rawPrompt.length} chars). Free plan supports up to ${MAX_PROMPT_CHARS} characters per message.`,
+          code: 'PROMPT_TOO_LONG',
+        },
+        { status: 400 }
+      );
+    }
+
+    const cleanPrompt = rawPrompt || 'Please read and explain the attached photo or document simply.';
     const safeAttachments = Array.isArray(attachments) ? attachments.slice(0, 3) : [];
     const safeHistory = Array.isArray(messages) ? messages.slice(-8) : [];
     const detectedLang = detectMessageLanguage(cleanPrompt, safeHistory, lang);
 
-    // Require authenticated user before consuming Gemini tokens
-    let userId: string | null = null;
-    try {
-      const serverClient = createServerSupabaseClient();
-      const { data: { user } } = await serverClient.auth.getUser();
-      userId = user?.id || null;
-    } catch {}
+    const extractedUrls = await extractWebPagesFromPrompt(cleanPrompt);
+    const hasExplicitUrls = extractedUrls.length > 0;
+    const enableWeb =
+      !hasExplicitUrls &&
+      (webSearch === true || (webSearch === 'auto' && LIVE_SEARCH_REGEX.test(cleanPrompt)));
 
-    if (!userId) {
-      return NextResponse.json(
-        { error: 'Please log in to use KAI AI.', code: 'AUTH_REQUIRED' },
-        { status: 401 }
-      );
-    }
+    const requiredPoints = computeWeightedPointCost({
+      promptLength: cleanPrompt.length,
+      attachmentCount: safeAttachments.length,
+      enableWeb,
+    });
 
-    const quota = consumeDailyUserQuota(userId);
+    const quota = await consumeWeightedKaiQuota({
+      userId: user.id,
+      points: requiredPoints,
+      isWeb: enableWeb,
+    });
+
     if (!quota.allowed) {
       return NextResponse.json(
-        { error: `Daily free limit (${DAILY_USER_LIMIT} chats/day) reached. Please come back tomorrow!` },
+        {
+          error: `Daily free limit (${quota.dailyLimit} points/day) reached. Upgrade or come back tomorrow.`,
+          code: 'QUOTA_EXCEEDED',
+          pointsUsed: quota.pointsUsed,
+          dailyLimit: quota.dailyLimit,
+          requiredPoints,
+        },
         { status: 429 }
       );
     }
 
-    const enableWeb =
-      webSearch === true || (webSearch === 'auto' && LIVE_SEARCH_REGEX.test(cleanPrompt));
-
-    const cacheKey =
-      safeAttachments.length === 0 && safeHistory.length === 0
-        ? `${mode}|${detectedLang}|${enableWeb ? 'w' : 'o'}|${cleanPrompt.toLowerCase()}`
-        : null;
+    const memory = await loadUserMemoryFacts(user.id);
+    const memoryTexts = memory.enabled ? memory.facts.map((f) => f.text) : [];
+    const canUseCache =
+      safeAttachments.length === 0 &&
+      safeHistory.length === 0 &&
+      !hasExplicitUrls &&
+      memoryTexts.length === 0;
+    const cacheKey = canUseCache
+      ? `kai:${mode}|${detectedLang}|${enableWeb ? 'w' : 'o'}|${cleanPrompt.toLowerCase()}`
+      : null;
 
     const followUps = buildFollowUps(mode, detectedLang);
     const encoder = new TextEncoder();
@@ -262,16 +271,29 @@ export async function POST(request: NextRequest) {
     };
 
     if (cacheKey) {
-      const cached = getCachedEntry(cacheKey);
+      const cached = await getSharedCachedReply(cacheKey);
       if (cached) {
         const cachedStream = new ReadableStream({
           start(ctrl) {
-            sendSse(ctrl, 'meta', { cached: true, webUsed: enableWeb, model: 'KAI AI', detectedLang });
+            sendSse(ctrl, 'meta', {
+              cached: true,
+              webUsed: enableWeb,
+              model: 'KAI AI',
+              detectedLang,
+              pointsUsed: quota.pointsUsed,
+              dailyLimit: DAILY_POINT_LIMIT,
+            });
             sendSse(ctrl, 'delta', { text: cached.text });
             if (cached.sources.length > 0) {
               sendSse(ctrl, 'sources', { sources: cached.sources });
             }
-            sendSse(ctrl, 'done', { followUps, cached: true, detectedLang, userId: Boolean(userId) });
+            sendSse(ctrl, 'done', {
+              followUps,
+              cached: true,
+              detectedLang,
+              pointsUsed: quota.pointsUsed,
+              dailyLimit: DAILY_POINT_LIMIT,
+            });
             ctrl.close();
           },
         });
@@ -289,7 +311,27 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'KAI AI service key is not configured.' }, { status: 503 });
     }
 
-    const systemPrompt = buildLeanEverydayPrompt(mode, lang, detectedLang, safeAttachments.length > 0);
+    const { inlineParts, extractedDocsText } = await partitionAttachmentsForGemini(safeAttachments);
+    const urlContextBlocks = extractedUrls.map(
+      (u) => `--- Website: ${u.title} (${u.url}) ---\n${u.text}`
+    );
+
+    const enrichedPromptParts = [cleanPrompt];
+    if (extractedDocsText.length > 0) {
+      enrichedPromptParts.push(`\n[Uploaded File Content]\n${extractedDocsText.join('\n\n')}`);
+    }
+    if (urlContextBlocks.length > 0) {
+      enrichedPromptParts.push(`\n[Fetched Web Page Content]\n${urlContextBlocks.join('\n\n')}`);
+    }
+
+    const systemPrompt = buildLeanEverydayPrompt({
+      mode,
+      lang,
+      detectedLang,
+      hasFiles: safeAttachments.length > 0 || urlContextBlocks.length > 0,
+      memoryFacts: memoryTexts,
+    });
+
     const contents: Array<{ role: 'user' | 'model'; parts: Array<any> }> = [];
     for (const h of safeHistory) {
       if (!h?.content) continue;
@@ -298,26 +340,17 @@ export async function POST(request: NextRequest) {
         parts: [{ text: h.content }],
       });
     }
-
-    const userParts: Array<any> = [{ text: cleanPrompt }];
-    for (const att of safeAttachments) {
-      if (att?.base64 && att?.mimeType) {
-        userParts.push({
-          inlineData: {
-            mimeType: att.mimeType,
-            data: att.base64,
-          },
-        });
-      }
-    }
-    contents.push({ role: 'user', parts: userParts });
+    contents.push({
+      role: 'user',
+      parts: [{ text: enrichedPromptParts.join('\n') }, ...inlineParts],
+    });
 
     let upstreamResponse: Response | null = null;
     for (const model of FAST_MODELS) {
       for (const apiKey of keys.slice(0, 2)) {
         try {
           const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 20000);
+          const timer = setTimeout(() => controller.abort(), 22000);
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${apiKey}`;
 
           const reqBody: Record<string, any> = {
@@ -359,16 +392,27 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unable to reach KAI AI right now. Please try again.' }, { status: 502 });
     }
 
+    if (memory.enabled) {
+      void maybeSaveExplicitMemory(user.id, cleanPrompt);
+    }
+
     const reader = upstreamResponse.body.getReader();
     const decoder = new TextDecoder();
+    const urlSources: SourceCitation[] = extractedUrls.map((u) => ({ title: u.title, uri: u.url }));
 
     const sseStream = new ReadableStream({
       async start(ctrl) {
         let buf = '';
         let fullText = '';
-        const sourcesMap = new Map<string, SourceCitation>();
+        const sourcesMap = new Map<string, SourceCitation>(urlSources.map((s) => [s.uri, s]));
 
-        sendSse(ctrl, 'meta', { cached: false, webUsed: enableWeb, model: 'KAI AI' });
+        sendSse(ctrl, 'meta', {
+          cached: false,
+          webUsed: enableWeb || hasExplicitUrls,
+          model: 'KAI AI',
+          pointsUsed: quota.pointsUsed,
+          dailyLimit: DAILY_POINT_LIMIT,
+        });
 
         try {
           while (true) {
@@ -414,11 +458,7 @@ export async function POST(request: NextRequest) {
         }
 
         if (cacheKey && fullText.trim().length > 0) {
-          setCachedEntry(cacheKey, {
-            text: fullText,
-            sources,
-            expiresAt: Date.now() + CACHE_TTL_MS,
-          });
+          void setSharedCachedReply(cacheKey, fullText, sources);
         }
 
         const finalDetectedLang = DEVANAGARI_REGEX.test(fullText)
@@ -427,7 +467,13 @@ export async function POST(request: NextRequest) {
             ? 'hinglish'
             : detectedLang;
         const finalFollowUps = buildFollowUps(mode, finalDetectedLang);
-        sendSse(ctrl, 'done', { followUps: finalFollowUps, cached: false, detectedLang: finalDetectedLang });
+        sendSse(ctrl, 'done', {
+          followUps: finalFollowUps,
+          cached: false,
+          detectedLang: finalDetectedLang,
+          pointsUsed: quota.pointsUsed,
+          dailyLimit: DAILY_POINT_LIMIT,
+        });
         ctrl.close();
       },
     });

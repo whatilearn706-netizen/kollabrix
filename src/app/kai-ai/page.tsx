@@ -7,14 +7,18 @@ import {
   Camera,
   Check,
   Copy,
+  Download,
   FileEdit,
   FileText,
+  Flag,
   Globe,
+  Image as ImageIcon,
   Lightbulb,
   Loader2,
   Mic,
   MicOff,
   Moon,
+  Pencil,
   Plus,
   RotateCcw,
   Share2,
@@ -31,14 +35,17 @@ import { KaAiEverydayMarkdown } from '@/components/ka-ai/KaAiEverydayMarkdown';
 import { KaAiEverydaySidebar, type EverydayThread } from '@/components/ka-ai/KaAiEverydaySidebar';
 import { KaAiPhotoDropzone, type EverydayAttachment } from '@/components/ka-ai/KaAiPhotoDropzone';
 import { KaAiAuthGate } from '@/components/ka-ai/KaAiAuthGate';
+import { KaAiQuotaModal } from '@/components/ka-ai/KaAiQuotaModal';
+import { KaAiSettingsModal } from '@/components/ka-ai/KaAiSettingsModal';
 
 const THREADS_KEY = 'kai_ai_everyday_threads_v1';
 const THEME_KEY = 'kai_ai_everyday_theme_v1';
+const FILE_ACCEPT = 'image/*,.pdf,.docx,.csv,.xlsx,.xls,.txt';
 
 const MODE_HEADINGS: Record<EverydayMode, string> = {
   ask: 'What can I help with?',
   study: 'Ask any school or exam doubt',
-  photo: 'Understand any photo or paper',
+  photo: 'Upload any photo or file',
   write: 'Write a clean letter or message',
 };
 
@@ -47,12 +54,21 @@ const QUICK_ROWS: Array<{
   label: string;
   mode: EverydayMode;
   openPhoto?: boolean;
+  openImage?: boolean;
   prompt: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   {
+    id: 'image',
+    label: 'Create an image or sticker',
+    mode: 'ask',
+    openImage: true,
+    prompt: '',
+    icon: ImageIcon,
+  },
+  {
     id: 'photo',
-    label: 'Explain a photo, bill or paper',
+    label: 'Explain a photo, PDF, Word or Excel file',
     mode: 'photo',
     openPhoto: true,
     prompt: '',
@@ -92,16 +108,28 @@ export default function KaiAiPage() {
   const [messages, setMessages] = useState<EverydayThread['messages']>([]);
 
   const [input, setInput] = useState('');
+  const [imageMode, setImageMode] = useState(false);
   const [attachments, setAttachments] = useState<EverydayAttachment[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [listening, setListening] = useState(false);
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [reportedIdx, setReportedIdx] = useState<Record<number, boolean>>({});
+  const [editingMsgIdx, setEditingMsgIdx] = useState<number | null>(null);
+  const [editDraft, setEditDraft] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+
+  // Quota, Upgrade Modal & Settings/Memory Modal states
+  const [pointsUsed, setPointsUsed] = useState(0);
+  const [dailyLimit, setDailyLimit] = useState(60);
+  const [quotaModalOpen, setQuotaModalOpen] = useState(false);
+  const [quotaReason, setQuotaReason] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const recognitionRef = useRef<any>(null);
 
@@ -119,6 +147,7 @@ export default function KaiAiPage() {
     } catch {}
   }, []);
 
+  // Load cloud-synced threads & daily usage on sign-in (with localStorage cache)
   useEffect(() => {
     if (!user?.id) {
       setThreads([]);
@@ -126,15 +155,42 @@ export default function KaiAiPage() {
       setMessages([]);
       return;
     }
+
+    let localCached: EverydayThread[] = [];
     try {
       const raw = localStorage.getItem(threadsStorageKey);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) setThreads(parsed);
-      } else {
-        setThreads([]);
+        if (Array.isArray(parsed)) {
+          localCached = parsed;
+          setThreads(parsed);
+        }
       }
     } catch {}
+
+    fetch('/api/kai-ai/threads')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return;
+        if (typeof data.usage?.pointsUsed === 'number') setPointsUsed(data.usage.pointsUsed);
+        if (typeof data.usage?.dailyLimit === 'number') setDailyLimit(data.usage.dailyLimit);
+        if (Array.isArray(data.threads) && data.threads.length > 0) {
+          setThreads(data.threads);
+          try {
+            localStorage.setItem(threadsStorageKey, JSON.stringify(data.threads.slice(0, 30)));
+          } catch {}
+        } else if (localCached.length > 0) {
+          // One-time backfill of local threads up to cloud
+          localCached.slice(0, 10).forEach((t) => {
+            void fetch('/api/kai-ai/threads', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(t),
+            }).catch(() => {});
+          });
+        }
+      })
+      .catch(() => {});
   }, [user?.id, threadsStorageKey]);
 
   const toggleTheme = () => {
@@ -153,11 +209,19 @@ export default function KaiAiPage() {
     }
   }, [messages.length, messages[messages.length - 1]?.content, streaming]);
 
-  const persistThreads = (next: EverydayThread[]) => {
+  const saveThreadsLocal = (next: EverydayThread[]) => {
     setThreads(next);
     try {
       localStorage.setItem(threadsStorageKey, JSON.stringify(next.slice(0, 30)));
     } catch {}
+  };
+
+  const syncThreadToCloud = (thread: EverydayThread) => {
+    void fetch('/api/kai-ai/threads', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(thread),
+    }).catch(() => {});
   };
 
   const stopSpeaking = () => {
@@ -233,7 +297,7 @@ export default function KaiAiPage() {
       });
       const idx = dataUrl.indexOf(',');
       const base64 = idx >= 0 ? dataUrl.slice(idx + 1) : dataUrl;
-      const mimeType = f.type || 'image/jpeg';
+      const mimeType = f.type || 'application/octet-stream';
       picked.push({
         name: f.name,
         mimeType,
@@ -252,6 +316,73 @@ export default function KaiAiPage() {
     if (cameraRef.current) cameraRef.current.value = '';
   };
 
+  const handleGenerateImage = async (promptText: string, baseHistory: EverydayThread['messages']) => {
+    const threadId = activeThreadId || `kai-${Date.now()}`;
+    if (!activeThreadId) setActiveThreadId(threadId);
+    const existingThread = threads.find((t) => t.id === threadId);
+    const safeTitleBase = promptText.replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim();
+    const threadTitle =
+      existingThread?.title || safeTitleBase.slice(0, 42) + (safeTitleBase.length > 42 ? '...' : '');
+
+    const userMsg: EverydayThread['messages'][number] = { role: 'user', content: promptText };
+    setMessages([...baseHistory, userMsg, { role: 'assistant', content: '' }]);
+    setStreaming(true);
+
+    try {
+      const res = await fetch('/api/kai-ai/image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: promptText }),
+      });
+
+      const data = await res.json().catch(() => null);
+      if (typeof data?.pointsUsed === 'number') setPointsUsed(data.pointsUsed);
+      if (typeof data?.dailyLimit === 'number') setDailyLimit(data.dailyLimit);
+
+      if (!res.ok) {
+        setMessages(baseHistory);
+        if (res.status === 401) {
+          await signOut();
+          return;
+        }
+        if (res.status === 429 && (data?.code === 'QUOTA_EXCEEDED' || data?.code === 'IMAGE_LIMIT')) {
+          setQuotaReason(data.code);
+          setQuotaModalOpen(true);
+          return;
+        }
+        setErrorMsg(data?.error || 'Could not create that image right now.');
+        return;
+      }
+
+      const finalMsgs: EverydayThread['messages'] = [
+        ...baseHistory,
+        userMsg,
+        {
+          role: 'assistant',
+          content: data.caption || 'Here is your generated image:',
+          imageDataUrl: data.imageDataUrl,
+        },
+      ];
+      setMessages(finalMsgs);
+
+      const savedThread: EverydayThread = {
+        id: threadId,
+        title: threadTitle,
+        mode: 'ask',
+        pinned: existingThread?.pinned,
+        messages: finalMsgs,
+        updatedAt: new Date().toISOString(),
+      };
+      saveThreadsLocal([savedThread, ...threads.filter((t) => t.id !== threadId)]);
+      syncThreadToCloud(savedThread);
+    } catch {
+      setErrorMsg('Network error while generating image.');
+      setMessages(baseHistory);
+    } finally {
+      setStreaming(false);
+    }
+  };
+
   const sendMessage = async (
     customText?: string,
     overrideMode?: EverydayMode,
@@ -266,22 +397,31 @@ export default function KaiAiPage() {
     const usedAttachments = shouldAttach ? attachments : [];
     if ((!text && usedAttachments.length === 0) || streaming) return;
 
+    const baseHistory = historyOverride ?? messages;
+    const wantsImage = imageMode && usedAttachments.length === 0;
+
     if (shouldAttach) {
       setInput('');
       setAttachments([]);
+      setImageMode(false);
     }
     setErrorMsg('');
+    setEditingMsgIdx(null);
     stopSpeaking();
 
-    const baseHistory = historyOverride ?? messages;
-    const promptDisplay = text || `Explain uploaded photo/file: ${usedAttachments.map((a) => a.name).join(', ')}`;
+    if (wantsImage) {
+      await handleGenerateImage(text, baseHistory);
+      return;
+    }
+
+    const promptDisplay = text || `Explain uploaded file: ${usedAttachments.map((a) => a.name).join(', ')}`;
     const safeTitleBase =
-      promptDisplay.replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim() || 'Photo chat';
+      promptDisplay.replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim() || 'New chat';
     const threadId = activeThreadId || `kai-${Date.now()}`;
     if (!activeThreadId) setActiveThreadId(threadId);
+    const existingThread = threads.find((t) => t.id === threadId);
     const threadTitle =
-      threads.find((t) => t.id === threadId)?.title ||
-      safeTitleBase.slice(0, 42) + (safeTitleBase.length > 42 ? '...' : '');
+      existingThread?.title || safeTitleBase.slice(0, 42) + (safeTitleBase.length > 42 ? '...' : '');
 
     const userMsg: EverydayThread['messages'][number] = {
       role: 'user',
@@ -304,7 +444,7 @@ export default function KaiAiPage() {
           mode: usedMode,
           lang: 'auto',
           userMessage: promptDisplay,
-          messages: baseHistory,
+          messages: baseHistory.map(({ role, content }) => ({ role, content })),
           attachments: usedAttachments.map(({ name, mimeType, base64 }) => ({
             name,
             mimeType,
@@ -316,13 +456,20 @@ export default function KaiAiPage() {
 
       if (!res.ok || !res.body) {
         const err = await res.json().catch(() => null);
+        if (typeof err?.pointsUsed === 'number') setPointsUsed(err.pointsUsed);
+        if (typeof err?.dailyLimit === 'number') setDailyLimit(err.dailyLimit);
+
+        setMessages(baseHistory);
         if (res.status === 401) {
-          setMessages(baseHistory);
           await signOut();
           return;
         }
+        if (res.status === 429 && err?.code === 'QUOTA_EXCEEDED') {
+          setQuotaReason('QUOTA_EXCEEDED');
+          setQuotaModalOpen(true);
+          return;
+        }
         setErrorMsg(err?.error || 'KAI AI could not respond right now.');
-        setMessages(baseHistory);
         return;
       }
 
@@ -351,6 +498,8 @@ export default function KaiAiPage() {
           if (!dataStr) continue;
           try {
             const p = JSON.parse(dataStr);
+            if (typeof p.pointsUsed === 'number') setPointsUsed(p.pointsUsed);
+            if (typeof p.dailyLimit === 'number') setDailyLimit(p.dailyLimit);
             if (evt === 'meta' && p.cached) cached = true;
             if (evt === 'delta' && p.text) {
               reply += p.text;
@@ -385,10 +534,12 @@ export default function KaiAiPage() {
         id: threadId,
         title: threadTitle,
         mode: usedMode,
+        pinned: existingThread?.pinned,
         messages: finalMsgs,
         updatedAt: new Date().toISOString(),
       };
-      persistThreads([savedThread, ...threads.filter((t) => t.id !== threadId)]);
+      saveThreadsLocal([savedThread, ...threads.filter((t) => t.id !== threadId)]);
+      syncThreadToCloud(savedThread);
     } catch (e: any) {
       if (e?.name !== 'AbortError') {
         setErrorMsg('Network issue — please check your internet and try again.');
@@ -413,7 +564,23 @@ export default function KaiAiPage() {
     setMessages([]);
     setInput('');
     setAttachments([]);
+    setImageMode(false);
+    setEditingMsgIdx(null);
+    setReportedIdx({});
     setErrorMsg('');
+  };
+
+  const handleReportMessage = async (idx: number, content: string) => {
+    setReportedIdx((p) => ({ ...p, [idx]: true }));
+    await fetch('/api/kai-ai/report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        threadId: activeThreadId,
+        messageContent: content,
+        reason: 'user_flagged_response',
+      }),
+    }).catch(() => {});
   };
 
   const renderComposer = () => (
@@ -431,15 +598,26 @@ export default function KaiAiPage() {
             : 'bg-[#1E1E22] border-white/[0.1] focus-within:border-white/25'
         }`}
       >
-        {attachments.length > 0 && (
+        {(attachments.length > 0 || imageMode) && (
           <div className="flex flex-wrap gap-1.5 px-2.5 pt-1.5 pb-1">
+            {imageMode && (
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${
+                  isLight ? 'bg-zinc-900 border-zinc-900 text-white' : 'bg-white border-white text-zinc-950'
+                }`}
+              >
+                <ImageIcon className="w-3 h-3" />
+                <span>Create Image</span>
+                <button type="button" onClick={() => setImageMode(false)} className="cursor-pointer">
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
             {attachments.map((att, i) => (
               <span
                 key={`${att.name}-${i}`}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border ${
-                  isLight
-                    ? 'bg-white border-zinc-200 text-zinc-800'
-                    : 'bg-white/[0.08] border-white/15 text-zinc-100'
+                  isLight ? 'bg-white border-zinc-200 text-zinc-800' : 'bg-white/[0.08] border-white/15 text-zinc-100'
                 }`}
               >
                 <FileText className="w-3 h-3" />
@@ -460,8 +638,8 @@ export default function KaiAiPage() {
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            title="Add photo, paper, or PDF"
-            aria-label="Add photo, paper, or PDF"
+            title="Add photo, PDF, Word, Excel, or CSV"
+            aria-label="Add photo or document"
             className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
               isLight
                 ? 'text-zinc-600 hover:bg-zinc-200/80 hover:text-zinc-950'
@@ -472,6 +650,7 @@ export default function KaiAiPage() {
           </button>
 
           <textarea
+            ref={inputRef}
             rows={1}
             value={input}
             onChange={(e) => {
@@ -485,7 +664,7 @@ export default function KaiAiPage() {
                 sendMessage();
               }
             }}
-            placeholder="Ask KAI AI"
+            placeholder={imageMode ? 'Describe the image to create...' : 'Ask KAI AI'}
             className={`flex-1 bg-transparent py-2 text-[15.5px] focus:outline-none resize-none max-h-36 leading-relaxed ${
               isLight ? 'text-zinc-900 placeholder:text-zinc-500' : 'text-zinc-100 placeholder:text-zinc-400'
             }`}
@@ -550,7 +729,11 @@ export default function KaiAiPage() {
             type="button"
             onClick={() => {
               if (item.openPhoto) {
+                setImageMode(false);
                 setMode('photo');
+              } else if (item.openImage) {
+                setImageMode(true);
+                inputRef.current?.focus();
               } else {
                 sendMessage(item.prompt, item.mode);
               }
@@ -624,6 +807,7 @@ export default function KaiAiPage() {
           onSelectMode={(m) => {
             setActiveThreadId(null);
             setMessages([]);
+            setImageMode(false);
             setMode(m);
             setErrorMsg('');
           }}
@@ -633,12 +817,36 @@ export default function KaiAiPage() {
             setActiveThreadId(t.id);
             setMode(t.mode);
             setMessages(t.messages);
+            setImageMode(false);
+            setEditingMsgIdx(null);
+            setReportedIdx({});
+          }}
+          onRenameThread={(id, nextTitle) => {
+            const next = threads.map((t) => (t.id === id ? { ...t, title: nextTitle } : t));
+            saveThreadsLocal(next);
+            void fetch('/api/kai-ai/threads', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id, title: nextTitle }),
+            }).catch(() => {});
+          }}
+          onTogglePinThread={(id) => {
+            const target = threads.find((t) => t.id === id);
+            const nextPinned = !target?.pinned;
+            const next = threads.map((t) => (t.id === id ? { ...t, pinned: nextPinned } : t));
+            saveThreadsLocal(next);
+            void fetch('/api/kai-ai/threads', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id, pinned: nextPinned }),
+            }).catch(() => {});
           }}
           onDeleteThread={(id) => {
-            const next = threads.filter((x) => x.id !== id);
-            persistThreads(next);
+            saveThreadsLocal(threads.filter((x) => x.id !== id));
             if (activeThreadId === id) handleNewChat();
+            void fetch(`/api/kai-ai/threads?id=${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
           }}
+          onOpenSettings={() => setSettingsOpen(true)}
           onCloseSidebar={() => setSidebarOpen(false)}
           onSignOut={() => {
             handleStop();
@@ -649,7 +857,6 @@ export default function KaiAiPage() {
       )}
 
       <div className="flex-1 flex flex-col min-w-0 h-full">
-        {/* Minimal ChatGPT-style Header */}
         <header
           style={
             isLight
@@ -680,11 +887,7 @@ export default function KaiAiPage() {
             </button>
 
             <Link href="/ka-ai" className="inline-flex items-center gap-2 px-1">
-              <span
-                className={`inline-flex items-center justify-center rounded-lg px-1.5 py-1 ${
-                  isLight ? 'bg-zinc-900' : ''
-                }`}
-              >
+              <span className={`inline-flex items-center justify-center rounded-lg px-1.5 py-1 ${isLight ? 'bg-zinc-900' : ''}`}>
                 <KaBrandEmblem size="sm" />
               </span>
               <span className="font-semibold text-[15px] tracking-tight">KAI AI</span>
@@ -722,15 +925,7 @@ export default function KaiAiPage() {
           </div>
         </header>
 
-        {/* Shared Hidden File & Camera Inputs */}
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*,.pdf"
-          multiple
-          className="hidden"
-          onChange={handleFilePick}
-        />
+        <input ref={fileRef} type="file" accept={FILE_ACCEPT} multiple className="hidden" onChange={handleFilePick} />
         <input
           ref={cameraRef}
           type="file"
@@ -740,7 +935,6 @@ export default function KaiAiPage() {
           onChange={handleFilePick}
         />
 
-        {/* Main Content */}
         {messages.length === 0 ? (
           mode === 'photo' ? (
             <div className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 pb-8 overflow-y-auto">
@@ -770,7 +964,6 @@ export default function KaiAiPage() {
             </div>
           ) : (
             <div className="flex-1 flex flex-col px-4 sm:px-6 overflow-y-auto">
-              {/* Desktop */}
               <div className="hidden sm:flex flex-1 flex-col items-center justify-center pb-12">
                 <div className="w-full max-w-[700px] space-y-5">
                   <div className="text-center space-y-1.5">
@@ -778,7 +971,7 @@ export default function KaiAiPage() {
                       {MODE_HEADINGS[mode]}
                     </h1>
                     <p className={`text-[14px] ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
-                      Type or speak in English, Hindi, or Hinglish
+                      Type, speak, paste a link, or upload a file in English, Hindi, or Hinglish
                     </p>
                   </div>
 
@@ -787,7 +980,6 @@ export default function KaiAiPage() {
                 </div>
               </div>
 
-              {/* Mobile */}
               <div className="flex sm:hidden flex-1 flex-col justify-between pt-4 pb-[max(14px,env(safe-area-inset-bottom))]">
                 <div className="flex-1 flex flex-col items-center justify-center text-center px-4">
                   <h1 className="text-[24px] font-semibold tracking-tight leading-snug">
@@ -807,32 +999,86 @@ export default function KaiAiPage() {
             <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 sm:px-6 py-4">
               <div className="max-w-[700px] mx-auto space-y-6 pb-8">
                 {messages.map((msg, idx) => (
-                  <div
-                    key={idx}
-                    className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
-                  >
+                  <div key={idx} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
                     {msg.role === 'user' ? (
-                      <div
-                        className={`max-w-[84%] rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed space-y-1.5 ${
-                          isLight ? 'bg-zinc-100 text-zinc-900' : 'bg-[#27272A] text-zinc-100'
-                        }`}
-                      >
-                        {msg.attachmentNames && msg.attachmentNames.length > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            {msg.attachmentNames.map((n) => (
-                              <span
-                                key={n}
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono ${
-                                  isLight ? 'bg-zinc-200/80 text-zinc-700' : 'bg-black/30 text-zinc-200'
+                      <div className="max-w-[84%] space-y-1 flex flex-col items-end group">
+                        {editingMsgIdx === idx ? (
+                          <div
+                            className={`w-full min-w-[260px] rounded-2xl border p-3 space-y-2 ${
+                              isLight ? 'bg-zinc-50 border-zinc-300' : 'bg-zinc-900 border-white/15'
+                            }`}
+                          >
+                            <textarea
+                              rows={3}
+                              value={editDraft}
+                              onChange={(e) => setEditDraft(e.target.value)}
+                              className={`w-full bg-transparent text-[14.5px] focus:outline-none resize-none ${
+                                isLight ? 'text-zinc-900' : 'text-white'
+                              }`}
+                            />
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setEditingMsgIdx(null)}
+                                className="px-3 py-1 rounded-full text-xs text-zinc-500 hover:text-zinc-900 cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!editDraft.trim()) return;
+                                  void sendMessage(editDraft.trim(), mode, messages.slice(0, idx));
+                                }}
+                                className={`px-3.5 py-1 rounded-full text-xs font-medium cursor-pointer ${
+                                  isLight ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-950'
                                 }`}
                               >
-                                <FileText className="w-3 h-3" />
-                                <span>{n}</span>
-                              </span>
-                            ))}
+                                Save &amp; Send
+                              </button>
+                            </div>
                           </div>
+                        ) : (
+                          <>
+                            <div
+                              className={`rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed space-y-1.5 ${
+                                isLight ? 'bg-zinc-100 text-zinc-900' : 'bg-[#27272A] text-zinc-100'
+                              }`}
+                            >
+                              {msg.attachmentNames && msg.attachmentNames.length > 0 && (
+                                <div className="flex flex-wrap gap-1">
+                                  {msg.attachmentNames.map((n) => (
+                                    <span
+                                      key={n}
+                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono ${
+                                        isLight ? 'bg-zinc-200/80 text-zinc-700' : 'bg-black/30 text-zinc-200'
+                                      }`}
+                                    >
+                                      <FileText className="w-3 h-3" />
+                                      <span>{n}</span>
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                              <div className="whitespace-pre-wrap">{msg.content}</div>
+                            </div>
+                            {!streaming && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingMsgIdx(idx);
+                                  setEditDraft(msg.content);
+                                }}
+                                title="Edit message"
+                                aria-label="Edit message"
+                                className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 text-[11px] text-zinc-400 hover:text-zinc-200 inline-flex items-center gap-1 px-1 transition-opacity cursor-pointer"
+                              >
+                                <Pencil className="w-3 h-3" />
+                                <span>Edit</span>
+                              </button>
+                            )}
+                          </>
                         )}
-                        <div className="whitespace-pre-wrap">{msg.content}</div>
                       </div>
                     ) : (
                       <div className="w-full flex items-start gap-3">
@@ -845,14 +1091,40 @@ export default function KaiAiPage() {
                         </div>
 
                         <div className="flex-1 min-w-0 space-y-2.5">
+                          {msg.imageDataUrl && (
+                            <div className="space-y-2">
+                              <img
+                                src={msg.imageDataUrl}
+                                alt="Generated by KAI AI"
+                                className={`max-w-full sm:max-w-[380px] rounded-2xl border ${
+                                  isLight ? 'border-zinc-200' : 'border-white/10'
+                                }`}
+                              />
+                              <div>
+                                <a
+                                  href={msg.imageDataUrl}
+                                  download={`kai-ai-image-${idx}.png`}
+                                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border transition-colors ${
+                                    isLight
+                                      ? 'bg-zinc-50 hover:bg-zinc-100 border-zinc-200 text-zinc-800'
+                                      : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-zinc-200'
+                                  }`}
+                                >
+                                  <Download className="w-3.5 h-3.5" />
+                                  <span>Download Image</span>
+                                </a>
+                              </div>
+                            </div>
+                          )}
+
                           {msg.content ? (
                             <KaAiEverydayMarkdown content={msg.content} isLight={isLight} />
-                          ) : (
+                          ) : !msg.imageDataUrl ? (
                             <div className="flex items-center gap-2 text-xs text-zinc-400 py-1">
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />
                               <span>Thinking...</span>
                             </div>
-                          )}
+                          ) : null}
 
                           {msg.sources && msg.sources.length > 0 && (
                             <div className="flex flex-wrap gap-1.5 pt-1">
@@ -916,9 +1188,7 @@ export default function KaiAiPage() {
                               </button>
 
                               <a
-                                href={`https://wa.me/?text=${encodeURIComponent(
-                                  `${msg.content}\n\n— KAI AI`
-                                )}`}
+                                href={`https://wa.me/?text=${encodeURIComponent(`${msg.content}\n\n— KAI AI`)}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 hover:text-emerald-600 transition-colors"
@@ -933,7 +1203,7 @@ export default function KaiAiPage() {
                                   onClick={() => {
                                     const prevUser = messages[idx - 1];
                                     if (prevUser?.role === 'user') {
-                                      sendMessage(prevUser.content, mode, messages.slice(0, idx - 1));
+                                      void sendMessage(prevUser.content, mode, messages.slice(0, idx - 1));
                                     }
                                   }}
                                   className={`inline-flex items-center gap-1 cursor-pointer transition-colors ${
@@ -944,6 +1214,21 @@ export default function KaiAiPage() {
                                   <span>Retry</span>
                                 </button>
                               )}
+
+                              <button
+                                type="button"
+                                onClick={() => void handleReportMessage(idx, msg.content)}
+                                className={`inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                                  reportedIdx[idx]
+                                    ? 'text-amber-500'
+                                    : isLight
+                                      ? 'hover:text-zinc-900'
+                                      : 'hover:text-zinc-100'
+                                }`}
+                              >
+                                <Flag className="w-3 h-3" />
+                                <span>{reportedIdx[idx] ? 'Reported' : 'Report'}</span>
+                              </button>
                             </div>
                           )}
 
@@ -956,7 +1241,7 @@ export default function KaiAiPage() {
                                   <button
                                     key={f}
                                     type="button"
-                                    onClick={() => sendMessage(f)}
+                                    onClick={() => void sendMessage(f)}
                                     className={`px-3 py-1.5 rounded-full text-[12.5px] border transition-colors cursor-pointer ${
                                       isLight
                                         ? 'bg-white hover:bg-zinc-100 border-zinc-200 text-zinc-700'
@@ -987,6 +1272,28 @@ export default function KaiAiPage() {
           </>
         )}
       </div>
+
+      <KaAiQuotaModal
+        open={quotaModalOpen}
+        isLight={isLight}
+        pointsUsed={pointsUsed}
+        dailyLimit={dailyLimit}
+        reason={quotaReason}
+        onClose={() => setQuotaModalOpen(false)}
+      />
+
+      <KaAiSettingsModal
+        open={settingsOpen}
+        isLight={isLight}
+        pointsUsed={pointsUsed}
+        dailyLimit={dailyLimit}
+        onClose={() => setSettingsOpen(false)}
+        onAccountDeleted={() => {
+          setSettingsOpen(false);
+          handleNewChat();
+          void signOut();
+        }}
+      />
     </div>
   );
 }
