@@ -4,23 +4,21 @@ import React, { useEffect, useState } from 'react';
 import {
   Bot,
   ChevronRight,
-  Clock,
+  Code2,
   Flame,
   History,
-  Play,
   ShieldAlert,
-  Sparkles,
   Swords,
   Terminal,
   Trophy,
   UserPlus,
-  Users,
   Zap,
 } from 'lucide-react';
 import { useArenaEngine } from './useArenaEngine';
 import { ArenaIdentitySetupModal } from './ArenaIdentitySetupModal';
 import { ArenaWarRoomModals, type WarRoomModalType } from './ArenaWarRoomModals';
 import { CodeStrikeInteractiveBoard } from './CodeStrikeInteractiveBoard';
+import { ArenaDailyPuzzleCard, ModeVisualMiniBoard } from './ArenaModeMiniBoards';
 import { type InvitedFriendStage } from './ArenaRightFriendsWing';
 import { PROVING_GROUNDS_AVATARS, type CombatModeId } from './arenaTypes';
 
@@ -39,58 +37,46 @@ const MODE_CARDS: Array<{
   id: CombatModeId;
   title: string;
   subtitle: string;
-  tag: string;
   cta: string;
-  accent: string;
-  codeSnippet: string[];
+  hoverBorder: string;
+  ctaHover: string;
+  iconColor: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   {
     id: 'blitz',
     title: '1V1 CODE DUEL',
-    subtitle: 'Head-to-Head 1v1 Coding · Fastest AC wins',
-    tag: '1v1 RANKED',
+    subtitle: 'Head-to-Head · Fastest AC wins',
     cta: 'Play 1v1 Duel',
-    accent: 'from-cyan-500/20 via-slate-900 to-[#0b0e14] border-cyan-400/25',
-    codeSnippet: [
-      'def strike(nums, target):',
-      '  seen = {}',
-      '  for i, x in enumerate(nums):',
-      '    if target - x in seen:',
-      '      return [seen[target-x], i]',
-    ],
+    hoverBorder:
+      'hover:border-cyan-400/70 hover:shadow-[0_16px_42px_rgba(0,0,0,0.55),0_0_36px_rgba(34,211,238,0.24)]',
+    ctaHover:
+      'group-hover:from-cyan-400 group-hover:to-emerald-400 group-hover:text-slate-950 group-hover:border-cyan-300',
+    iconColor: 'text-cyan-400',
     icon: Zap,
   },
   {
     id: 'bug_hunt',
     title: 'CYBER SABOTAGE',
-    subtitle: 'Hack Rival Screen · EMP & Firewall spells',
-    tag: 'TACTICAL',
+    subtitle: 'Tactical Duel · EMP & Shield spells',
     cta: 'Play Sabotage',
-    accent: 'from-rose-500/20 via-slate-900 to-[#0b0e14] border-rose-400/25',
-    codeSnippet: [
-      '// EMP pulse: 8s blackout',
-      'if (testsPassed >= 2) {',
-      '  triggerEMP(rivalSocket);',
-      '  lockAutocomplete(8000);',
-      '}',
-    ],
+    hoverBorder:
+      'hover:border-rose-400/70 hover:shadow-[0_16px_42px_rgba(0,0,0,0.55),0_0_36px_rgba(244,63,94,0.24)]',
+    ctaHover:
+      'group-hover:from-rose-500 group-hover:to-violet-500 group-hover:text-white group-hover:border-rose-300',
+    iconColor: 'text-rose-400',
     icon: ShieldAlert,
   },
   {
     id: 'web_clash',
     title: 'ENERGY CLASH',
-    subtitle: 'Tug-of-War Beam · Shatter rival core',
-    tag: 'OVERDRIVE',
+    subtitle: 'Tug-of-War Beam · +24 ELO Clash',
     cta: 'Play Energy Clash',
-    accent: 'from-amber-500/20 via-slate-900 to-[#0b0e14] border-amber-400/25',
-    codeSnippet: [
-      'core.charge += passRate * 25;',
-      'if (core.charge >= 100) {',
-      '  emitOverdriveVictory();',
-      '  awardElo(+24);',
-      '}',
-    ],
+    hoverBorder:
+      'hover:border-amber-400/70 hover:shadow-[0_16px_42px_rgba(0,0,0,0.55),0_0_36px_rgba(251,191,36,0.24)]',
+    ctaHover:
+      'group-hover:from-amber-400 group-hover:to-yellow-400 group-hover:text-slate-950 group-hover:border-amber-200',
+    iconColor: 'text-amber-400',
     icon: Swords,
   },
 ];
@@ -101,21 +87,13 @@ const TIME_OPTIONS = [
   { label: '3 min', secs: 180 },
 ];
 
-const LANG_OPTIONS = [
-  { id: 'python', label: 'Python' },
-  { id: 'cpp', label: 'C++' },
-  { id: 'java', label: 'Java' },
-  { id: 'fullstack', label: 'Web' },
-] as const;
-
 /**
- * Chess.com-inspired KΛ ARENA Command Hub in Kollabrix's dark-obsidian theme:
- * - Left Sidebar: KΛ ARENA brand, Play, Challenges, Leaderboard, History, User Profile
- * - Top User Strip: Avatar + Callsign + ELO + Day Streak
- * - Main 4-Col Card: Play Online controls + CODE STRIKE / CYBER SABOTAGE / ENERGY CLASH cards
- * - Bottom Grid: Match History + Daily Coding Puzzle
+ * KΛ ARENA Command Hub:
+ * - Layered Midnight-Slate (#090D16 -> #111827 -> #182235) + top-edge sheen + ambient glow
+ * - High-contrast Visual Coding Mini-Boards + Playable Daily Code Puzzle Card
+ * - Chunky 3D tactile buttons with solid colorful icon badges
  */
-export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
+export function ArenaLobby({ engine }: ArenaLobbyProps) {
   const [activeModal, setActiveModal] = useState<WarRoomModalType>(null);
   const [showIdentityModal, setShowIdentityModal] = useState(false);
   const [activeBoardMode, setActiveBoardMode] = useState<CombatModeId | null>(null);
@@ -134,7 +112,12 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
 
   const launchMode = (modeId: CombatModeId) => {
     engine.setCombatMode(modeId);
-    if (engine.teamSize === '1v1' || modeId === 'blitz' || modeId === 'bug_hunt' || modeId === 'web_clash') {
+    if (
+      engine.teamSize === '1v1' ||
+      modeId === 'blitz' ||
+      modeId === 'bug_hunt' ||
+      modeId === 'web_clash'
+    ) {
       setActiveBoardMode(modeId);
       return;
     }
@@ -166,10 +149,14 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
   }
 
   return (
-    <div className="min-h-screen w-full bg-[#07090d] text-zinc-100 flex flex-col lg:flex-row">
-      {/* LEFT SIDEBAR (Chess.com style, Kollabrix obsidian theme — no promo banners) */}
-      <aside className="w-full lg:w-56 shrink-0 bg-[#0b0e14] border-b lg:border-b-0 lg:border-r border-white/10 flex lg:flex-col justify-between px-4 py-3 lg:p-4 gap-3">
-        <div className="flex lg:flex-col items-center lg:items-stretch gap-3 lg:gap-5 w-full">
+    <div className="relative min-h-screen w-full bg-[#090D16] text-zinc-100 flex flex-col lg:flex-row overflow-x-hidden">
+      {/* Subtle Ambient Midnight Aurora */}
+      <div className="pointer-events-none fixed -top-32 left-1/3 w-[620px] h-[320px] rounded-full bg-emerald-500/[0.08] blur-[120px]" />
+      <div className="pointer-events-none fixed top-24 right-12 w-[460px] h-[280px] rounded-full bg-cyan-500/[0.08] blur-[120px]" />
+
+      {/* LEFT SIDEBAR: Elevated Midnight-Slate */}
+      <aside className="relative z-10 w-full lg:w-60 shrink-0 bg-[#0D1320] border-b lg:border-b-0 lg:border-r border-white/12 flex lg:flex-col justify-between px-4 py-3 lg:p-4 gap-3">
+        <div className="flex lg:flex-col items-center lg:items-stretch gap-3 lg:gap-6 w-full">
           {/* Brand: KΛ ARENA */}
           <button
             type="button"
@@ -177,58 +164,71 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
             title="Return to Kollabrix Home"
             className="flex items-center gap-2.5 text-left group cursor-pointer shrink-0"
           >
-            <div className="w-9 h-9 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center">
-              <svg viewBox="0 0 28 28" className="w-5 h-5 text-white" fill="none">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400/25 via-cyan-500/20 to-[#182235] border border-emerald-400/40 flex items-center justify-center shadow-[0_0_20px_rgba(16,185,129,0.2)]">
+              <svg viewBox="0 0 28 28" className="w-5 h-5 text-emerald-300" fill="none">
                 <path d="M14 2L25 25H19.4L14 13.2L8.6 25H3L14 2Z" fill="currentColor" />
               </svg>
             </div>
-            <span
-              className="text-xl font-black tracking-tight text-white group-hover:text-emerald-300 transition-colors"
-              style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
-            >
-              KΛ ARENA
-            </span>
+            <div>
+              <span
+                className="block text-xl font-black tracking-tight text-white group-hover:text-emerald-300 transition-colors leading-none"
+                style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+              >
+                KΛ ARENA
+              </span>
+              <span className="hidden lg:block text-[10px] font-bold uppercase tracking-widest text-cyan-300/80 mt-0.5">
+                Coding Battles
+              </span>
+            </div>
           </button>
 
-          {/* Primary Nav */}
-          <nav className="flex lg:flex-col gap-1.5 overflow-x-auto">
+          {/* Primary Nav with Colorful Solid Icon Badges */}
+          <nav className="flex lg:flex-col gap-2 overflow-x-auto">
             <button
               type="button"
               onClick={() => setActiveModal(null)}
-              className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[15px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-[15px] font-bold transition-all cursor-pointer whitespace-nowrap ${
                 activeModal === null
-                  ? 'bg-white/10 text-white border border-white/15'
-                  : 'text-zinc-300 hover:text-white hover:bg-white/5'
+                  ? 'bg-[#1A2438] text-white border border-white/15 border-t-white/25 shadow-[0_3px_0_#090D16]'
+                  : 'text-slate-300 hover:text-white hover:bg-[#141C2E]'
               }`}
             >
-              <Swords className="w-4.5 h-4.5 text-emerald-400 shrink-0" />
+              <span className="w-7 h-7 rounded-lg bg-emerald-500/20 border border-emerald-400/35 flex items-center justify-center shrink-0">
+                <Swords className="w-4 h-4 text-emerald-300" />
+              </span>
               <span>Play</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveModal('challenges')}
-              className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[15px] font-bold text-zinc-300 hover:text-white hover:bg-white/5 transition-colors cursor-pointer whitespace-nowrap"
+              className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-[15px] font-bold text-slate-300 hover:text-white hover:bg-[#141C2E] transition-all cursor-pointer whitespace-nowrap"
             >
-              <Terminal className="w-4.5 h-4.5 text-amber-400 shrink-0" />
+              <span className="w-7 h-7 rounded-lg bg-amber-500/20 border border-amber-400/35 flex items-center justify-center shrink-0">
+                <Terminal className="w-4 h-4 text-amber-300" />
+              </span>
               <span>Challenges</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveModal('leaderboard')}
-              className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[15px] font-bold text-zinc-300 hover:text-white hover:bg-white/5 transition-colors cursor-pointer whitespace-nowrap"
+              className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-[15px] font-bold text-slate-300 hover:text-white hover:bg-[#141C2E] transition-all cursor-pointer whitespace-nowrap"
             >
-              <Trophy className="w-4.5 h-4.5 text-cyan-400 shrink-0" />
+              <span className="w-7 h-7 rounded-lg bg-cyan-500/20 border border-cyan-400/35 flex items-center justify-center shrink-0">
+                <Trophy className="w-4 h-4 text-cyan-300" />
+              </span>
               <span>Leaderboard</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveModal('history')}
-              className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[15px] font-bold text-zinc-300 hover:text-white hover:bg-white/5 transition-colors cursor-pointer whitespace-nowrap"
+              className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-[15px] font-bold text-slate-300 hover:text-white hover:bg-[#141C2E] transition-all cursor-pointer whitespace-nowrap"
             >
-              <History className="w-4.5 h-4.5 text-violet-400 shrink-0" />
+              <span className="w-7 h-7 rounded-lg bg-violet-500/20 border border-violet-400/35 flex items-center justify-center shrink-0">
+                <History className="w-4 h-4 text-violet-300" />
+              </span>
               <span>History</span>
             </button>
           </nav>
@@ -238,16 +238,16 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
         <button
           type="button"
           onClick={() => setShowIdentityModal(true)}
-          className="hidden lg:flex items-center gap-2.5 p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition-colors cursor-pointer text-left"
+          className="hidden lg:flex items-center gap-2.5 p-2.5 rounded-xl bg-[#151E30] hover:bg-[#1B273D] border border-white/12 border-t-white/20 shadow-[0_3px_0_#080B12] transition-all cursor-pointer text-left"
         >
           <img
             src={avatarUrl}
             alt={ownName}
-            className="w-8 h-8 rounded-lg object-cover border border-white/15 shrink-0"
+            className="w-9 h-9 rounded-lg object-cover border border-cyan-400/30 shrink-0"
           />
           <div className="min-w-0 flex-1">
-            <div className="text-xs font-bold text-white truncate">{ownName}</div>
-            <div className="text-[11px] font-medium text-zinc-400 truncate">
+            <div className="text-xs font-extrabold text-white truncate">{ownName}</div>
+            <div className="text-[11px] font-semibold text-emerald-300 truncate">
               {engine.stats.elo} ELO
             </div>
           </div>
@@ -255,54 +255,64 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
       </aside>
 
       {/* MAIN CONTENT */}
-      <main className="flex-1 min-w-0 px-4 sm:px-8 py-6 max-w-6xl mx-auto w-full space-y-6">
-        {/* TOP PLAYER HEADER STRIP (Matches Chess.com user + streak bar) */}
+      <main className="relative z-10 flex-1 min-w-0 px-4 sm:px-7 py-4 max-w-6xl mx-auto w-full space-y-4">
+        {/* TOP PLAYER HEADER STRIP + CODING BATTLE IDENTITY PILL */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => setShowIdentityModal(true)}
-            className="flex items-center gap-3 group cursor-pointer text-left"
+            className="flex items-center gap-3.5 group cursor-pointer text-left"
           >
             <img
               src={avatarUrl}
               alt={ownName}
-              className="w-10 h-10 rounded-lg object-cover border border-white/20 group-hover:border-cyan-400/60 transition-colors"
+              className="w-11 h-11 rounded-xl object-cover border-2 border-cyan-400/40 group-hover:border-emerald-400 transition-colors shadow-[0_0_20px_rgba(34,211,238,0.2)]"
             />
             <div>
               <div className="flex items-center gap-2">
                 <span
-                  className="text-base sm:text-lg font-extrabold text-white group-hover:text-emerald-300 transition-colors"
+                  className="text-lg font-extrabold text-white group-hover:text-emerald-300 transition-colors"
                   style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
                 >
                   {ownName}
                 </span>
                 {engine.binaryUid && (
-                  <span className="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-semibold text-zinc-200">
+                  <span className="px-2 py-0.5 rounded-md bg-[#182235] border border-white/15 text-[10px] font-bold text-cyan-200">
                     ID:{engine.binaryUid}
                   </span>
                 )}
               </div>
-              <p className="text-xs font-medium text-zinc-400">
-                {engine.stats.tier} · {engine.stats.elo} ELO
+              <p className="text-xs font-semibold text-slate-300">
+                <span className="text-amber-300 font-bold">{engine.stats.tier}</span> ·{' '}
+                {engine.stats.elo} ELO
               </p>
             </div>
           </button>
 
-          <div
-            className="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#0d1016] border border-white/10 text-sm font-extrabold text-zinc-100"
-            style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
-          >
-            <Flame className="w-4 h-4 text-amber-400" />
-            <span>{engine.stats.winStreak || 0} Day Streak</span>
+          <div className="flex items-center gap-2.5">
+            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#131C2E] border border-cyan-400/30 text-xs font-bold text-cyan-200">
+              <Code2 className="w-4 h-4 text-cyan-400" />
+              <span>1v1 Live Coding Arena</span>
+            </div>
+
+            <div
+              className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#141D2F] border border-amber-400/30 border-t-amber-300/45 text-sm font-extrabold text-white shadow-[0_3px_0_#090D16]"
+              style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+            >
+              <Flame className="w-4 h-4 text-amber-400 fill-amber-400" />
+              <span>{engine.stats.winStreak || 0} Day Streak</span>
+            </div>
           </div>
         </div>
 
-        {/* MAIN CHESS.COM-STYLE PLAY CARD WITH OBSIDIAN GLOW */}
-        <section className="relative rounded-2xl bg-[#10141d] border border-white/15 p-4 sm:p-5 shadow-[0_24px_70px_rgba(0,0,0,0.65),0_0_60px_rgba(16,185,129,0.06)] overflow-hidden">
-          <div className="pointer-events-none absolute -top-24 left-1/3 w-96 h-48 rounded-full bg-emerald-500/10 blur-3xl" />
+        {/* MAIN HUB CARD: LAYERED MIDNIGHT-SLATE (#111827) + TOP SHEEN + AMBIENT GLOW */}
+        <section className="relative rounded-2xl bg-[#111827] border border-white/15 border-t-white/25 p-4 sm:p-5 shadow-[0_28px_80px_rgba(0,0,0,0.68),0_0_70px_rgba(16,185,129,0.11)] overflow-hidden">
+          <div className="pointer-events-none absolute -top-24 left-1/4 w-[440px] h-52 rounded-full bg-emerald-500/12 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 right-1/4 w-[420px] h-52 rounded-full bg-cyan-500/10 blur-3xl" />
+
           <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            {/* LEFT CONTROL COLUMN (Time Controls + Start Duel + Mode Buttons, no language dropdown) */}
-            <div className="lg:col-span-3 flex flex-col justify-between gap-3">
+            {/* LEFT CONTROL COLUMN: LIVE INDICATOR + TIME + 3D TACTILE BUTTONS */}
+            <div className="lg:col-span-3 flex flex-col justify-between gap-3.5">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span
@@ -311,8 +321,9 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
                   >
                     Play Online
                   </span>
-                  <span className="px-2.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 text-[11px] font-bold text-emerald-300">
-                    LIVE
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-[11px] font-extrabold text-emerald-300 shadow-[0_0_14px_rgba(16,185,129,0.28)]">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                    LIVE ARENA
                   </span>
                 </div>
 
@@ -325,10 +336,10 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
                         key={t.secs}
                         type="button"
                         onClick={() => engine.setTimeLimit(t.secs)}
-                        className={`py-2.5 rounded-lg text-sm font-bold border transition-all cursor-pointer ${
+                        className={`py-2.5 rounded-xl text-sm font-extrabold border transition-all cursor-pointer ${
                           active
-                            ? 'bg-emerald-500/15 border-emerald-400/75 text-white shadow-[0_0_16px_rgba(16,185,129,0.22)]'
-                            : 'bg-[#171c28] border-white/10 text-zinc-300 hover:text-white hover:border-white/25'
+                            ? 'bg-emerald-500/20 border-emerald-400 text-white shadow-[0_3px_0_#065F46,0_0_18px_rgba(16,185,129,0.3)]'
+                            : 'bg-[#1A2234] border-white/12 border-t-white/20 text-slate-300 hover:text-white hover:bg-[#212B42] shadow-[0_3px_0_#0A0F1A]'
                         }`}
                       >
                         {t.label}
@@ -337,58 +348,69 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
                   })}
                 </div>
 
-                {/* Primary CTA: Tactile Glowing Start Duel */}
+                {/* #1 Eye Magnet: Vibrant Emerald 3D Start Duel Button */}
                 <button
                   type="button"
                   onClick={() => launchMode(engine.combatMode || 'blitz')}
                   style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
-                  className="w-full py-3.5 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-500 hover:from-emerald-300 hover:to-emerald-400 text-slate-950 text-lg font-extrabold tracking-tight transition-all cursor-pointer shadow-[0_4px_0_#047857,0_10px_28px_rgba(16,185,129,0.42)] active:translate-y-[2px] active:shadow-[0_2px_0_#047857]"
+                  className="w-full py-3.5 rounded-xl bg-gradient-to-b from-emerald-300 via-emerald-400 to-emerald-500 hover:from-emerald-200 hover:via-emerald-300 hover:to-emerald-400 text-slate-950 text-lg font-black tracking-tight inline-flex items-center justify-center gap-2 transition-all cursor-pointer border-t border-white/60 shadow-[0_5px_0_#047857,0_14px_34px_rgba(16,185,129,0.48)] active:translate-y-[3px] active:shadow-[0_2px_0_#047857]"
                 >
-                  Start Duel
+                  <Zap className="w-5 h-5 fill-slate-950" />
+                  <span>Start Duel</span>
                 </button>
               </div>
 
-              {/* Secondary Chess.com-style action stack */}
-              <div className="space-y-2 pt-1">
+              {/* Chunky Tactile 3D Secondary Buttons + Solid Colorful Icon Badges */}
+              <div className="space-y-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => launchMode(engine.combatMode || 'blitz')}
-                  className="w-full py-3 px-3 rounded-xl bg-[#151922] hover:bg-[#1b202b] border border-white/10 text-sm font-bold text-zinc-100 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full py-2.5 px-3 rounded-xl bg-[#1A2234] hover:bg-[#222D45] border border-white/12 border-t-white/25 text-sm font-extrabold text-white flex items-center gap-3 transition-all cursor-pointer shadow-[0_4px_0_#0A0F1A] active:translate-y-[2px] active:shadow-[0_2px_0_#0A0F1A]"
                 >
-                  <Swords className="w-4 h-4 text-cyan-400" />
+                  <span className="w-7 h-7 rounded-lg bg-emerald-500/25 border border-emerald-400/45 flex items-center justify-center shrink-0">
+                    <Zap className="w-4 h-4 text-emerald-300 fill-emerald-300" />
+                  </span>
                   <span>Play Online</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveModal('leaderboard')}
-                  className="w-full py-3 px-3 rounded-xl bg-[#151922] hover:bg-[#1b202b] border border-white/10 text-sm font-bold text-zinc-100 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full py-2.5 px-3 rounded-xl bg-[#1A2234] hover:bg-[#222D45] border border-white/12 border-t-white/25 text-sm font-extrabold text-white flex items-center gap-3 transition-all cursor-pointer shadow-[0_4px_0_#0A0F1A] active:translate-y-[2px] active:shadow-[0_2px_0_#0A0F1A]"
                 >
-                  <Trophy className="w-4 h-4 text-amber-400" />
+                  <span className="w-7 h-7 rounded-lg bg-amber-500/25 border border-amber-400/45 flex items-center justify-center shrink-0">
+                    <Trophy className="w-4 h-4 text-amber-300" />
+                  </span>
                   <span>Tournaments</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => engine.launchInstantMatch(true)}
-                  className="w-full py-3 px-3 rounded-xl bg-[#151922] hover:bg-[#1b202b] border border-white/10 text-sm font-bold text-zinc-100 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full py-2.5 px-3 rounded-xl bg-[#1A2234] hover:bg-[#222D45] border border-white/12 border-t-white/25 text-sm font-extrabold text-white flex items-center gap-3 transition-all cursor-pointer shadow-[0_4px_0_#0A0F1A] active:translate-y-[2px] active:shadow-[0_2px_0_#0A0F1A]"
                 >
-                  <Bot className="w-4 h-4 text-violet-400" />
+                  <span className="w-7 h-7 rounded-lg bg-violet-500/25 border border-violet-400/45 flex items-center justify-center shrink-0">
+                    <Bot className="w-4 h-4 text-violet-300" />
+                  </span>
                   <span>Play Bots</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveModal('invite')}
-                  className="w-full py-3 px-3 rounded-xl bg-[#151922] hover:bg-[#1b202b] border border-white/10 text-sm font-bold text-zinc-100 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full py-2.5 px-3 rounded-xl bg-[#1A2234] hover:bg-[#222D45] border border-white/12 border-t-white/25 text-sm font-extrabold text-white flex items-center gap-3 transition-all cursor-pointer shadow-[0_4px_0_#0A0F1A] active:translate-y-[2px] active:shadow-[0_2px_0_#0A0F1A]"
                 >
-                  <UserPlus className="w-4 h-4 text-emerald-400" />
-                  <span>{invitedFriend ? `VS ${invitedFriend.name}` : 'Play a Friend'}</span>
+                  <span className="w-7 h-7 rounded-lg bg-cyan-500/25 border border-cyan-400/45 flex items-center justify-center shrink-0">
+                    <UserPlus className="w-4 h-4 text-cyan-300" />
+                  </span>
+                  <span className="truncate">
+                    {invitedFriend ? `VS ${invitedFriend.name}` : 'Play a Friend'}
+                  </span>
                 </button>
               </div>
             </div>
 
-            {/* RIGHT 3 MODE CARDS: CODE STRIKE, CYBER SABOTAGE, ENERGY CLASH */}
+            {/* RIGHT 3 HIGH-CONTRAST VISUAL CODING MINI-BOARDS */}
             <div className="lg:col-span-9 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               {MODE_CARDS.map((mode) => {
                 const Icon = mode.icon;
@@ -396,53 +418,50 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
                 return (
                   <div
                     key={mode.id}
-                    className={`group rounded-xl bg-[#141923] hover:bg-[#181f2c] border p-3 flex flex-col justify-between gap-3 transition-all duration-200 hover:-translate-y-0.5 ${
+                    onClick={() => launchMode(mode.id)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') launchMode(mode.id);
+                    }}
+                    className={`group rounded-2xl bg-[#182235] hover:bg-[#1E2A40] border border-t-white/25 p-3 flex flex-col justify-between gap-3.5 transition-all duration-200 hover:-translate-y-1 cursor-pointer ${
+                      mode.hoverBorder
+                    } ${
                       isSelected
-                        ? 'border-white/35 ring-1 ring-white/15 shadow-[0_0_32px_rgba(34,211,238,0.14)]'
-                        : 'border-white/10 hover:border-white/25 hover:shadow-[0_12px_32px_rgba(0,0,0,0.45)]'
+                        ? 'border-cyan-400/55 ring-1 ring-cyan-400/25 shadow-[0_14px_38px_rgba(0,0,0,0.5),0_0_28px_rgba(34,211,238,0.16)]'
+                        : 'border-white/15 shadow-[0_12px_30px_rgba(0,0,0,0.42)]'
                     }`}
                   >
-                    {/* Visual Code-Board Preview */}
-                    <div
-                      className={`aspect-square w-full rounded-lg bg-gradient-to-br ${mode.accent} border p-3.5 flex flex-col justify-between overflow-hidden`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="px-2 py-0.5 rounded bg-black/50 border border-white/10 font-mono text-[9.5px] font-bold text-zinc-200 tracking-wider">
-                          {mode.tag}
-                        </span>
-                        <Icon className="w-4 h-4 text-zinc-200" />
-                      </div>
+                    {/* High-Contrast Playable-Looking Coding Mini-Board */}
+                    <ModeVisualMiniBoard
+                      modeId={mode.id}
+                      langLabel={engine.algoLanguage.toUpperCase()}
+                      selectedMins={selectedMins}
+                    />
 
-                      <pre className="font-mono text-[10.5px] leading-relaxed text-zinc-200/90 overflow-hidden select-text">
-                        {mode.codeSnippet.join('\n')}
-                      </pre>
-
-                      <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400">
-                        <span>{engine.algoLanguage.toUpperCase()}</span>
-                        <span>{selectedMins}m</span>
-                      </div>
-                    </div>
-
-                    {/* Title & CTA */}
+                    {/* Title & Chunky 3D CTA */}
                     <div className="space-y-2.5">
                       <div>
                         <h3
-                          className="text-sm font-extrabold tracking-tight text-white flex items-center gap-1.5"
+                          className="text-[15px] font-black tracking-tight text-white flex items-center gap-1.5"
                           style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
                         >
-                          <Icon className="w-3.5 h-3.5 text-zinc-300" />
+                          <Icon className={`w-4 h-4 ${mode.iconColor} shrink-0`} />
                           <span>{mode.title}</span>
                         </h3>
-                        <p className="text-[11px] text-zinc-400 truncate mt-0.5">
+                        <p className="text-xs font-medium text-slate-300 truncate mt-0.5">
                           {mode.subtitle}
                         </p>
                       </div>
 
                       <button
                         type="button"
-                        onClick={() => launchMode(mode.id)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          launchMode(mode.id);
+                        }}
                         style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
-                        className="w-full py-2.5 rounded-lg bg-[#1f2633] hover:bg-[#2a3344] border border-white/15 group-hover:border-white/30 text-xs font-extrabold text-white transition-all cursor-pointer shadow-[0_3px_0_rgba(0,0,0,0.45)]"
+                        className={`w-full py-2.5 rounded-xl bg-gradient-to-b from-[#25324D] to-[#1C263B] border border-white/15 border-t-white/25 text-xs font-extrabold text-white transition-all cursor-pointer shadow-[0_4px_0_#0B101B] active:translate-y-[2px] ${mode.ctaHover}`}
                       >
                         {mode.cta}
                       </button>
@@ -454,72 +473,55 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
           </div>
         </section>
 
-        {/* BOTTOM GRID: MATCH HISTORY + DAILY CHALLENGE (Matches Chess.com bottom row) */}
+        {/* BOTTOM GRID: MATCH HISTORY + PLAYABLE DAILY CODE PUZZLE */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* Match History */}
-          <div className="lg:col-span-8 rounded-2xl bg-[#0d1016] border border-white/10 p-5 flex flex-col justify-between min-h-[200px]">
+          {/* Match History Card */}
+          <div className="lg:col-span-8 rounded-2xl bg-[#111827] border border-white/15 border-t-white/25 p-5 flex flex-col justify-between min-h-[220px] shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
             <div className="flex items-center justify-between">
               <h2
-                className="text-base font-extrabold text-white"
+                className="text-base font-extrabold text-white flex items-center gap-2"
                 style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
               >
-                Game History
+                <History className="w-4 h-4 text-violet-400" />
+                <span>Recent Coding Duels</span>
               </h2>
               <button
                 type="button"
                 onClick={() => setActiveModal('history')}
-                className="text-xs font-semibold text-zinc-400 hover:text-white inline-flex items-center gap-1 cursor-pointer"
+                className="text-xs font-bold text-cyan-300 hover:text-emerald-300 inline-flex items-center gap-1 cursor-pointer transition-colors"
               >
                 <span>View All</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <div className="flex-1 flex flex-col items-center justify-center text-center py-6 space-y-1.5">
-              <Swords className="w-6 h-6 text-zinc-500" />
-              <p className="text-xs font-bold text-zinc-300">No Game History</p>
-              <p className="text-[11px] text-zinc-500">
-                Completed coding duels will appear here
-              </p>
-            </div>
-          </div>
-
-          {/* Daily Challenge */}
-          <div className="lg:col-span-4 rounded-2xl bg-[#0d1016] border border-white/10 p-5 flex flex-col justify-between gap-4">
-            <div className="flex items-center justify-between">
-              <h2
-                className="text-base font-extrabold text-white"
-                style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
-              >
-                Daily Challenge
-              </h2>
-              <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 text-[11px] font-bold text-emerald-300">
-                +25 XP
-              </span>
-            </div>
-
-            <div className="rounded-xl bg-[#11151d] border border-white/10 p-3.5 space-y-2">
-              <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
-                <span className="capitalize">{engine.activeQuestion.difficulty || 'Medium'}</span>
-                <span className="inline-flex items-center gap-1">
-                  <Clock className="w-3 h-3" /> {selectedMins}m
-                </span>
+            <div className="flex-1 flex flex-col items-center justify-center text-center py-6 space-y-2.5">
+              <div className="w-12 h-12 rounded-2xl bg-[#182235] border border-cyan-400/30 flex items-center justify-center shadow-[0_0_24px_rgba(34,211,238,0.15)]">
+                <Swords className="w-6 h-6 text-cyan-300" />
               </div>
-              <p className="text-sm font-bold text-white line-clamp-2">
-                {engine.activeQuestion.title || 'Two Sum — Fast Hash Lookup'}
-              </p>
+              <div>
+                <p className="text-sm font-extrabold text-white">No Ranked Duels Yet</p>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Your 1v1 solutions, runtime speed, and ELO gains appear here after every match.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => launchMode('blitz')}
+                className="mt-1 px-4 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-xs font-extrabold text-emerald-300 transition-colors cursor-pointer"
+              >
+                Play First 1v1 Duel →
+              </button>
             </div>
-
-            <button
-              type="button"
-              onClick={() => setActiveModal('challenges')}
-              style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
-              className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-extrabold text-white inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-            >
-              <Play className="w-3.5 h-3.5 fill-current" />
-              <span>Solve Daily</span>
-            </button>
           </div>
+
+          {/* Playable Daily Code Puzzle Card */}
+          <ArenaDailyPuzzleCard
+            title={engine.activeQuestion.title || 'Two Sum — Fast Hash Lookup'}
+            difficulty={engine.activeQuestion.difficulty || 'Medium'}
+            selectedMins={selectedMins}
+            onSolveDaily={() => setActiveModal('challenges')}
+          />
         </section>
       </main>
 
@@ -532,7 +534,7 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
         youUidLabel={engine.binaryUid ? `ID:${engine.binaryUid}` : `${engine.stats.elo} ELO`}
         invitedFriend={invitedFriend}
         onInviteFriend={setInvitedFriend}
-        onStartDuelNow={() => engine.launchInstantMatch(false)}
+        onStartDuelNow={() => launchMode(engine.combatMode || 'blitz')}
       />
       {showIdentityModal && (
         <ArenaIdentitySetupModal
