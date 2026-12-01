@@ -15,17 +15,17 @@ interface KaAiQuotaModalProps {
 
 const GO_FEATURES = [
   { label: 'Core AI model & Bold answers', free: true, paid: true },
-  { label: 'More messages', free: false, paid: true },
-  { label: 'More photo, PDF & Office uploads', free: false, paid: true },
-  { label: 'Monthly AI image creation', free: false, paid: true },
-  { label: 'Longer personal memory', free: false, paid: true },
+  { label: 'Longer uninterrupted chats', free: false, paid: true },
+  { label: '30 photo, PDF & Office uploads/day', free: false, paid: true },
+  { label: '20 AI images every month', free: false, paid: true },
+  { label: 'Daily live search & longer memory', free: false, paid: true },
 ];
 
 const PRO_FEATURES = [
   { label: 'Core AI model & Bold answers', free: true, paid: true },
-  { label: 'Advanced reasoning models', free: false, paid: true },
-  { label: 'Highest daily messages & uploads', free: false, paid: true },
-  { label: '35 AI images + live web search', free: false, paid: true },
+  { label: 'Stronger reasoning AI model', free: false, paid: true },
+  { label: '100 multi-file uploads/day', free: false, paid: true },
+  { label: '80 AI images + 200 searches/mo', free: false, paid: true },
   { label: 'Expanded memory & priority speed', free: false, paid: true },
 ];
 
@@ -69,7 +69,7 @@ export function KaAiQuotaModal({
   if (!open) return null;
 
   const isPro = selectedTier === 'pro';
-  const priceInr = isPro ? 299 : 149;
+  const priceInr = isPro ? 899 : 229;
   const rows = isPro ? PRO_FEATURES : GO_FEATURES;
   const isCurrentTier = activePlan === selectedTier;
 
@@ -179,7 +179,7 @@ export function KaAiQuotaModal({
             <Sparkles className="w-5 h-5" />
           </div>
           <h2 className="text-[24px] font-bold tracking-tight">
-            {isPro ? 'Get KAI Pro' : 'Get KAI Go'}
+            {isPro ? 'Get KΛI Pro' : 'Get KΛI Go'}
           </h2>
           <p className={`text-[13.5px] ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
             {isPro ? 'Do more with advanced intelligence' : 'Keep chatting with expanded access'}

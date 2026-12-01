@@ -282,9 +282,9 @@ export function KaAiSettingsModal({
                 <div className="font-medium">Subscription Plan</div>
                 <div className={`text-xs ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
                   {activePlan === 'pro'
-                    ? 'KAI Pro (₹299/mo)'
+                    ? 'KΛI Pro (₹899/mo)'
                     : activePlan === 'go'
-                      ? 'KAI Go (₹149/mo)'
+                      ? 'KΛI Go (₹229/mo)'
                       : 'Free Plan'}
                 </div>
               </div>

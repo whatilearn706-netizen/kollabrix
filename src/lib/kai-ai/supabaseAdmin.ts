@@ -4,28 +4,39 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { DEFAULT_SUPABASE_URL, isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 import { DEFAULT_SUPABASE_SERVICE_ROLE_KEY } from '@/lib/supabase/serviceKey';
 
-export const DAILY_POINT_LIMIT = 30;
+export const FREE_FAST_DAILY_MESSAGES = 20;
+export const FREE_TOTAL_DAILY_MESSAGES = 60;
+export const FREE_DAILY_ATTACHMENTS = 3;
+export const FREE_THREAD_TURN_LIMIT = 7;
 export const LIFETIME_FREE_IMAGE_LIMIT = 1;
-export const GLOBAL_DAILY_POINT_LIMIT = 1000;
-export const GLOBAL_DAILY_IMAGE_LIMIT = 25;
 
 export type KaiPlanId = 'free' | 'go' | 'pro';
-export type KaiDenialReason = 'QUOTA_EXCEEDED' | 'IMAGE_TRIAL_USED' | 'IMAGE_LIMIT' | 'GLOBAL_CAP';
+export type KaiTierMode = 'fast' | 'lean';
+export type KaiDenialReason =
+  | 'QUOTA_EXCEEDED'
+  | 'IMAGE_TRIAL_USED'
+  | 'IMAGE_LIMIT'
+  | 'ATTACHMENT_LIMIT'
+  | 'GLOBAL_CAP';
 
 export const KAI_SUBSCRIPTION_PLANS = {
   go: {
     id: 'go' as const,
-    name: 'KAI Go',
-    priceInr: 149,
-    dailyLimit: 150,
-    monthlyImages: 10,
+    name: 'KΛI Go',
+    priceInr: 229,
+    dailyMessages: 300,
+    dailyAttachments: 30,
+    monthlyImages: 20,
+    monthlySearches: 60,
   },
   pro: {
     id: 'pro' as const,
-    name: 'KAI Pro',
-    priceInr: 299,
-    dailyLimit: 450,
-    monthlyImages: 35,
+    name: 'KΛI Pro',
+    priceInr: 899,
+    dailyMessages: 600,
+    dailyAttachments: 100,
+    monthlyImages: 80,
+    monthlySearches: 200,
   },
 };
 
@@ -35,21 +46,26 @@ export interface KaiMemoryFact {
   createdAt: string;
 }
 
-export interface KaiQuotaResult {
+export interface KaiUsageResult {
   allowed: boolean;
-  pointsUsed: number;
+  webAllowed: boolean;
+  tierMode: KaiTierMode;
+  activePlan: KaiPlanId;
+  messagesUsed: number;
+  attachmentsUsed: number;
   imagesUsed: number;
   lifetimeImagesUsed: number;
-  dailyLimit: number;
-  activePlan: KaiPlanId;
   denialReason: KaiDenialReason | null;
 }
 
-const fallbackUsageMap = new Map<string, { day: string; points: number; images: number }>();
+const fallbackUsageMap = new Map<
+  string,
+  { day: string; msgs: number; attachments: number; web: number; images: number }
+>();
 const fallbackLifetimeImages = new Map<string, number>();
 
 /**
- * Returns a server-only Supabase admin client (bypasses RLS for atomic quota & cache).
+ * Returns a server-only Supabase admin client (bypasses RLS for atomic usage & cache).
  */
 export function getKaiAdminClient() {
   if (!isSupabaseConfigured()) return null;
@@ -105,47 +121,46 @@ export async function resolveGeminiKeys(): Promise<string[]> {
 }
 
 /**
- * Atomically consumes weighted daily points across all PM2 workers via Supabase RPC.
+ * Atomically checks and updates usage across all PM2 workers without prematurely blocking text chats.
  */
-export async function consumeWeightedKaiQuota(params: {
+export async function consumeSmartKaiUsage(params: {
   userId: string;
-  points: number;
   isImage?: boolean;
   isWeb?: boolean;
-}): Promise<KaiQuotaResult> {
-  const { userId, points, isImage = false, isWeb = false } = params;
+  hasAttachment?: boolean;
+}): Promise<KaiUsageResult> {
+  const { userId, isImage = false, isWeb = false, hasAttachment = false } = params;
   const admin = getKaiAdminClient();
 
   if (admin) {
     try {
-      const { data, error } = await admin.rpc('consume_kai_points', {
+      const { data, error } = await admin.rpc('consume_kai_usage', {
         p_user_id: userId,
-        p_points: points,
-        p_daily_limit: DAILY_POINT_LIMIT,
         p_is_image: isImage,
         p_is_web: isWeb,
-        p_lifetime_image_limit: LIFETIME_FREE_IMAGE_LIMIT,
-        p_global_daily_limit: GLOBAL_DAILY_POINT_LIMIT,
-        p_global_image_limit: GLOBAL_DAILY_IMAGE_LIMIT,
+        p_has_attachment: hasAttachment,
       });
       const row = Array.isArray(data) ? data[0] : data;
       if (!error && row) {
-        const reason =
+        const reason: KaiDenialReason | null =
           row.denial_reason === 'IMAGE_TRIAL_USED' ||
           row.denial_reason === 'IMAGE_LIMIT' ||
+          row.denial_reason === 'ATTACHMENT_LIMIT' ||
           row.denial_reason === 'QUOTA_EXCEEDED' ||
           row.denial_reason === 'GLOBAL_CAP'
-            ? (row.denial_reason as KaiDenialReason)
+            ? row.denial_reason
             : null;
         const plan: KaiPlanId =
           row.active_plan === 'pro' || row.active_plan === 'go' ? row.active_plan : 'free';
         return {
           allowed: Boolean(row.allowed),
-          pointsUsed: Number(row.points_used ?? 0),
+          webAllowed: Boolean(row.web_allowed),
+          tierMode: row.tier_mode === 'lean' ? 'lean' : 'fast',
+          activePlan: plan,
+          messagesUsed: Number(row.messages_used ?? 0),
+          attachmentsUsed: Number(row.attachments_used ?? 0),
           imagesUsed: Number(row.images_used ?? 0),
           lifetimeImagesUsed: Number(row.lifetime_images_used ?? 0),
-          dailyLimit: Number(row.daily_limit ?? DAILY_POINT_LIMIT),
-          activePlan: plan,
           denialReason: reason,
         };
       }
@@ -155,49 +170,76 @@ export async function consumeWeightedKaiQuota(params: {
   // Fallback only if DB RPC is unreachable
   const today = new Date().toISOString().slice(0, 10);
   const prev = fallbackUsageMap.get(userId);
-  const cur = !prev || prev.day !== today ? { day: today, points: 0, images: 0 } : prev;
+  const cur =
+    !prev || prev.day !== today ? { day: today, msgs: 0, attachments: 0, web: 0, images: 0 } : prev;
   const lifetimeImgs = fallbackLifetimeImages.get(userId) || 0;
+
   if (isImage && lifetimeImgs >= LIFETIME_FREE_IMAGE_LIMIT) {
     return {
       allowed: false,
-      pointsUsed: cur.points,
+      webAllowed: false,
+      tierMode: 'fast',
+      activePlan: 'free',
+      messagesUsed: cur.msgs,
+      attachmentsUsed: cur.attachments,
       imagesUsed: cur.images,
       lifetimeImagesUsed: lifetimeImgs,
-      dailyLimit: DAILY_POINT_LIMIT,
-      activePlan: 'free',
       denialReason: 'IMAGE_TRIAL_USED',
     };
   }
-  if (cur.points + points > DAILY_POINT_LIMIT) {
+  if (hasAttachment && cur.attachments >= FREE_DAILY_ATTACHMENTS) {
     return {
       allowed: false,
-      pointsUsed: cur.points,
+      webAllowed: false,
+      tierMode: 'fast',
+      activePlan: 'free',
+      messagesUsed: cur.msgs,
+      attachmentsUsed: cur.attachments,
       imagesUsed: cur.images,
       lifetimeImagesUsed: lifetimeImgs,
-      dailyLimit: DAILY_POINT_LIMIT,
+      denialReason: 'ATTACHMENT_LIMIT',
+    };
+  }
+  if (cur.msgs >= FREE_TOTAL_DAILY_MESSAGES) {
+    return {
+      allowed: false,
+      webAllowed: false,
+      tierMode: 'lean',
       activePlan: 'free',
+      messagesUsed: cur.msgs,
+      attachmentsUsed: cur.attachments,
+      imagesUsed: cur.images,
+      lifetimeImagesUsed: lifetimeImgs,
       denialReason: 'QUOTA_EXCEEDED',
     };
   }
-  cur.points += points;
+
+  const tierMode: KaiTierMode = cur.msgs >= FREE_FAST_DAILY_MESSAGES ? 'lean' : 'fast';
+  const webAllowed = isWeb && cur.web < 2;
+  cur.msgs += 1;
+  if (hasAttachment) cur.attachments += 1;
+  if (webAllowed) cur.web += 1;
   if (isImage) {
     cur.images += 1;
     fallbackLifetimeImages.set(userId, lifetimeImgs + 1);
   }
   fallbackUsageMap.set(userId, cur);
+
   return {
     allowed: true,
-    pointsUsed: cur.points,
+    webAllowed,
+    tierMode,
+    activePlan: 'free',
+    messagesUsed: cur.msgs,
+    attachmentsUsed: cur.attachments,
     imagesUsed: cur.images,
     lifetimeImagesUsed: fallbackLifetimeImages.get(userId) || 0,
-    dailyLimit: DAILY_POINT_LIMIT,
-    activePlan: 'free',
     denialReason: null,
   };
 }
 
 /**
- * Fetches current active KAI AI subscription plan for a user.
+ * Fetches current active KΛI AI subscription plan for a user.
  */
 export async function getKaiUserSubscription(userId: string): Promise<{
   plan: KaiPlanId;
@@ -224,23 +266,23 @@ export async function getKaiUserSubscription(userId: string): Promise<{
 }
 
 /**
- * Fetches current daily point, subscription plan, and lifetime trial image usage without deducting points.
+ * Fetches current user subscription plan & daily counts without deducting quota.
  */
 export async function getKaiDailyUsage(userId: string): Promise<{
-  pointsUsed: number;
+  messagesUsed: number;
+  attachmentsUsed: number;
   imagesUsed: number;
   lifetimeImagesUsed: number;
-  dailyLimit: number;
   activePlan: KaiPlanId;
   expiresAt: string | null;
 }> {
   const admin = getKaiAdminClient();
   if (!admin) {
     return {
-      pointsUsed: 0,
+      messagesUsed: 0,
+      attachmentsUsed: 0,
       imagesUsed: 0,
       lifetimeImagesUsed: 0,
-      dailyLimit: DAILY_POINT_LIMIT,
       activePlan: 'free',
       expiresAt: null,
     };
@@ -250,7 +292,7 @@ export async function getKaiDailyUsage(userId: string): Promise<{
     const [{ data }, { data: allRows }, sub] = await Promise.all([
       admin
         .from('kai_daily_usage')
-        .select('points_used, images_used')
+        .select('messages_count, attachments_used, images_used')
         .eq('user_id', userId)
         .eq('usage_date', istDate)
         .maybeSingle(),
@@ -261,26 +303,20 @@ export async function getKaiDailyUsage(userId: string): Promise<{
       (sum, row) => sum + Number(row?.images_used ?? 0),
       0
     );
-    const effectiveLimit =
-      sub.plan === 'pro'
-        ? KAI_SUBSCRIPTION_PLANS.pro.dailyLimit
-        : sub.plan === 'go'
-          ? KAI_SUBSCRIPTION_PLANS.go.dailyLimit
-          : DAILY_POINT_LIMIT;
     return {
-      pointsUsed: Number(data?.points_used ?? 0),
+      messagesUsed: Number(data?.messages_count ?? 0),
+      attachmentsUsed: Number(data?.attachments_used ?? 0),
       imagesUsed: Number(data?.images_used ?? 0),
       lifetimeImagesUsed,
-      dailyLimit: effectiveLimit,
       activePlan: sub.plan,
       expiresAt: sub.expiresAt,
     };
   } catch {
     return {
-      pointsUsed: 0,
+      messagesUsed: 0,
+      attachmentsUsed: 0,
       imagesUsed: 0,
       lifetimeImagesUsed: 0,
-      dailyLimit: DAILY_POINT_LIMIT,
       activePlan: 'free',
       expiresAt: null,
     };
@@ -288,7 +324,20 @@ export async function getKaiDailyUsage(userId: string): Promise<{
 }
 
 /**
- * Cluster-shared exact response cache stored in Supabase Postgres.
+ * Builds a punctuation/whitespace-normalized cache key for high free-tier cache hit rates.
+ */
+export function normalizeKaiCacheKey(mode: string, lang: string, prompt: string): string {
+  const cleaned = prompt
+    .toLowerCase()
+    .replace(/[?!.,;:'"()[\]{}]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 260);
+  return `kai:v2:${mode}|${lang}|${cleaned}`;
+}
+
+/**
+ * Cluster-shared response cache stored in Supabase Postgres.
  */
 export async function getSharedCachedReply(
   cacheKey: string
@@ -319,7 +368,7 @@ export async function setSharedCachedReply(
   cacheKey: string,
   text: string,
   sources: Array<{ title: string; uri: string }>,
-  ttlMs = 6 * 60 * 60 * 1000
+  ttlMs = 30 * 24 * 60 * 60 * 1000
 ) {
   const admin = getKaiAdminClient();
   if (!admin || !text.trim()) return;

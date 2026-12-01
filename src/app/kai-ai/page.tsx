@@ -282,32 +282,69 @@ export default function KaiAiPage() {
     rec.start();
   };
 
+  const compressImageToDataUrl = (file: File): Promise<{ dataUrl: string; mimeType: string }> =>
+    new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onerror = () => resolve({ dataUrl: '', mimeType: file.type || 'image/jpeg' });
+      reader.onload = () => {
+        const rawUrl = String(reader.result || '');
+        if (!file.type.startsWith('image/') || typeof document === 'undefined') {
+          return resolve({ dataUrl: rawUrl, mimeType: file.type || 'application/octet-stream' });
+        }
+        const img = new window.Image();
+        img.onerror = () => resolve({ dataUrl: rawUrl, mimeType: file.type || 'image/jpeg' });
+        img.onload = () => {
+          const maxDim = 1024;
+          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          const w = Math.max(1, Math.round((img.width || 1) * scale));
+          const h = Math.max(1, Math.round((img.height || 1) * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return resolve({ dataUrl: rawUrl, mimeType: file.type || 'image/jpeg' });
+          ctx.drawImage(img, 0, 0, w, h);
+          const compressed = canvas.toDataURL('image/jpeg', 0.82);
+          resolve({
+            dataUrl: compressed.length < rawUrl.length ? compressed : rawUrl,
+            mimeType: compressed.length < rawUrl.length ? 'image/jpeg' : file.type || 'image/jpeg',
+          });
+        };
+        img.src = rawUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+
   const processFiles = async (files: File[]) => {
     if (!files.length) return;
     setErrorMsg('');
+    const maxPick = activePlan === 'pro' ? 3 : activePlan === 'go' ? 2 : 1;
     const picked: EverydayAttachment[] = [];
-    for (const f of files.slice(0, 1)) {
-      if (f.size > 4 * 1024 * 1024) {
-        setErrorMsg(`"${f.name}" is over 4MB.`);
+    for (const f of files.slice(0, maxPick)) {
+      if (f.size > 8 * 1024 * 1024) {
+        setErrorMsg(`"${f.name}" is over 8MB.`);
         continue;
       }
-      const dataUrl = await new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ''));
-        reader.readAsDataURL(f);
-      });
+      const isImg = (f.type || '').startsWith('image/');
+      const { dataUrl, mimeType } = isImg
+        ? await compressImageToDataUrl(f)
+        : await new Promise<{ dataUrl: string; mimeType: string }>((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () =>
+              resolve({ dataUrl: String(reader.result || ''), mimeType: f.type || 'application/octet-stream' });
+            reader.readAsDataURL(f);
+          });
       const idx = dataUrl.indexOf(',');
       const base64 = idx >= 0 ? dataUrl.slice(idx + 1) : dataUrl;
-      const mimeType = f.type || 'application/octet-stream';
       picked.push({
         name: f.name,
         mimeType,
         base64,
-        previewUrl: mimeType.startsWith('image/') ? dataUrl : undefined,
+        previewUrl: isImg ? dataUrl : undefined,
       });
     }
     if (picked.length > 0) {
-      setAttachments(picked.slice(0, 1));
+      setAttachments((prev) => (maxPick === 1 ? picked.slice(0, 1) : [...prev, ...picked].slice(0, maxPick)));
     }
   };
 
@@ -493,7 +530,12 @@ export default function KaiAiPage() {
           await signOut();
           return;
         }
-        if (res.status === 429 && (err?.code === 'QUOTA_EXCEEDED' || err?.code === 'GLOBAL_CAP')) {
+        if (
+          res.status === 429 &&
+          (err?.code === 'QUOTA_EXCEEDED' ||
+            err?.code === 'GLOBAL_CAP' ||
+            err?.code === 'ATTACHMENT_LIMIT')
+        ) {
           const limitMsgs: EverydayThread['messages'] = [
             ...baseHistory,
             userMsg,
@@ -518,7 +560,7 @@ export default function KaiAiPage() {
           return;
         }
         setMessages(baseHistory);
-        setErrorMsg(err?.error || 'KAI AI could not respond right now.');
+        setErrorMsg(err?.error || 'KΛI AI could not respond right now.');
         return;
       }
 
@@ -680,6 +722,30 @@ export default function KaiAiPage() {
                   <X className="w-3 h-3" />
                 </button>
               </span>
+            ))}
+          </div>
+        )}
+
+        {attachments.length > 0 && !imageMode && !streaming && (
+          <div className="flex flex-wrap gap-1.5 px-2.5 pb-1.5">
+            {[
+              { label: 'Solve Question', prompt: 'Solve the question shown in this file/photo cleanly.' },
+              { label: 'Explain Bill / Notice', prompt: 'Explain this bill, letter, or notice simply with important dates and amounts first.' },
+              { label: 'Translate to Hindi / Hinglish', prompt: 'Translate and explain the main points from this attachment in simple Hinglish.' },
+              { label: 'Key Summary', prompt: 'Summarize the key points from this attachment.' },
+            ].map((pill) => (
+              <button
+                key={pill.label}
+                type="button"
+                onClick={() => void sendMessage(pill.prompt, 'photo')}
+                className={`px-2.5 py-1 rounded-full text-[11.5px] font-medium border transition-colors cursor-pointer ${
+                  isLight
+                    ? 'bg-white hover:bg-zinc-100 border-zinc-200 text-zinc-700'
+                    : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-zinc-200'
+                }`}
+              >
+                {pill.label}
+              </button>
             ))}
           </div>
         )}
@@ -1194,14 +1260,29 @@ export default function KaiAiPage() {
                               <p className="text-[14.5px] leading-relaxed font-medium">
                                 {msg.content}
                               </p>
-                              <button
-                                type="button"
-                                onClick={() => setQuotaModalOpen(true)}
-                                className="px-4 py-2 rounded-full text-[13px] font-semibold bg-rose-500 hover:bg-rose-600 text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs"
-                              >
-                                <Sparkles className="w-3.5 h-3.5" />
-                                <span>Upgrade</span>
-                              </button>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setQuotaModalOpen(true)}
+                                  className="px-4 py-2 rounded-full text-[13px] font-semibold bg-rose-500 hover:bg-rose-600 text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs"
+                                >
+                                  <Sparkles className="w-3.5 h-3.5" />
+                                  <span>Upgrade</span>
+                                </button>
+                                <a
+                                  href={`https://wa.me/?text=${encodeURIComponent('Try KΛI AI — fast answers in English, Hindi & Hinglish + bill/homework reader: https://www.kollabrix.in/kai-ai')}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className={`px-3.5 py-2 rounded-full text-[12.5px] font-medium border inline-flex items-center gap-1.5 transition-colors ${
+                                    isLight
+                                      ? 'bg-white hover:bg-zinc-100 border-zinc-200 text-zinc-700'
+                                      : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-zinc-200'
+                                  }`}
+                                >
+                                  <Share2 className="w-3.5 h-3.5" />
+                                  <span>Share on WhatsApp</span>
+                                </a>
+                              </div>
                             </div>
                           ) : msg.content ? (
                             <KaAiEverydayMarkdown content={msg.content} isLight={isLight} />
@@ -1353,7 +1434,44 @@ export default function KaiAiPage() {
                 isLight ? 'bg-white' : 'bg-black'
               }`}
             >
-              {renderComposer()}
+              {activePlan === 'free' &&
+              !streaming &&
+              messages.filter((m) => m.role === 'assistant' && !m.limitNotice && m.content).length >= 7 ? (
+                <div
+                  className={`w-full max-w-[700px] mx-auto rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    isLight
+                      ? 'bg-zinc-50 border-zinc-200 text-zinc-800'
+                      : 'bg-white/[0.04] border-white/10 text-zinc-200'
+                  }`}
+                >
+                  <p className="text-[13.5px] leading-snug">
+                    This chat reached the free conversation length. Start a <strong>New Chat</strong> to keep asking, or upgrade for longer chats.
+                  </p>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleNewChat}
+                      className={`px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
+                        isLight
+                          ? 'bg-zinc-900 hover:bg-zinc-800 text-white'
+                          : 'bg-white hover:bg-zinc-200 text-zinc-950'
+                      }`}
+                    >
+                      New Chat
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQuotaModalOpen(true)}
+                      className="px-3.5 py-2 rounded-full text-xs font-semibold bg-rose-500 hover:bg-rose-600 text-white inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      <span>Upgrade</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                renderComposer()
+              )}
             </div>
           </>
         )}

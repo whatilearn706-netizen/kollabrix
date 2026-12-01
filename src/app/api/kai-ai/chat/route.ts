@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkIpRateLimit, getClientIp } from '@/lib/security/ipRateLimit';
 import {
-  consumeWeightedKaiQuota,
-  DAILY_POINT_LIMIT,
+  consumeSmartKaiUsage,
   getAuthenticatedKaiUser,
   getKaiAdminClient,
   getSharedCachedReply,
   loadUserMemoryFacts,
+  normalizeKaiCacheKey,
   resolveGeminiKeys,
   setSharedCachedReply,
 } from '@/lib/kai-ai/supabaseAdmin';
@@ -32,16 +32,21 @@ interface SourceCitation {
   uri: string;
 }
 
-const FAST_MODELS = [
+const LITE_MODELS = [
   'gemini-3.1-flash-lite',
   'gemini-flash-lite-latest',
   'gemini-3.5-flash-lite',
   'gemini-3-flash-preview',
 ];
-const MAX_PROMPT_CHARS = 3500;
+const PRO_MODELS = [
+  'gemini-3-flash-preview',
+  'gemini-3.5-flash',
+  'gemini-3.1-flash-lite',
+];
 
+// Tightened so timeless everyday prompts ("kal leave letter", "aadhaar KYC") stay Rs 0 search cost
 const LIVE_SEARCH_REGEX =
-  /\b(2025|2026|2027|latest|today|aaj|kal|news|weather|mausam|khabar|price|rate|bhav|scheme|yojana|pm kisan|scholarship|result|exam date|train|score|winner|who won|current|last date|new rule|cutoff|budget|holiday|chhutti|aadhaar|pan card|ration)\b/i;
+  /\b(live score|cricket score|match score|weather today|aaj ka mausam|mausam today|breaking news|today news|aaj ki khabar|gold rate today|silver rate|petrol price|diesel price|share price|stock price|nifty|sensex|exchange rate|who won yesterday|latest 202[6-9]|exam date 202[6-9]|result date 202[6-9]|pm kisan status|current cm|current pm)\b/i;
 
 const DEVANAGARI_REGEX = /[\u0900-\u097F]/;
 const HINGLISH_REGEX =
@@ -75,9 +80,10 @@ function buildLeanEverydayPrompt(params: {
   lang: EverydayLang;
   detectedLang: 'en' | 'hi' | 'hinglish';
   hasFiles: boolean;
+  isLeanTurn: boolean;
   memoryFacts: string[];
 }): string {
-  const { mode, lang, detectedLang, hasFiles, memoryFacts } = params;
+  const { mode, lang, detectedLang, hasFiles, isLeanTurn, memoryFacts } = params;
   const langRule =
     lang === 'auto'
       ? `Match the user's exact language and script automatically (currently leaning ${
@@ -94,7 +100,7 @@ function buildLeanEverydayPrompt(params: {
     study:
       'Explain concepts step-by-step like a patient Indian school/college teacher, using an everyday real-life example first.',
     photo:
-      'Read any uploaded letter, bill, form, document, spreadsheet, medicine strip, or notebook carefully. Lead immediately with the single most important takeaway, final solved value, due amount, date, or urgent action in **bold**, followed by plain supporting details underneath.',
+      'Read any uploaded letter, bill, form, document, spreadsheet, medicine strip, or notebook carefully. Lead immediately with the single most important takeaway, final solved value, due amount, date, or urgent action in **bold**, followed by plain supporting details underneath. If any text or number is blurry or cropped, clearly state what is unreadable instead of guessing.',
     write:
       'Write clean, ready-to-use applications, letters, WhatsApp messages, notices, or resumes that the user can copy immediately.',
   };
@@ -102,16 +108,17 @@ function buildLeanEverydayPrompt(params: {
   const formatRule =
     mode === 'write'
       ? 'Output the requested message or document cleanly without adding unnecessary summary headers.'
-      : 'RESPONSE FORMAT RULE: Whenever the user asks a factual question, problem, comparison, summary, yes/no question, or uploads a photo/document/URL, put the direct quick answer or main result FIRST on line 1 wrapped in **bold** (max 1-2 short sentences — only the key answer/value, nothing else bolded there), add a blank line, and then give a short clear explanation in normal plain text below. Never bold entire paragraphs. Skip this bold header only for casual greetings ("hi", "kaise ho") or stories/poems.';
+      : 'RESPONSE FORMAT RULE: Whenever the user asks a factual question, problem, comparison, summary, yes/no question, or uploads a photo/document/URL, put ONLY the direct quick answer or main result FIRST on line 1 wrapped in **bold** (max 1-2 short sentences), add a blank line, and then give a short clear explanation in normal plain text below. STRICT: Do NOT bold bullet headings, sub-labels, or extra phrases inside the explanation below — only line 1 should be bold. Skip this header only for casual greetings ("hi", "kaise ho") or stories/poems.';
 
   const parts = [
-    'You are KAI AI, a helpful everyday personal assistant built for students, teachers, families, and everyday phone users.',
+    'You are KΛI AI, a helpful everyday personal assistant built for students, teachers, families, and everyday phone users.',
     langRule,
     `${modeRule[mode] || modeRule.ask}${hasFiles ? ' Inspect attached files/URLs carefully and answer clearly.' : ''}`,
     formatRule,
+    isLeanTurn ? 'Keep the total explanation crisp (2-4 short lines max).' : '',
     'For math or science formulas, use clean plain Unicode (e.g. CO₂, H₂O, →, ×, ÷, ²) instead of raw LaTeX ($...$, \\text{}, \\xrightarrow).',
     'Never show developer jargon or robotic filler like "As an AI language model".',
-  ];
+  ].filter(Boolean);
 
   if (memoryFacts.length > 0) {
     parts.push(`Remembered preferences/context about this user: ${memoryFacts.join(' | ')}`);
@@ -122,33 +129,21 @@ function buildLeanEverydayPrompt(params: {
 
 function buildFollowUps(mode: EverydayMode, lang: EverydayLang): string[] {
   if (lang === 'hi') {
-    if (mode === 'study') return ['इसे और आसान उदाहरण से समझाओ', 'इसके 3 महत्वपूर्ण प्रश्न दो', 'छोटा सारांश बताओ'];
+    if (mode === 'study') return ['इसे और आसान उदाहरण से समझाओ', 'इसके 3 महत्वपूर्ण प्रश्न दो', 'विस्तार से समझाओ'];
     if (mode === 'photo') return ['क्या इसमें कोई जरूरी तारीख या चेतावनी है?', 'इसका हिंदी में छोटा संदेश बनाओ', 'आगे क्या करना चाहिए?'];
     if (mode === 'write') return ['इसे थोड़ा और छोटा करो', 'इसे अंग्रेजी में भी लिखो', 'WhatsApp संदेश की तरह बनाओ'];
-    return ['इसे आसान शब्दों में समझाओ', 'इसमें जरूरी मुख्य बातें क्या हैं?', 'उदाहरण के साथ बताओ'];
+    return ['विस्तार से समझाओ', 'आसान शब्दों में बताओ', 'एक उदाहरण दो'];
   }
   if (lang === 'hinglish') {
-    if (mode === 'study') return ['Aur simple example se samjhao', 'Iske 3 important questions do', 'Short summary batao'];
+    if (mode === 'study') return ['Aur simple example se samjhao', 'Iske 3 important questions do', 'Detail mein samjhao'];
     if (mode === 'photo') return ['Kya isme koi zaroori date ya warning hai?', 'Iska short WhatsApp message banao', 'Ab aage kya karna chahiye?'];
     if (mode === 'write') return ['Ise thoda aur chhota karo', 'Hindi mein bhi likh do', 'Formal version banao'];
-    return ['Simple points mein samjhao', 'Main zaroori baatein kya hain?', 'Ek real example do'];
+    return ['Detail mein samjhao', 'Simple points mein batao', 'Ek real example do'];
   }
-  if (mode === 'study') return ['Explain with a simpler example', 'Give 3 practice questions', 'Quick 3-bullet summary'];
+  if (mode === 'study') return ['Explain with a simpler example', 'Give 3 practice questions', 'Explain in detail'];
   if (mode === 'photo') return ['Are there important dates or warnings?', 'Write a short WhatsApp summary', 'What should I do next?'];
   if (mode === 'write') return ['Make it shorter', 'Translate to Hindi', 'Write a polite formal version'];
-  return ['Explain in simpler words', 'List the key takeaways', 'Give a practical example'];
-}
-
-function computeWeightedPointCost(params: {
-  promptLength: number;
-  attachmentCount: number;
-  enableWeb: boolean;
-  hasExplicitUrls: boolean;
-}): number {
-  if (params.enableWeb) return 25;
-  if (params.attachmentCount > 0) return 15;
-  if (params.promptLength > 400 || params.hasExplicitUrls) return 10;
-  return 1;
+  return ['Explain in detail', 'List the key takeaways', 'Give a practical example'];
 }
 
 async function maybeSaveExplicitMemory(userId: string, prompt: string) {
@@ -172,16 +167,16 @@ async function maybeSaveExplicitMemory(userId: string, prompt: string) {
 }
 
 /**
- * Standalone KAI AI streaming chat endpoint with:
- * - Supabase cluster-safe 60 weighted points/day quota
- * - Cluster-shared Postgres response cache
- * - Safe URL reading + DOCX/XLSX/CSV/TXT parsing
- * - Lightweight user memory + auto language detection
+ * Standalone KΛI AI streaming chat endpoint with:
+ * - Soft-downgrade free tier (never blocks text prematurely, silently switches to Lean mode)
+ * - Silent web-search fallback (never blocks user after 2 search queries)
+ * - Tiered models (Lite for Free, Pro reasoning for Rs 899 Pro)
+ * - 30-day normalized cluster cache + strict single-bold answers
  */
 export async function POST(request: NextRequest) {
   try {
     const ip = getClientIp(request);
-    const rate = checkIpRateLimit(`kai-everyday:${ip}`, 40, 5 * 60 * 1000, 5 * 60 * 1000);
+    const rate = checkIpRateLimit(`kai-everyday:${ip}`, 45, 5 * 60 * 1000, 5 * 60 * 1000);
     if (!rate.allowed) {
       return NextResponse.json(
         { error: 'Too many quick requests — please wait a minute and try again.' },
@@ -192,7 +187,7 @@ export async function POST(request: NextRequest) {
     const user = await getAuthenticatedKaiUser();
     if (!user?.id) {
       return NextResponse.json(
-        { error: 'Please log in to use KAI AI.', code: 'AUTH_REQUIRED' },
+        { error: 'Please log in to use KΛI AI.', code: 'AUTH_REQUIRED' },
         { status: 401 }
       );
     }
@@ -218,59 +213,62 @@ export async function POST(request: NextRequest) {
       webSearch?: 'auto' | boolean;
     } = body;
 
-    const rawPrompt = String(userMessage || '').trim();
-    if (rawPrompt.length > MAX_PROMPT_CHARS) {
-      return NextResponse.json(
-        {
-          error: `Message is too long (${rawPrompt.length} chars). Free plan supports up to ${MAX_PROMPT_CHARS} characters per message.`,
-          code: 'PROMPT_TOO_LONG',
-        },
-        { status: 400 }
-      );
-    }
-
+    // Silently compact oversized prompts instead of frustrating the user with an error
+    const rawPrompt = String(userMessage || '').trim().slice(0, 24000);
     const cleanPrompt = rawPrompt || 'Please read and explain the attached photo or document simply.';
-    const safeAttachments = Array.isArray(attachments) ? attachments.slice(0, 1) : [];
-    const safeHistory = Array.isArray(messages) ? messages.slice(-4) : [];
-    const detectedLang = detectMessageLanguage(cleanPrompt, safeHistory, lang);
+    const rawAttachments = Array.isArray(attachments) ? attachments.slice(0, 3) : [];
+    const rawHistory = Array.isArray(messages) ? messages : [];
+    const detectedLang = detectMessageLanguage(cleanPrompt, rawHistory.slice(-4), lang);
 
     const extractedUrls = await extractWebPagesFromPrompt(cleanPrompt);
     const hasExplicitUrls = extractedUrls.length > 0;
-    const enableWeb =
+    const wantsLiveWeb =
       !hasExplicitUrls &&
       (webSearch === true || (webSearch === 'auto' && LIVE_SEARCH_REGEX.test(cleanPrompt)));
 
-    const requiredPoints = computeWeightedPointCost({
-      promptLength: cleanPrompt.length,
-      attachmentCount: safeAttachments.length,
-      enableWeb,
-      hasExplicitUrls,
-    });
-
-    const quota = await consumeWeightedKaiQuota({
+    const usage = await consumeSmartKaiUsage({
       userId: user.id,
-      points: requiredPoints,
-      isWeb: enableWeb,
+      isImage: false,
+      isWeb: wantsLiveWeb,
+      hasAttachment: rawAttachments.length > 0,
     });
 
-    if (!quota.allowed) {
+    if (!usage.allowed) {
       const errMsg =
-        quota.denialReason === 'GLOBAL_CAP'
-          ? 'Daily capacity is temporarily full — resets at midnight IST, or upgrade to KAI Go for uninterrupted access.'
-          : "You've reached today's free limit. Limits reset at midnight IST, or upgrade for expanded access.";
+        usage.denialReason === 'ATTACHMENT_LIMIT'
+          ? 'Daily photo & file upload limit reached — you can still ask text questions anytime, or upgrade to KΛI Go.'
+          : usage.denialReason === 'GLOBAL_CAP'
+            ? 'Free capacity is temporarily busy — resets automatically at midnight IST, or upgrade to KΛI Go for uninterrupted access.'
+            : "You've reached today's usage limit. Limits reset automatically at midnight IST, or upgrade to continue.";
       return NextResponse.json(
         {
           error: errMsg,
-          code: quota.denialReason || 'QUOTA_EXCEEDED',
-          activePlan: quota.activePlan,
-          pointsUsed: quota.pointsUsed,
-          dailyLimit: quota.dailyLimit,
-          lifetimeImagesUsed: quota.lifetimeImagesUsed,
-          requiredPoints,
+          code: usage.denialReason || 'QUOTA_EXCEEDED',
+          activePlan: usage.activePlan,
         },
         { status: 429 }
       );
     }
+
+    // Tier-aware shaping (user never sees errors for prompt length or search fallback)
+    const promptCap = usage.activePlan === 'pro' ? 12000 : usage.activePlan === 'go' ? 6500 : 4200;
+    const shapedPrompt =
+      cleanPrompt.length > promptCap
+        ? `${cleanPrompt.slice(0, Math.floor(promptCap * 0.72))}\n...[trimmed]...\n${cleanPrompt.slice(-Math.floor(promptCap * 0.25))}`
+        : cleanPrompt;
+
+    const historyLimit =
+      usage.activePlan === 'pro'
+        ? 12
+        : usage.activePlan === 'go'
+          ? 6
+          : usage.tierMode === 'lean'
+            ? 2
+            : 4;
+    const safeHistory = rawHistory.slice(-historyLimit);
+    const maxFiles = usage.activePlan === 'pro' ? 3 : usage.activePlan === 'go' ? 2 : 1;
+    const safeAttachments = rawAttachments.slice(0, maxFiles);
+    const useGoogleSearch = wantsLiveWeb && usage.webAllowed;
 
     const memory = await loadUserMemoryFacts(user.id);
     const memoryTexts = memory.enabled ? memory.facts.map((f) => f.text) : [];
@@ -278,10 +276,9 @@ export async function POST(request: NextRequest) {
       safeAttachments.length === 0 &&
       safeHistory.length === 0 &&
       !hasExplicitUrls &&
+      !wantsLiveWeb &&
       memoryTexts.length === 0;
-    const cacheKey = canUseCache
-      ? `kai:${mode}|${detectedLang}|${enableWeb ? 'w' : 'o'}|${cleanPrompt.toLowerCase()}`
-      : null;
+    const cacheKey = canUseCache ? normalizeKaiCacheKey(mode, detectedLang, shapedPrompt) : null;
 
     const followUps = buildFollowUps(mode, detectedLang);
     const encoder = new TextEncoder();
@@ -296,12 +293,11 @@ export async function POST(request: NextRequest) {
           start(ctrl) {
             sendSse(ctrl, 'meta', {
               cached: true,
-              webUsed: enableWeb,
-              model: 'KAI AI',
+              webUsed: false,
+              model: 'KΛI AI',
               detectedLang,
-              activePlan: quota.activePlan,
-              pointsUsed: quota.pointsUsed,
-              dailyLimit: quota.dailyLimit,
+              activePlan: usage.activePlan,
+              tierMode: usage.tierMode,
             });
             sendSse(ctrl, 'delta', { text: cached.text });
             if (cached.sources.length > 0) {
@@ -311,9 +307,8 @@ export async function POST(request: NextRequest) {
               followUps,
               cached: true,
               detectedLang,
-              activePlan: quota.activePlan,
-              pointsUsed: quota.pointsUsed,
-              dailyLimit: quota.dailyLimit,
+              activePlan: usage.activePlan,
+              tierMode: usage.tierMode,
             });
             ctrl.close();
           },
@@ -329,7 +324,7 @@ export async function POST(request: NextRequest) {
 
     const keys = await resolveGeminiKeys();
     if (keys.length === 0) {
-      return NextResponse.json({ error: 'KAI AI service key is not configured.' }, { status: 503 });
+      return NextResponse.json({ error: 'KΛI AI service key is not configured.' }, { status: 503 });
     }
 
     const { inlineParts, extractedDocsText } = await partitionAttachmentsForGemini(safeAttachments);
@@ -337,7 +332,7 @@ export async function POST(request: NextRequest) {
       (u) => `--- Website: ${u.title} (${u.url}) ---\n${u.text}`
     );
 
-    const enrichedPromptParts = [cleanPrompt];
+    const enrichedPromptParts = [shapedPrompt];
     if (extractedDocsText.length > 0) {
       enrichedPromptParts.push(`\n[Uploaded File Content]\n${extractedDocsText.join('\n\n')}`);
     }
@@ -350,6 +345,7 @@ export async function POST(request: NextRequest) {
       lang,
       detectedLang,
       hasFiles: safeAttachments.length > 0 || urlContextBlocks.length > 0,
+      isLeanTurn: usage.tierMode === 'lean',
       memoryFacts: memoryTexts,
     });
 
@@ -366,12 +362,22 @@ export async function POST(request: NextRequest) {
       parts: [{ text: enrichedPromptParts.join('\n') }, ...inlineParts],
     });
 
+    const modelList = usage.activePlan === 'pro' ? PRO_MODELS : LITE_MODELS;
+    const maxOutputTokens =
+      usage.activePlan === 'pro'
+        ? 1600
+        : usage.activePlan === 'go'
+          ? 900
+          : usage.tierMode === 'lean'
+            ? 300
+            : 650;
+
     let upstreamResponse: Response | null = null;
-    for (const model of FAST_MODELS) {
+    for (const model of modelList) {
       for (const apiKey of keys.slice(0, 2)) {
         try {
           const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 22000);
+          const timer = setTimeout(() => controller.abort(), 24000);
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${apiKey}`;
 
           const reqBody: Record<string, any> = {
@@ -379,14 +385,13 @@ export async function POST(request: NextRequest) {
             contents,
             generationConfig: {
               temperature: mode === 'study' ? 0.35 : 0.6,
-              maxOutputTokens:
-                quota.activePlan === 'pro' ? 1100 : quota.activePlan === 'go' ? 850 : 650,
+              maxOutputTokens,
               ...(model === 'gemini-3.1-flash-lite' || model === 'gemini-3-flash-preview'
                 ? { thinkingConfig: { thinkingBudget: 0 } }
                 : {}),
             },
           };
-          if (enableWeb) {
+          if (useGoogleSearch) {
             reqBody.tools = [{ googleSearch: {} }];
           }
 
@@ -411,11 +416,11 @@ export async function POST(request: NextRequest) {
     }
 
     if (!upstreamResponse || !upstreamResponse.body) {
-      return NextResponse.json({ error: 'Unable to reach KAI AI right now. Please try again.' }, { status: 502 });
+      return NextResponse.json({ error: 'Unable to reach KΛI AI right now. Please try again.' }, { status: 502 });
     }
 
     if (memory.enabled) {
-      void maybeSaveExplicitMemory(user.id, cleanPrompt);
+      void maybeSaveExplicitMemory(user.id, shapedPrompt);
     }
 
     const reader = upstreamResponse.body.getReader();
@@ -430,11 +435,10 @@ export async function POST(request: NextRequest) {
 
         sendSse(ctrl, 'meta', {
           cached: false,
-          webUsed: enableWeb || hasExplicitUrls,
-          model: 'KAI AI',
-          activePlan: quota.activePlan,
-          pointsUsed: quota.pointsUsed,
-          dailyLimit: quota.dailyLimit,
+          webUsed: useGoogleSearch || hasExplicitUrls,
+          model: 'KΛI AI',
+          activePlan: usage.activePlan,
+          tierMode: usage.tierMode,
         });
 
         try {
@@ -494,9 +498,8 @@ export async function POST(request: NextRequest) {
           followUps: finalFollowUps,
           cached: false,
           detectedLang: finalDetectedLang,
-          activePlan: quota.activePlan,
-          pointsUsed: quota.pointsUsed,
-          dailyLimit: quota.dailyLimit,
+          activePlan: usage.activePlan,
+          tierMode: usage.tierMode,
         });
         ctrl.close();
       },
@@ -509,10 +512,8 @@ export async function POST(request: NextRequest) {
         Connection: 'keep-alive',
       },
     });
-  } catch (err: any) {
-    return NextResponse.json(
-      { error: err?.message || 'Unexpected KAI AI server error.' },
-      { status: 500 }
-    );
+  } catch (err) {
+    console.error('[kai-ai/chat] fatal:', err);
+    return NextResponse.json({ error: 'Unexpected error inside KΛI AI.' }, { status: 500 });
   }
 }

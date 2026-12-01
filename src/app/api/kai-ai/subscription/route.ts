@@ -147,7 +147,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       ok: true,
       plan: planId,
-      dailyLimit: planDef.dailyLimit,
+      dailyMessages: planDef.dailyMessages,
       expiresAt,
     });
   }

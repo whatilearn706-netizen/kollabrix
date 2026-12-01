@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkIpRateLimit, getClientIp } from '@/lib/security/ipRateLimit';
 import {
-  consumeWeightedKaiQuota,
+  consumeSmartKaiUsage,
   getAuthenticatedKaiUser,
   resolveGeminiKeys,
 } from '@/lib/kai-ai/supabaseAdmin';
@@ -10,10 +10,9 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 const IMAGE_MODELS = ['gemini-2.5-flash-image', 'gemini-3.1-flash-image-preview'];
-const IMAGE_POINT_COST = 25;
 
 /**
- * Generates an image or sticker via Gemini Image models, strictly capped (2/day, 25 points each).
+ * Generates an image or sticker via Gemini Image models (Free: 1 trial, Go: 20/mo, Pro: 80/mo).
  */
 export async function POST(request: NextRequest) {
   try {
@@ -37,30 +36,26 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Image prompt must be under 1,000 characters.' }, { status: 400 });
     }
 
-    const quota = await consumeWeightedKaiQuota({
+    const usage = await consumeSmartKaiUsage({
       userId: user.id,
-      points: IMAGE_POINT_COST,
       isImage: true,
     });
 
-    if (!quota.allowed) {
+    if (!usage.allowed) {
       const msg =
-        quota.denialReason === 'GLOBAL_CAP'
-          ? 'Daily image capacity is full right now — upgrade to KAI Go to continue creating anytime.'
-          : quota.denialReason === 'IMAGE_TRIAL_USED'
-            ? 'Your complimentary image creation has been used. Upgrade to KAI Go to unlock monthly images.'
-            : quota.denialReason === 'IMAGE_LIMIT'
-              ? 'Monthly image creation limit reached for your plan. Upgrade to KAI Pro for more images.'
+        usage.denialReason === 'GLOBAL_CAP'
+          ? 'Daily image capacity is full right now — upgrade to KΛI Go to continue creating anytime.'
+          : usage.denialReason === 'IMAGE_TRIAL_USED'
+            ? 'Your complimentary image creation has been used. Upgrade to KΛI Go to unlock 20 monthly images.'
+            : usage.denialReason === 'IMAGE_LIMIT'
+              ? 'Monthly image creation limit reached for your plan. Upgrade to KΛI Pro for up to 80 monthly images.'
               : "You've reached today's usage limit. Resets at midnight IST, or upgrade for higher limits.";
       return NextResponse.json(
         {
           error: msg,
-          code: quota.denialReason || 'QUOTA_EXCEEDED',
-          activePlan: quota.activePlan,
-          pointsUsed: quota.pointsUsed,
-          dailyLimit: quota.dailyLimit,
-          lifetimeImagesUsed: quota.lifetimeImagesUsed,
-          requiredPoints: IMAGE_POINT_COST,
+          code: usage.denialReason || 'QUOTA_EXCEEDED',
+          activePlan: usage.activePlan,
+          lifetimeImagesUsed: usage.lifetimeImagesUsed,
         },
         { status: 429 }
       );
@@ -109,11 +104,9 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({
               imageDataUrl,
               caption: caption.trim() || 'Generated image',
-              activePlan: quota.activePlan,
-              pointsUsed: quota.pointsUsed,
-              imagesUsed: quota.imagesUsed,
-              lifetimeImagesUsed: quota.lifetimeImagesUsed,
-              dailyLimit: quota.dailyLimit,
+              activePlan: usage.activePlan,
+              imagesUsed: usage.imagesUsed,
+              lifetimeImagesUsed: usage.lifetimeImagesUsed,
             });
           }
         } catch {}
@@ -124,7 +117,8 @@ export async function POST(request: NextRequest) {
       { error: 'Could not generate that image right now. Please try a simpler description.' },
       { status: 502 }
     );
-  } catch (err: any) {
-    return NextResponse.json({ error: err?.message || 'Image generation failed.' }, { status: 500 });
+  } catch (err) {
+    console.error('[kai-ai/image] fatal:', err);
+    return NextResponse.json({ error: 'Image service unavailable right now.' }, { status: 500 });
   }
 }
