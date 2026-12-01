@@ -292,6 +292,58 @@ export function ArenaWarRoomModals({
                 <div className="text-[11px] text-zinc-400 uppercase">Streak</div>
               </div>
             </div>
+
+            {engine.matchHistory && engine.matchHistory.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-xs font-heading uppercase tracking-wider text-zinc-400">
+                  All Recent Duels ({engine.matchHistory.length})
+                </div>
+                <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+                  {engine.matchHistory.map((m) => {
+                    const isWin = m.outcome === 'win';
+                    const isLeft = m.outcome === 'left';
+                    return (
+                      <div
+                        key={m.id}
+                        className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-xs"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`px-2 py-0.5 rounded font-mono text-[10px] font-extrabold uppercase shrink-0 ${
+                              isWin
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35'
+                                : isLeft
+                                  ? 'bg-amber-500/20 text-amber-300 border border-amber-400/35'
+                                  : 'bg-rose-500/20 text-rose-300 border border-rose-400/35'
+                            }`}
+                          >
+                            {isWin ? 'WON' : isLeft ? 'LEFT' : m.outcome === 'draw' ? 'DRAW' : 'LOST'}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-white truncate">vs {m.opponent}</div>
+                            <div className="text-[10px] text-zinc-400 truncate">
+                              {m.questionTitle || (m.arena === 'bug_hunt' ? 'Bug Hunt' : m.arena === 'web_dev' ? 'Web Clash' : '1v1 Code Duel')}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0 ml-2">
+                          <div
+                            className={`font-mono font-bold ${
+                              m.delta > 0 ? 'text-emerald-300' : m.delta < 0 ? 'text-rose-300' : 'text-zinc-400'
+                            }`}
+                          >
+                            {m.delta > 0 ? `+${m.delta}` : m.delta} ELO
+                          </div>
+                          <div className="text-[10px] text-zinc-500">
+                            {new Date(m.date).toLocaleDateString()}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <div className="space-y-2">
               <div className="text-xs font-heading uppercase tracking-wider text-zinc-400">Season Rank Ladder</div>
               {RANK_TIERS.map((r) => {

@@ -3,15 +3,20 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  Bell,
   CheckCircle2,
+  Clock,
   Flame,
+  Globe,
   Play,
   RotateCcw,
+  Shield,
   Swords,
   Terminal,
   X,
   XCircle,
 } from 'lucide-react';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 import type { BotProfile, CombatModeId, StackLanguage } from './arenaTypes';
 
 type ArenaDifficulty = 'easy' | 'medium' | 'hard';
@@ -34,6 +39,9 @@ interface CodeStrikeInteractiveBoardProps {
   onBack: () => void;
   onLaunchLiveDuel: () => void;
   onCancelSearch: () => void;
+  onOpenHome?: () => void;
+  onOpenHistory?: () => void;
+  onOpenIdentity?: () => void;
 }
 
 interface ModeDemoConfig {
@@ -45,7 +53,6 @@ interface ModeDemoConfig {
   errorTitle: string;
   passBanner: string;
   passCases: [string, string, string];
-  badgeClass: string;
 }
 
 const MODE_DEMO_CONFIG: Record<string, ModeDemoConfig> = {
@@ -54,7 +61,7 @@ const MODE_DEMO_CONFIG: Record<string, ModeDemoConfig> = {
     fileName: 'duel_check.py',
     boringToken: '"boring_leetcode"',
     duelToken: '"1v1_code_duel"',
-    part1: `# ⚔️ 1V1 CODE DUEL // KΛ ARENA
+    part1: `# 1v1 CODE DUEL // KOLLABRIX ARENA
 # 2:00 AM. Still grinding boring LeetCode alone?
 
 mode = "boring_leetcode"
@@ -65,21 +72,20 @@ def enter_arena(mode):
     return "3/3 Test Cases Passed — Enjoying 1v1 with friends!"
 
 print(enter_arena(mode))`,
-    errorTitle: 'RuntimeError: ❌ BORING_LEETCODE_ERR — Zero adrenaline. Grinding alone is boring!',
-    passBanner: '✅ 3/3 TEST CASES PASSED — Welcome to 1v1 Code Duel!',
+    errorTitle: 'RuntimeError: BORING_LEETCODE_ERR — Zero adrenaline. Grinding alone is boring!',
+    passBanner: '3/3 TEST CASES PASSED — Welcome to 1v1 Code Duel!',
     passCases: [
-      '  ✓ Case 1: Live 1v1 Sync ................... PASS (12ms)',
-      '  ✓ Case 2: Rival Pressure ................. PASS (18ms)',
-      '  ✓ Case 3: Enjoying With Friends .......... PASS (9ms)',
+      'Case 1: Live 1v1 Sync ................... PASS (12ms)',
+      'Case 2: Rival Pressure .................. PASS (18ms)',
+      'Case 3: Enjoying With Friends ........... PASS (9ms)',
     ],
-    badgeClass: 'bg-cyan-500/10 border-cyan-400/30 text-cyan-300',
   },
   bug_hunt: {
     title: 'BUG HUNT',
     fileName: 'bug_hunt_check.py',
     boringToken: '"boring_solo"',
     duelToken: '"bug_hunt"',
-    part1: `# 🐛 BUG HUNT // KΛ ARENA
+    part1: `# BUG HUNT // KOLLABRIX ARENA
 # Tired of debugging alone with zero pressure?
 
 mode = "boring_solo"
@@ -90,21 +96,20 @@ def start_bug_hunt(mode):
     return "3/3 Test Cases Passed — Live Bug Hunt Active!"
 
 print(start_bug_hunt(mode))`,
-    errorTitle: 'RuntimeError: ❌ SOLO_DEBUG_ERR — No rival to out-debug. Solo debugging is flat!',
-    passBanner: '✅ 3/3 TEST CASES PASSED — Bug Hunt Ready!',
+    errorTitle: 'RuntimeError: SOLO_DEBUG_ERR — No rival to out-debug. Solo debugging is flat!',
+    passBanner: '3/3 TEST CASES PASSED — Bug Hunt Ready!',
     passCases: [
-      '  ✓ Case 1: Bug Detection Speed ............ PASS (11ms)',
-      '  ✓ Case 2: Clean Patch Verified ........... PASS (16ms)',
-      '  ✓ Case 3: Live Rival Hunt ................ PASS (8ms)',
+      'Case 1: Bug Detection Speed ............. PASS (11ms)',
+      'Case 2: Clean Patch Verified ............ PASS (16ms)',
+      'Case 3: Live Rival Hunt ................. PASS (8ms)',
     ],
-    badgeClass: 'bg-rose-500/10 border-rose-400/30 text-rose-300',
   },
   web_clash: {
     title: 'WEB CLASH',
     fileName: 'web_clash_check.py',
     boringToken: '"boring_solo"',
     duelToken: '"web_clash"',
-    part1: `# 🌐 WEB CLASH // KΛ ARENA
+    part1: `# WEB CLASH // KOLLABRIX ARENA
 # Why build static UI clones when you can clash live?
 
 mode = "boring_solo"
@@ -115,14 +120,13 @@ def start_web_clash(mode):
     return "3/3 Test Cases Passed — Live Web Clash Ready!"
 
 print(start_web_clash(mode))`,
-    errorTitle: 'RuntimeError: ❌ STATIC_UI_ERR — Static UI practice has zero momentum!',
-    passBanner: '✅ 3/3 TEST CASES PASSED — Web Clash Ready!',
+    errorTitle: 'RuntimeError: STATIC_UI_ERR — Static UI practice has zero momentum!',
+    passBanner: '3/3 TEST CASES PASSED — Web Clash Ready!',
     passCases: [
-      '  ✓ Case 1: DOM & Layout Match ............. PASS (10ms)',
-      '  ✓ Case 2: Responsive CSS Rules ........... PASS (14ms)',
-      '  ✓ Case 3: Live Web Clash ................. PASS (7ms)',
+      'Case 1: DOM & Layout Match .............. PASS (10ms)',
+      'Case 2: Responsive CSS Rules ............ PASS (14ms)',
+      'Case 3: Live Web Clash .................. PASS (7ms)',
     ],
-    badgeClass: 'bg-amber-500/10 border-amber-400/30 text-amber-300',
   },
 };
 
@@ -133,19 +137,19 @@ const CRYSTAL_META: Record<
   python: {
     symbol: 'PY',
     label: 'Python',
-    color: 'from-cyan-400 via-sky-500 to-emerald-400 text-cyan-200 border-cyan-300/60',
-    glow: 'shadow-[0_0_45px_rgba(34,211,238,0.45)]',
+    color: 'from-[#38BDF8] via-[#3B82F6] to-emerald-400 text-cyan-100 border-cyan-300/60',
+    glow: 'shadow-[0_0_45px_rgba(56,189,248,0.45)]',
   },
   java: {
     symbol: 'J',
     label: 'Java',
-    color: 'from-amber-400 via-orange-500 to-rose-500 text-amber-200 border-amber-300/60',
+    color: 'from-amber-400 via-orange-500 to-rose-500 text-amber-100 border-amber-300/60',
     glow: 'shadow-[0_0_45px_rgba(251,146,60,0.45)]',
   },
   cpp: {
     symbol: 'C',
     label: 'C++',
-    color: 'from-indigo-400 via-blue-500 to-cyan-400 text-indigo-200 border-indigo-300/60',
+    color: 'from-indigo-400 via-blue-500 to-cyan-400 text-indigo-100 border-indigo-300/60',
     glow: 'shadow-[0_0_45px_rgba(99,102,241,0.45)]',
   },
   web: {
@@ -175,12 +179,62 @@ const LANG_OPTIONS: Array<{ id: StackLanguage; label: string }> = [
   { id: 'web', label: 'Web' },
 ];
 
+function LanguageIcon({ lang }: { lang: StackLanguage }) {
+  if (lang === 'python') {
+    return (
+      <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="none">
+        <path
+          d="M11.9 2C7.8 2 8.1 3.8 8.1 3.8V5.9H12V6.6H6.5C6.5 6.6 4 6.3 4 10.3C4 14.3 6.2 14.1 6.2 14.1H7.5V12.2C7.5 12.2 7.4 10 9.7 10H13.5C13.5 10 15.6 10 15.6 8V4.4C15.6 4.4 15.9 2 11.9 2Z"
+          fill="#38BDF8"
+        />
+        <path
+          d="M12.1 22C16.2 22 15.9 20.2 15.9 20.2V18.1H12V17.4H17.5C17.5 17.4 20 17.7 20 13.7C20 9.7 17.8 9.9 17.8 9.9H16.5V11.8C16.5 11.8 16.6 14 14.3 14H10.5C10.5 14 8.4 14 8.4 16V19.6C8.4 19.6 8.1 22 12.1 22Z"
+          fill="#FACC15"
+        />
+      </svg>
+    );
+  }
+  if (lang === 'cpp') {
+    return (
+      <span className="w-4 h-4 rounded bg-blue-500/25 border border-blue-400/50 text-[8.5px] font-black text-[#60A5FA] inline-flex items-center justify-center shrink-0">
+        C+
+      </span>
+    );
+  }
+  if (lang === 'java') {
+    return (
+      <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="none">
+        <path
+          d="M9 17C9 17 7.5 17.9 10.1 18.2C13.2 18.5 14.8 18.2 18 17.2M10.5 14.2C10.5 14.2 8.8 15 11.6 15.3C13.8 15.5 15.5 15.3 17.5 14.5"
+          stroke="#60A5FA"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+        <path
+          d="M13.5 4.5C14.8 6.2 11.5 7.6 12.2 9.8C12.7 11.2 14.5 11.8 13.8 13M10.2 6.8C11 8 9 9.2 9.8 10.8"
+          stroke="#FB923C"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+        />
+        <path
+          d="M6.5 19.8C10.2 21 15.8 20.9 19 19.5"
+          stroke="#60A5FA"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+  return <Globe className="w-4 h-4 text-[#38BDF8] shrink-0" />;
+}
+
 type RunState = 'idle' | 'error' | 'passed';
 
 /**
- * Chess.com Puzzles-inspired split-screen Code Strike board:
- * - Left: Auto-typing live coding demo ("boring_leetcode" -> Error -> "kollabrix_duel" -> 3/3 Pass)
- * - Right: Synced User + Time/Level/Language controls + Inline PY/J/C/JS crystal matchmaking
+ * Interactive Pre-Duel Coding Sandbox matching the split-card layout in Kollabrix's dark theme:
+ * - Clean top bar with Official Kollabrix BrandLogo (no search bar)
+ * - Left: Numbered Code Editor card + Separate Compiler Output / Test Results card
+ * - Right: Floating Match Setup card with language icons + inline crystal matchmaking
  */
 export function CodeStrikeInteractiveBoard({
   combatMode = 'blitz',
@@ -200,6 +254,9 @@ export function CodeStrikeInteractiveBoard({
   onBack,
   onLaunchLiveDuel,
   onCancelSearch,
+  onOpenHome,
+  onOpenHistory,
+  onOpenIdentity,
 }: CodeStrikeInteractiveBoardProps) {
   const modeMeta = MODE_DEMO_CONFIG[combatMode] || MODE_DEMO_CONFIG.blitz;
   const part1 = modeMeta.part1;
@@ -209,9 +266,11 @@ export function CodeStrikeInteractiveBoard({
   const [autoPlaying, setAutoPlaying] = useState(true);
   const [demoCycle, setDemoCycle] = useState(0);
   const [runState, setRunState] = useState<RunState>('idle');
+  const [outputTab, setOutputTab] = useState<'output' | 'tests'>('output');
   const [outputLines, setOutputLines] = useState<string[]>([
-    `$ python3 ${modeMeta.fileName}`,
-    'Typing live demo...',
+    `> python3 ${modeMeta.fileName}`,
+    '$ Running your code...',
+    '$ Waiting for opponent...',
   ]);
 
   const executeCode = (src: string) => {
@@ -223,25 +282,23 @@ export function CodeStrikeInteractiveBoard({
     if (hasBoring || !hasDuel) {
       setRunState('error');
       setOutputLines([
-        `$ python3 ${modeMeta.fileName}`,
-        'Traceback (most recent call last):',
-        `  File "${modeMeta.fileName}", line 11, in <module>`,
-        '    print(mode_check)',
-        modeMeta.errorTitle,
+        `> python3 ${modeMeta.fileName}`,
+        '$ Traceback (most recent call last):',
+        `$   File "${modeMeta.fileName}", line 7, in <module>`,
+        `$ ❌ ${modeMeta.errorTitle}`,
       ]);
       return;
     }
 
     setRunState('passed');
     setOutputLines([
-      `$ python3 ${modeMeta.fileName}`,
-      '⚡ Compiling & running 3 live test cases...',
-      ...modeMeta.passCases,
-      modeMeta.passBanner,
+      `> python3 ${modeMeta.fileName}`,
+      '$ Compiling & running 3 live test cases...',
+      ...modeMeta.passCases.map((c) => `$ ✓ ${c}`),
+      `$ ✅ ${modeMeta.passBanner}`,
     ]);
   };
 
-  // Auto-typing video-style demo loop on the left compiler
   useEffect(() => {
     if (!autoPlaying) return;
 
@@ -255,10 +312,13 @@ export function CodeStrikeInteractiveBoard({
 
     (async () => {
       setRunState('idle');
-      setOutputLines([`$ python3 ${modeMeta.fileName}`, 'Writing code...']);
+      setOutputLines([
+        `> python3 ${modeMeta.fileName}`,
+        '$ Running your code...',
+        '$ Waiting for opponent...',
+      ]);
       setCode('');
 
-      // 1. Type boring solo version fast & smoothly
       for (let i = 4; i <= part1.length; i += 4) {
         if (cancelled) return;
         setCode(part1.slice(0, i));
@@ -269,12 +329,10 @@ export function CodeStrikeInteractiveBoard({
       await sleep(350);
       if (cancelled) return;
 
-      // 2. Auto-Run -> Show relatable error
       executeCode(part1);
       await sleep(1500);
       if (cancelled) return;
 
-      // 3. Auto-rewrite mode to active Arena mode
       const idxStart = part1.indexOf(modeMeta.boringToken);
       const prefix = part1.slice(0, idxStart);
       const suffix = part1.slice(idxStart + modeMeta.boringToken.length);
@@ -295,7 +353,6 @@ export function CodeStrikeInteractiveBoard({
       await sleep(350);
       if (cancelled) return;
 
-      // 4. Auto-Run -> Pass all 3/3 test cases!
       executeCode(part2);
       await sleep(3600);
       if (cancelled) return;
@@ -311,322 +368,465 @@ export function CodeStrikeInteractiveBoard({
 
   const crystal = CRYSTAL_META[algoLanguage] || CRYSTAL_META.python;
   const selectedMins = Math.round((timeLimit || 300) / 60);
+  const initialLetter = (playerName?.[0] || 'G').toUpperCase();
+  const lineCount = Math.max(11, (code || '').split('\n').length);
 
   return (
-    <div className="min-h-screen w-full bg-[#07090d] text-zinc-100 flex flex-col lg:flex-row">
-      {/* LEFT 65%: AUTO-PLAYING VIDEO-STYLE INTERACTIVE COMPILER */}
-      <div className="flex-1 p-4 sm:p-6 flex flex-col gap-4 min-w-0">
-        <div className="flex items-center justify-between gap-3">
+    <div className="min-h-screen w-full bg-[#060A13] text-slate-100 flex flex-col">
+      {/* TOP BAR: Official Kollabrix Logo + Right Controls (No Search Bar) */}
+      <header className="h-[56px] px-4 sm:px-7 border-b border-white/[0.07] bg-[#070B14]/90 backdrop-blur-md flex items-center justify-between shrink-0">
+        <button
+          type="button"
+          onClick={onOpenHome || onBack}
+          title="Kollabrix Home"
+          className="cursor-pointer"
+        >
+          <BrandLogo size="sm" wordmarkColor="light" />
+        </button>
+
+        <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => {
-              if (inlineSearching) onCancelSearch();
-              onBack();
-            }}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#11151d] hover:bg-[#181e29] border border-white/10 text-sm font-semibold text-zinc-200 hover:text-white transition-colors cursor-pointer"
+            onClick={onOpenHistory}
+            title="Recent Coding Duels"
+            className="w-8 h-8 rounded-full hover:bg-white/5 flex items-center justify-center text-slate-300 hover:text-white transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to Arena</span>
+            <Bell className="w-4 h-4" />
           </button>
-
-          <span className={`px-3 py-1 rounded-md border font-mono text-xs font-bold ${modeMeta.badgeClass}`}>
-            {modeMeta.title} · {crystal.label.toUpperCase()}
-          </span>
+          <button
+            type="button"
+            onClick={onOpenIdentity}
+            title="Gamer Identity"
+            className="relative w-8 h-8 rounded-full bg-[#141D2F] border border-white/15 flex items-center justify-center text-xs font-extrabold text-white cursor-pointer hover:border-[#38BDF8]/60 transition-colors"
+          >
+            {initialLetter}
+            <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#070B14]" />
+          </button>
         </div>
+      </header>
 
-        {/* Glowing Compiler Window */}
-        <div
-          className={`flex-1 rounded-2xl bg-[#0c1018] border transition-all duration-300 flex flex-col overflow-hidden shadow-[0_0_50px_rgba(34,211,238,0.08)] ${
-            runState === 'passed'
-              ? 'border-emerald-400/55 shadow-[0_0_55px_rgba(16,185,129,0.2)]'
-              : runState === 'error'
-                ? 'border-rose-400/45 shadow-[0_0_45px_rgba(244,63,94,0.16)]'
-                : 'border-cyan-400/25'
-          }`}
-        >
-          {/* Editor Header */}
-          <div className="px-4 py-2.5 bg-[#121722] border-b border-white/10 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-400/80" />
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-400/80" />
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400/80" />
-              <span className="ml-2 font-mono text-xs text-zinc-300">{modeMeta.fileName}</span>
-              {autoPlaying && (
-                <span className="ml-2 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-bold text-emerald-300">
-                  AUTO DEMO
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setAutoPlaying(true);
-                  setDemoCycle((c) => c + 1);
-                }}
-                className="p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/5 cursor-pointer"
-                title="Replay Auto Demo"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAutoPlaying(false);
-                  executeCode(code);
-                }}
-                className="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-[0_4px_16px_rgba(16,185,129,0.35)] transition-all cursor-pointer"
-                style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
-              >
-                <Play className="w-3.5 h-3.5 fill-current" />
-                <span>Run Code</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Editable Code Area */}
-          <textarea
-            value={code}
-            onFocus={() => setAutoPlaying(false)}
-            onChange={(e) => {
-              setAutoPlaying(false);
-              setCode(e.target.value);
-            }}
-            spellCheck={false}
-            aria-label="Code Strike interactive compiler"
-            className="flex-1 min-h-[260px] w-full bg-[#0a0d14] text-zinc-100 font-mono text-xs sm:text-sm leading-relaxed p-4 sm:p-5 resize-none focus:outline-none selection:bg-cyan-500/30"
-          />
-
-          {/* Live Compiler Output Console */}
-          <div className="border-t border-white/10 bg-[#080a0f] p-4 space-y-1.5 min-h-[150px]">
-            <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-zinc-400 mb-1">
-              <span className="inline-flex items-center gap-1.5">
-                <Terminal className="w-3.5 h-3.5 text-cyan-400" />
-                Compiler Output
-              </span>
-              {runState === 'error' && (
-                <span className="text-rose-400 font-bold inline-flex items-center gap-1">
-                  <XCircle className="w-3.5 h-3.5" /> Failed (0/3)
-                </span>
-              )}
-              {runState === 'passed' && (
-                <span className="text-emerald-400 font-bold inline-flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Passed (3/3)
-                </span>
-              )}
-            </div>
-
-            <pre
-              className={`font-mono text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap ${
-                runState === 'error'
-                  ? 'text-rose-300'
-                  : runState === 'passed'
-                    ? 'text-emerald-300'
-                    : 'text-zinc-300'
-              }`}
-            >
-              {outputLines.join('\n')}
-            </pre>
-          </div>
-        </div>
-      </div>
-
-      {/* RIGHT 35%: SYNCED MATCH SETUP & INLINE CRYSTAL MATCHMAKING */}
-      <aside className="w-full lg:w-96 shrink-0 bg-[#0d1118] border-t lg:border-t-0 lg:border-l border-white/10 p-6 flex flex-col justify-between gap-6">
-        {inlineSearching ? (
-          /* INLINE RIGHT-PANEL LIVE DUEL SEARCH + LANGUAGE CRYSTAL ANIMATION */
-          <div className="flex-1 flex flex-col items-center justify-between text-center py-4">
-            <div className="space-y-1">
-              <img
-                src={avatarUrl}
-                alt={playerName}
-                className="w-14 h-14 rounded-2xl object-cover border-2 border-cyan-400/50 mx-auto shadow-[0_0_24px_rgba(34,211,238,0.25)]"
-              />
-              <h2
-                className="text-xl font-extrabold text-white pt-2"
-                style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
-              >
-                {playerName}
-              </h2>
-              <p className="text-sm font-semibold text-cyan-300">
-                {crystal.label} · {difficulty.toUpperCase()} · {selectedMins} min
-              </p>
-            </div>
-
-            {/* Animated Forming Language Crystal (PY / J / C / JS) */}
-            <div className="my-auto py-8 flex flex-col items-center gap-5">
-              <div className="relative w-32 h-32 flex items-center justify-center">
-                <div
-                  className={`absolute inset-0 rounded-3xl rotate-45 bg-gradient-to-br ${crystal.color} opacity-25 blur-xl animate-pulse`}
-                />
-                <div
-                  className={`relative w-24 h-24 rounded-2xl rotate-45 border-2 bg-[#0b101a] flex items-center justify-center ${crystal.color} ${crystal.glow} animate-[spin_8s_linear_infinite]`}
-                >
-                  <div className="w-16 h-16 rounded-xl border border-white/25 bg-white/5" />
-                </div>
-                <span
-                  className="absolute text-3xl font-black tracking-tight text-white drop-shadow-[0_0_16px_rgba(255,255,255,0.65)]"
-                  style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
-                >
-                  {crystal.symbol}
-                </span>
-              </div>
-
-              <div className="space-y-1">
-                <p
-                  className="text-base font-extrabold text-white"
-                  style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
-                >
-                  {faceOffStatus === 'scanning'
-                    ? `${crystal.symbol} Loading · Finding Rival...`
-                    : faceOffStatus === 'locked'
-                      ? `Matched: ${rivalProfile.name}`
-                      : `Launching in ${countdownNum}...`}
-                </p>
-                <p className="text-xs text-zinc-400">
-                  {faceOffStatus === 'scanning'
-                    ? `Matching ~${elo} ELO ${crystal.label} contender`
-                    : `${rivalProfile.college} · ${rivalProfile.elo} ELO`}
-                </p>
-              </div>
-            </div>
-
+      {/* MAIN WORKSPACE */}
+      <main className="flex-1 max-w-[1360px] w-full mx-auto px-4 sm:px-7 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* LEFT 8 COLS: SUBHEADER + CODE EDITOR CARD + COMPILER OUTPUT CARD */}
+        <div className="lg:col-span-8 flex flex-col gap-3.5 min-w-0">
+          {/* Subheader Row */}
+          <div className="flex items-center justify-between gap-3">
             <button
               type="button"
-              onClick={onCancelSearch}
-              className="w-full py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-sm font-bold text-zinc-300 hover:text-white inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              onClick={() => {
+                if (inlineSearching) onCancelSearch();
+                onBack();
+              }}
+              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#0D1424] hover:bg-[#141E34] border border-white/15 hover:border-[#38BDF8]/50 text-xs font-semibold text-slate-200 hover:text-white transition-all cursor-pointer"
             >
-              <X className="w-4 h-4" />
-              <span>Cancel Search</span>
+              <ArrowLeft className="w-3.5 h-3.5 text-[#38BDF8]" />
+              <span>Back to Arena</span>
             </button>
+
+            <span className="px-3.5 py-1 rounded-full bg-[#0D1424] border border-blue-400/30 font-mono text-[11px] font-bold text-[#60A5FA]">
+              {modeMeta.title} • {crystal.label.toUpperCase()}
+            </span>
           </div>
-        ) : (
-          /* SYNCED MATCH CONTROLS (TIME, LEVEL, LANGUAGE) */
-          <>
-            <div className="space-y-6">
-              {/* Top User Identity */}
-              <div className="flex items-center gap-3 pb-4 border-b border-white/10">
+
+          {/* CARD 1: CODE EDITOR WITH LINE NUMBERS */}
+          <div
+            className={`flex-1 rounded-2xl bg-[#0A0F1C] border transition-all duration-300 flex flex-col overflow-hidden shadow-[0_18px_48px_rgba(0,0,0,0.55)] ${
+              runState === 'passed'
+                ? 'border-emerald-400/50 shadow-[0_0_40px_rgba(16,185,129,0.14)]'
+                : runState === 'error'
+                  ? 'border-rose-400/45 shadow-[0_0_36px_rgba(244,63,94,0.12)]'
+                  : 'border-white/12'
+            }`}
+          >
+            {/* Editor Header */}
+            <div className="px-4 py-2.5 bg-[#0E1526] border-b border-white/[0.08] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+                <span className="ml-2 inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-slate-200">
+                  <LanguageIcon lang={algoLanguage} />
+                  <span>{modeMeta.fileName}</span>
+                </span>
+                {autoPlaying && (
+                  <span className="ml-1.5 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-bold text-emerald-300">
+                    AUTO DEMO
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAutoPlaying(true);
+                    setDemoCycle((c) => c + 1);
+                  }}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+                  title="Replay Auto Demo"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAutoPlaying(false);
+                    executeCode(code);
+                  }}
+                  style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+                  className="px-4 py-1.5 rounded-full bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#60A5FA] hover:to-[#3B82F6] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-[0_0_20px_rgba(59,130,246,0.45)] transition-all cursor-pointer"
+                >
+                  <Play className="w-3 h-3 fill-current" />
+                  <span>Run Code</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Numbered Code Editor Body */}
+            <div className="flex-1 flex min-h-[275px] bg-[#070B14]">
+              <div
+                aria-hidden="true"
+                className="w-11 py-4 pr-3 text-right font-mono text-[13px] leading-[1.7] text-slate-600 select-none border-r border-white/[0.05] bg-[#080D18]/60"
+              >
+                {Array.from({ length: lineCount }).map((_, idx) => (
+                  <div key={idx}>{idx + 1}</div>
+                ))}
+              </div>
+
+              <textarea
+                value={code}
+                onFocus={() => setAutoPlaying(false)}
+                onChange={(e) => {
+                  setAutoPlaying(false);
+                  setCode(e.target.value);
+                }}
+                spellCheck={false}
+                className="flex-1 w-full p-4 bg-transparent font-mono text-[13px] sm:text-[13.5px] leading-[1.7] text-slate-100 focus:outline-none resize-none"
+              />
+            </div>
+          </div>
+
+          {/* CARD 2: SEPARATE COMPILER OUTPUT / TEST RESULTS PANEL */}
+          <div className="rounded-2xl bg-[#0A0F1C] border border-white/12 overflow-hidden shadow-[0_14px_38px_rgba(0,0,0,0.45)]">
+            <div className="px-4 bg-[#0E1526] border-b border-white/[0.08] flex items-center justify-between">
+              <div className="flex items-center gap-5">
+                <button
+                  type="button"
+                  onClick={() => setOutputTab('output')}
+                  className={`py-2.5 text-xs font-bold inline-flex items-center gap-1.5 border-b-2 transition-colors cursor-pointer ${
+                    outputTab === 'output'
+                      ? 'border-[#38BDF8] text-white'
+                      : 'border-transparent text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <Terminal className="w-3.5 h-3.5 text-[#38BDF8]" />
+                  <span>Compiler Output</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setOutputTab('tests')}
+                  className={`py-2.5 text-xs font-bold inline-flex items-center gap-1.5 border-b-2 transition-colors cursor-pointer ${
+                    outputTab === 'tests'
+                      ? 'border-[#38BDF8] text-white'
+                      : 'border-transparent text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Test Results</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-3">
+                {runState === 'error' && (
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-rose-400">
+                    <XCircle className="w-3.5 h-3.5" /> FAILED (0/3)
+                  </span>
+                )}
+                {runState === 'passed' && (
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-emerald-400">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> PASSED (3/3)
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  Live
+                </span>
+              </div>
+            </div>
+
+            <div className="p-4 bg-[#070B14] min-h-[124px] font-mono text-xs leading-relaxed">
+              {outputTab === 'output' ? (
+                <div className="space-y-1">
+                  {outputLines.map((line, idx) => (
+                    <div
+                      key={idx}
+                      className={
+                        line.includes('❌') || line.includes('RuntimeError')
+                          ? 'text-rose-400 font-semibold'
+                          : line.includes('✅') || line.includes('PASS')
+                            ? 'text-emerald-300 font-semibold'
+                            : idx === 0
+                              ? 'text-slate-200'
+                              : 'text-slate-400'
+                      }
+                    >
+                      {line}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {modeMeta.passCases.map((tc, idx) => {
+                    const label = tc.split('.')[0];
+                    return (
+                      <div
+                        key={idx}
+                        className={`p-2.5 rounded-xl border ${
+                          runState === 'passed'
+                            ? 'bg-emerald-500/10 border-emerald-400/35 text-emerald-300'
+                            : runState === 'error'
+                              ? 'bg-rose-500/10 border-rose-400/35 text-rose-300'
+                              : 'bg-white/[0.03] border-white/10 text-slate-400'
+                        }`}
+                      >
+                        <div className="font-bold text-[11px]">{label}</div>
+                        <div className="text-[10px] mt-0.5 opacity-80">
+                          {runState === 'passed'
+                            ? '✓ Passed'
+                            : runState === 'error'
+                              ? '✕ Runtime Error'
+                              : 'Pending Run'}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* RIGHT 4 COLS: FLOATING SETUP & INLINE CRYSTAL MATCHMAKING CARD */}
+        <aside className="lg:col-span-4 rounded-2xl bg-[#0A0F1C] border border-white/12 p-5 flex flex-col justify-between gap-6 shadow-[0_18px_48px_rgba(0,0,0,0.55)]">
+          {inlineSearching ? (
+            /* INLINE LANGUAGE CRYSTAL MATCHMAKING */
+            <div className="flex-1 flex flex-col justify-between gap-5">
+              {/* Top Player Card */}
+              <div className="p-3.5 rounded-xl bg-[#0E1526] border border-white/10 flex items-center gap-3">
                 <img
                   src={avatarUrl}
                   alt={playerName}
-                  className="w-12 h-12 rounded-xl object-cover border border-white/20 shrink-0"
+                  className="w-11 h-11 rounded-full object-cover border border-cyan-400/40 shrink-0"
                 />
                 <div className="min-w-0">
-                  <h2
-                    className="text-lg font-extrabold text-white truncate"
+                  <div
+                    className="text-sm font-extrabold text-white truncate"
                     style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
                   >
                     {playerName}
-                  </h2>
-                  <p className="text-xs font-semibold text-zinc-400">
-                    {elo} ELO · {modeMeta.title}
+                  </div>
+                  <div className="text-xs font-semibold text-[#60A5FA] mt-0.5">
+                    {crystal.label} · {difficulty.toUpperCase()} · {selectedMins} min
+                  </div>
+                </div>
+              </div>
+
+              {/* Center Animated Crystal */}
+              <div className="flex-1 flex flex-col items-center justify-center text-center py-4 space-y-5">
+                <div className="relative w-32 h-32 flex items-center justify-center">
+                  <div className="absolute inset-0 rounded-full border border-dashed border-[#38BDF8]/35 animate-spin [animation-duration:7s]" />
+                  <div className="absolute inset-3 rounded-2xl rotate-45 border border-white/15 bg-white/[0.03] animate-pulse" />
+                  <div
+                    className={`relative w-20 h-20 rounded-2xl rotate-45 bg-gradient-to-br ${crystal.color} border-2 ${crystal.glow} flex items-center justify-center transition-all duration-300`}
+                  >
+                    <span
+                      className="-rotate-45 text-2xl font-black tracking-tight text-slate-950 drop-shadow"
+                      style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+                    >
+                      {faceOffStatus === 'countdown' ? countdownNum : crystal.symbol}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <div
+                    className="text-sm font-extrabold text-white"
+                    style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+                  >
+                    {faceOffStatus === 'scanning' &&
+                      `${crystal.symbol} Loading · Finding Rival...`}
+                    {faceOffStatus === 'locked' && 'Rival Locked! Preparing IDE...'}
+                    {faceOffStatus === 'countdown' && `Starting in ${countdownNum}...`}
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    {faceOffStatus === 'scanning'
+                      ? `Matching ~${elo} ELO ${crystal.label} contender`
+                      : `Matched vs ${rivalProfile.name} (${rivalProfile.elo} ELO)`}
                   </p>
                 </div>
-              </div>
 
-              {/* Time Selector (Synced with Lobby) */}
-              <div className="space-y-2">
-                <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400">
-                  Time Control
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {TIME_OPTIONS.map((t) => {
-                    const active = selectedMins === Math.round(t.secs / 60);
-                    return (
-                      <button
-                        key={t.secs}
-                        type="button"
-                        onClick={() => onChangeTime(t.secs)}
-                        className={`py-2.5 rounded-xl text-sm font-bold border transition-all cursor-pointer ${
-                          active
-                            ? 'bg-emerald-500/15 border-emerald-400/75 text-white shadow-[0_0_16px_rgba(16,185,129,0.22)]'
-                            : 'bg-[#151a26] border-white/10 text-zinc-300 hover:text-white'
-                        }`}
-                      >
-                        {t.label}
-                      </button>
-                    );
-                  })}
+                {/* Bottom Rival Card */}
+                <div className="w-full p-3.5 rounded-xl bg-[#0E1526] border border-white/10 flex items-center gap-3 text-left">
+                  <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-lg shrink-0">
+                    {faceOffStatus === 'scanning' ? '⚡' : rivalProfile.avatarEmoji}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-bold text-white truncate">
+                      {faceOffStatus === 'scanning' ? 'Scanning Arena...' : rivalProfile.name}
+                    </div>
+                    <div className="text-xs text-slate-400 truncate">
+                      {faceOffStatus === 'scanning'
+                        ? `${crystal.label} · ${selectedMins} min Ranked`
+                        : `${rivalProfile.college} · ${rivalProfile.elo} ELO`}
+                    </div>
+                  </div>
                 </div>
-              </div>
-
-              {/* Level Selector */}
-              <div className="space-y-2">
-                <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400">
-                  Level
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {LEVEL_OPTIONS.map((lvl) => {
-                    const active = difficulty === lvl.id;
-                    return (
-                      <button
-                        key={lvl.id}
-                        type="button"
-                        onClick={() => onChangeDifficulty(lvl.id)}
-                        className={`py-2.5 rounded-xl text-sm font-bold border transition-all cursor-pointer ${
-                          active
-                            ? 'bg-cyan-500/15 border-cyan-400/75 text-white shadow-[0_0_16px_rgba(34,211,238,0.2)]'
-                            : 'bg-[#151a26] border-white/10 text-zinc-300 hover:text-white'
-                        }`}
-                      >
-                        {lvl.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Language Selector */}
-              <div className="space-y-2">
-                <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400">
-                  Language
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {LANG_OPTIONS.map((lang) => {
-                    const active = algoLanguage === lang.id;
-                    return (
-                      <button
-                        key={lang.id}
-                        type="button"
-                        onClick={() => onChangeLanguage(lang.id)}
-                        className={`py-2.5 rounded-xl text-sm font-bold border transition-all cursor-pointer ${
-                          active
-                            ? 'bg-white/15 border-white/50 text-white'
-                            : 'bg-[#151a26] border-white/10 text-zinc-300 hover:text-white'
-                        }`}
-                      >
-                        {lang.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            {/* Bottom Launch Action */}
-            <div className="space-y-3 pt-4 border-t border-white/10">
-              <div className="flex items-center justify-between text-xs font-semibold text-zinc-400">
-                <span className="inline-flex items-center gap-1.5">
-                  <Flame className="w-4 h-4 text-amber-400" />
-                  {elo} ELO
-                </span>
-                <span className="text-emerald-400">+24 ELO Stakes</span>
               </div>
 
               <button
                 type="button"
-                onClick={onLaunchLiveDuel}
-                style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
-                className="w-full py-3.5 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-500 hover:from-emerald-300 hover:to-emerald-400 text-slate-950 text-base font-extrabold tracking-tight inline-flex items-center justify-center gap-2 transition-all cursor-pointer shadow-[0_4px_0_#047857,0_10px_28px_rgba(16,185,129,0.42)] active:translate-y-[2px]"
+                onClick={onCancelSearch}
+                className="w-full py-2.5 rounded-xl bg-[#141C2E] hover:bg-[#1C2740] border border-white/12 text-xs font-bold text-slate-200 inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
-                <Swords className="w-4 h-4" />
-                <span>Launch Live Duel</span>
+                <X className="w-4 h-4" />
+                <span>Cancel Search</span>
               </button>
             </div>
-          </>
-        )}
-      </aside>
+          ) : (
+            /* MATCH SETUP CONTROLS */
+            <>
+              <div className="space-y-5">
+                {/* User Identity Card */}
+                <div className="relative p-3.5 rounded-xl bg-[#0E1526] border border-white/10 flex items-center gap-3">
+                  <div className="relative shrink-0">
+                    <img
+                      src={avatarUrl}
+                      alt={playerName}
+                      className="w-11 h-11 rounded-full object-cover border border-blue-400/40"
+                    />
+                    <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#0E1526]" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h2
+                      className="text-sm font-extrabold text-white truncate"
+                      style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+                    >
+                      {playerName}
+                    </h2>
+                    <p className="text-[11px] font-semibold text-slate-300 flex items-center gap-1 mt-0.5">
+                      <Shield className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      <span>
+                        {elo} ELO • {modeMeta.title}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                {/* Time Control */}
+                <div className="space-y-2">
+                  <label className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                    <Clock className="w-3.5 h-3.5 text-[#38BDF8]" />
+                    <span>Time Control</span>
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {TIME_OPTIONS.map((t) => {
+                      const active = selectedMins === Math.round(t.secs / 60);
+                      return (
+                        <button
+                          key={t.secs}
+                          type="button"
+                          onClick={() => onChangeTime(t.secs)}
+                          className={`py-2.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                            active
+                              ? 'bg-[#3B82F6]/20 border-[#38BDF8] text-white shadow-[0_0_16px_rgba(56,189,248,0.28)]'
+                              : 'bg-[#0E1526] border-white/10 text-slate-300 hover:text-white hover:border-white/25'
+                          }`}
+                        >
+                          {t.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Level Selector */}
+                <div className="space-y-2">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                    Level
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {LEVEL_OPTIONS.map((lvl) => {
+                      const active = difficulty === lvl.id;
+                      return (
+                        <button
+                          key={lvl.id}
+                          type="button"
+                          onClick={() => onChangeDifficulty(lvl.id)}
+                          className={`py-2.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                            active
+                              ? 'bg-[#3B82F6]/20 border-[#38BDF8] text-white shadow-[0_0_16px_rgba(56,189,248,0.28)]'
+                              : 'bg-[#0E1526] border-white/10 text-slate-300 hover:text-white hover:border-white/25'
+                          }`}
+                        >
+                          {lvl.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Language Selector with Icons */}
+                <div className="space-y-2">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                    Language
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {LANG_OPTIONS.map((lang) => {
+                      const active = algoLanguage === lang.id;
+                      return (
+                        <button
+                          key={lang.id}
+                          type="button"
+                          onClick={() => onChangeLanguage(lang.id)}
+                          className={`py-2.5 px-3 rounded-full text-xs font-bold border inline-flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                            active
+                              ? 'bg-[#3B82F6]/20 border-[#38BDF8] text-white shadow-[0_0_16px_rgba(56,189,248,0.28)]'
+                              : 'bg-[#0E1526] border-white/10 text-slate-300 hover:text-white hover:border-white/25'
+                          }`}
+                        >
+                          <LanguageIcon lang={lang.id} />
+                          <span>{lang.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Bottom Launch CTA */}
+              <div className="space-y-3 pt-4 border-t border-white/10">
+                <div className="flex items-center justify-between text-xs text-slate-300">
+                  <span className="inline-flex items-center gap-1.5 font-bold">
+                    <Flame className="w-4 h-4 text-amber-400 fill-amber-400" /> {elo} ELO
+                  </span>
+                  <span className="font-bold text-emerald-400">+24 ELO Stakes</span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onLaunchLiveDuel}
+                  style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#60A5FA] hover:to-[#3B82F6] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-[0_0_28px_rgba(59,130,246,0.5)] transition-all cursor-pointer"
+                >
+                  <Swords className="w-4 h-4" />
+                  <span>Launch Live Duel</span>
+                </button>
+              </div>
+            </>
+          )}
+        </aside>
+      </main>
     </div>
   );
 }

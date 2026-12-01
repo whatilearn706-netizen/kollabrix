@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   BarChart2,
@@ -13,12 +13,11 @@ import {
   Home,
   Play,
   Puzzle,
-  Search,
-  Swords,
   Target,
   Trophy,
   Zap,
 } from 'lucide-react';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 import { useArenaEngine } from './useArenaEngine';
 import { ArenaIdentitySetupModal } from './ArenaIdentitySetupModal';
 import { ArenaWarRoomModals, type WarRoomModalType } from './ArenaWarRoomModals';
@@ -37,29 +36,41 @@ function getAvatarImageUrl(avatarId?: string, customUrl?: string): string {
   return match?.image || PROVING_GROUNDS_AVATARS[0].image;
 }
 
+function formatRelativeDuelTime(isoDate: string): string {
+  const diffMs = Date.now() - new Date(isoDate).getTime();
+  if (!Number.isFinite(diffMs) || diffMs < 60_000) return 'Just now';
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 7) return `${days}d ago`;
+  return new Date(isoDate).toLocaleDateString();
+}
+
+function formatArenaLabel(arena?: string): string {
+  if (arena === 'bug_hunt') return 'Bug Hunt';
+  if (arena === 'web_dev' || arena === 'web_clash') return 'Web Clash';
+  return '1v1 Code Duel';
+}
+
 /**
- * Exact 1:1 Kollabrix Arena Command Hub matching the reference dark-gaming layout
- * while keeping every illustration and UI detail 100% coding-themed.
+ * Kollabrix Arena Command Hub:
+ * - Official Kollabrix BrandLogo in top-left sidebar
+ * - Clean sidebar nav (Home, Challenges, Leaderboard)
+ * - Clean top right bar (no search bar)
+ * - Spacious 4 Play Mode cards
+ * - Live Recent Coding Duels feed showing played, won, lost, and exited matches
  */
 export function ArenaLobby({ engine }: ArenaLobbyProps) {
   const [activeModal, setActiveModal] = useState<WarRoomModalType>(null);
   const [showIdentityModal, setShowIdentityModal] = useState(false);
   const [activeBoardMode, setActiveBoardMode] = useState<CombatModeId | null>(null);
   const [invitedFriend, setInvitedFriend] = useState<InvitedFriendStage | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
   const [mounted, setMounted] = useState(false);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setMounted(true);
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   const ownName = mounted
@@ -83,22 +94,6 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
     engine.createCustomRoom();
   };
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) {
-      setActiveModal('challenges');
-      return;
-    }
-    if (q.includes('rank') || q.includes('elo') || q.includes('leader') || q.includes('player')) {
-      setActiveModal('leaderboard');
-    } else if (q.includes('hist') || q.includes('match')) {
-      setActiveModal('history');
-    } else {
-      setActiveModal('challenges');
-    }
-  };
-
   if (activeBoardMode) {
     return (
       <CodeStrikeInteractiveBoard
@@ -119,39 +114,40 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
         onBack={() => setActiveBoardMode(null)}
         onLaunchLiveDuel={() => engine.launchInstantMatch(false, true)}
         onCancelSearch={() => engine.cancelInlineMatchmaking()}
+        onOpenHome={engine.onClose}
+        onOpenHistory={() => {
+          setActiveBoardMode(null);
+          setActiveModal('history');
+        }}
+        onOpenIdentity={() => {
+          setActiveBoardMode(null);
+          setShowIdentityModal(true);
+        }}
       />
     );
   }
 
   return (
     <div className="min-h-screen w-full bg-[#060A13] text-slate-100 flex flex-col lg:flex-row overflow-x-hidden">
-      {/* A. LEFT SIDEBAR (216px) */}
-      <aside className="relative w-full lg:w-[216px] shrink-0 bg-[#080D18] border-b lg:border-b-0 lg:border-r border-white/[0.07] flex lg:flex-col justify-between overflow-hidden">
+      {/* A. LEFT SIDEBAR (220px) */}
+      <aside className="relative w-full lg:w-[220px] shrink-0 bg-[#080D18] border-b lg:border-b-0 lg:border-r border-white/[0.07] flex lg:flex-col justify-between overflow-hidden">
         <div className="relative z-10 flex lg:flex-col items-center lg:items-stretch w-full">
-          {/* KOLLABRIX Branding */}
+          {/* Official Kollabrix BrandLogo */}
           <button
             type="button"
             onClick={engine.onClose}
             title="Return to Kollabrix Home"
-            className="flex items-center gap-2.5 px-4 py-4 lg:px-5 lg:py-5 text-left group cursor-pointer shrink-0"
+            className="flex items-center px-4 py-4 lg:px-5 lg:py-5 text-left cursor-pointer shrink-0"
           >
-            <div className="w-7 h-7 rounded-lg bg-[#111B2E] border border-cyan-400/35 flex items-center justify-center shadow-[0_0_14px_rgba(56,189,248,0.2)]">
-              <Code2 className="w-4 h-4 text-[#38BDF8]" />
-            </div>
-            <span
-              className="text-[15px] font-black tracking-[0.12em] text-white group-hover:text-[#38BDF8] transition-colors"
-              style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
-            >
-              KOLLABRI<span className="text-[#38BDF8]">X</span>
-            </span>
+            <BrandLogo size="sm" wordmarkColor="light" />
           </button>
 
-          {/* Navigation Items */}
-          <nav className="flex lg:flex-col gap-0.5 px-2 lg:px-0 py-1 overflow-x-auto w-full">
+          {/* Navigation Items: Home, Challenges, Leaderboard */}
+          <nav className="flex lg:flex-col gap-1 px-2 lg:px-0 py-1 overflow-x-auto w-full">
             <button
               type="button"
               onClick={() => setActiveModal(null)}
-              className={`relative flex items-center gap-3 px-4 lg:px-5 py-2.5 text-[13px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+              className={`relative flex items-center gap-3 px-4 lg:px-5 py-3 text-[13.5px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
                 activeModal === null
                   ? 'bg-gradient-to-r from-[#2563EB]/30 via-[#1D4ED8]/15 to-transparent text-white'
                   : 'text-slate-400 hover:text-white hover:bg-white/[0.03]'
@@ -166,17 +162,12 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
 
             <button
               type="button"
-              onClick={() => launchMode(engine.combatMode || 'blitz')}
-              className="flex items-center gap-3 px-4 lg:px-5 py-2.5 text-[13px] font-medium text-slate-400 hover:text-white hover:bg-white/[0.03] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Code2 className="w-4 h-4 shrink-0 text-slate-400" />
-              <span>Play</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => setActiveModal('challenges')}
-              className="flex items-center gap-3 px-4 lg:px-5 py-2.5 text-[13px] font-medium text-slate-400 hover:text-white hover:bg-white/[0.03] transition-colors cursor-pointer whitespace-nowrap"
+              className={`relative flex items-center gap-3 px-4 lg:px-5 py-3 text-[13.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                activeModal === 'challenges'
+                  ? 'bg-gradient-to-r from-[#2563EB]/30 via-[#1D4ED8]/15 to-transparent text-white'
+                  : 'text-slate-400 hover:text-white hover:bg-white/[0.03]'
+              }`}
             >
               <Trophy className="w-4 h-4 shrink-0 text-slate-400" />
               <span>Challenges</span>
@@ -185,35 +176,21 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
             <button
               type="button"
               onClick={() => setActiveModal('leaderboard')}
-              className="flex items-center gap-3 px-4 lg:px-5 py-2.5 text-[13px] font-medium text-slate-400 hover:text-white hover:bg-white/[0.03] transition-colors cursor-pointer whitespace-nowrap"
+              className={`relative flex items-center gap-3 px-4 lg:px-5 py-3 text-[13.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                activeModal === 'leaderboard'
+                  ? 'bg-gradient-to-r from-[#2563EB]/30 via-[#1D4ED8]/15 to-transparent text-white'
+                  : 'text-slate-400 hover:text-white hover:bg-white/[0.03]'
+              }`}
             >
               <BarChart2 className="w-4 h-4 shrink-0 text-slate-400" />
               <span>Leaderboard</span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveModal('leaderboard')}
-              className="flex items-center gap-3 px-4 lg:px-5 py-2.5 text-[13px] font-medium text-slate-400 hover:text-white hover:bg-white/[0.03] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Swords className="w-4 h-4 shrink-0 text-slate-400" />
-              <span>Tournaments</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveModal('history')}
-              className="flex items-center gap-3 px-4 lg:px-5 py-2.5 text-[13px] font-medium text-slate-400 hover:text-white hover:bg-white/[0.03] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <History className="w-4 h-4 shrink-0 text-slate-400" />
-              <span>History</span>
-            </button>
           </nav>
         </div>
 
-        {/* Lower Ambient Coding Visual (desktop only) */}
-        <div className="hidden lg:block relative mt-auto pt-2">
-          <div className="pointer-events-none relative h-28 w-full overflow-hidden">
+        {/* Lower Ambient Coding Visual + Bottom User Profile Card (desktop) */}
+        <div className="hidden lg:block relative mt-auto pt-4">
+          <div className="pointer-events-none relative h-32 w-full overflow-hidden">
             <img
               src="/arena-ui/sidebar-coding-emblem.jpg"
               alt="Kollabrix Coding Emblem"
@@ -222,7 +199,6 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
             <div className="absolute inset-0 bg-gradient-to-b from-[#080D18] via-transparent to-[#080D18]" />
           </div>
 
-          {/* Bottom User Profile Card */}
           <div className="relative z-10 px-3 pb-3 pt-1">
             <button
               type="button"
@@ -248,59 +224,36 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
 
       {/* RIGHT COLUMN: TOP HEADER + HERO + PLAY MODES + BOTTOM CONTENT */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* B. TOP HEADER */}
-        <header className="h-[52px] px-4 sm:px-6 border-b border-white/[0.07] bg-[#070B14]/90 backdrop-blur-md flex items-center justify-between gap-4 shrink-0">
-          <div className="hidden sm:block w-16" />
-
-          {/* Search Bar + ⌘K */}
-          <form onSubmit={handleSearchSubmit} className="relative flex-1 max-w-[420px]">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search players, challenges..."
-              className="w-full pl-9 pr-14 py-2 rounded-xl bg-[#0D1322] border border-white/10 focus:border-[#38BDF8]/50 focus:outline-none text-xs text-slate-200 placeholder:text-slate-500 transition-colors"
-            />
-            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/10 text-[10px] font-semibold text-slate-400 pointer-events-none">
-              ⌘ K
-            </span>
-          </form>
-
-          {/* Notification + User Initial */}
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setActiveModal('history')}
-              title="Recent Match Alerts"
-              className="w-8 h-8 rounded-full hover:bg-white/5 flex items-center justify-center text-slate-300 hover:text-white transition-colors cursor-pointer"
-            >
-              <Bell className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowIdentityModal(true)}
-              title="Edit Gamer Identity"
-              className="relative w-8 h-8 rounded-full bg-[#141D2F] border border-white/15 flex items-center justify-center text-xs font-extrabold text-white cursor-pointer hover:border-[#38BDF8]/60 transition-colors"
-            >
-              {initialLetter}
-              <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#070B14]" />
-            </button>
-          </div>
+        {/* B. TOP HEADER (Clean right-aligned controls, search bar removed) */}
+        <header className="h-[52px] px-4 sm:px-7 border-b border-white/[0.07] bg-[#070B14]/90 backdrop-blur-md flex items-center justify-end gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => setActiveModal('history')}
+            title="Recent Coding Duels"
+            className="w-8 h-8 rounded-full hover:bg-white/5 flex items-center justify-center text-slate-300 hover:text-white transition-colors cursor-pointer"
+          >
+            <Bell className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowIdentityModal(true)}
+            title="Edit Gamer Identity"
+            className="relative w-8 h-8 rounded-full bg-[#141D2F] border border-white/15 flex items-center justify-center text-xs font-extrabold text-white cursor-pointer hover:border-[#38BDF8]/60 transition-colors"
+          >
+            {initialLetter}
+            <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#070B14]" />
+          </button>
         </header>
 
         {/* MAIN CONTENT AREA */}
-        <main className="flex-1 px-4 sm:px-6 py-3 space-y-3 max-w-[1320px] w-full mx-auto">
+        <main className="flex-1 px-4 sm:px-7 py-4 space-y-4 max-w-[1340px] w-full mx-auto">
           {/* C. HERO SECTION */}
-          <section className="relative rounded-2xl overflow-hidden border border-white/[0.07] bg-[#070B14] min-h-[192px] px-5 sm:px-6 py-4 flex flex-col justify-between">
-            {/* Hero Background Coding Monolith Artwork */}
+          <section className="relative rounded-2xl overflow-hidden border border-white/[0.07] bg-[#070B14] min-h-[205px] px-5 sm:px-7 py-5 flex flex-col justify-between">
             <img
               src="/arena-ui/hero-coding-monolith.jpg"
               alt="Kollabrix Coding Arena"
               className="pointer-events-none absolute right-0 top-0 h-full w-full lg:w-[68%] object-cover object-center opacity-95"
             />
-            {/* Smooth Dark Gradient Mask on Left & Bottom */}
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070B14] via-[#070B14]/75 to-transparent" />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070B14] via-transparent to-[#070B14]/35" />
 
@@ -332,7 +285,6 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
                 </div>
               </button>
 
-              {/* Top-Right Pills */}
               <div className="flex items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0D1526]/90 border border-white/12 text-[11px] font-semibold text-slate-200 backdrop-blur-sm">
                   <Zap className="w-3.5 h-3.5 text-[#38BDF8]" />
@@ -382,8 +334,8 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
             </div>
           </section>
 
-          {/* D. PLAY MODES (4 CARDS) */}
-          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {/* D. PLAY MODES (4 SPACIOUS CARDS — EXPANDED DOWNWARD FOR BREATHING ROOM) */}
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {/* 1. 1v1 Code Duel (Blue) */}
             <div
               onClick={() => launchMode('blitz')}
@@ -392,29 +344,30 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') launchMode('blitz');
               }}
-              className="group relative rounded-2xl bg-gradient-to-br from-[#0D1E3D] via-[#0A1429] to-[#070D1B] border border-blue-400/35 hover:border-blue-400/75 p-3.5 min-h-[132px] flex flex-col justify-between overflow-hidden shadow-[0_0_28px_rgba(59,130,246,0.14)] transition-all cursor-pointer"
+              className="group relative rounded-2xl bg-gradient-to-br from-[#0D1E3D] via-[#0A1429] to-[#070D1B] border border-blue-400/35 hover:border-blue-400/80 p-5 min-h-[192px] flex flex-col justify-between overflow-hidden shadow-[0_0_30px_rgba(59,130,246,0.16)] hover:-translate-y-0.5 transition-all cursor-pointer"
             >
-              {/* Subtle coding duel SVG graphic on right */}
               <svg
                 viewBox="0 0 120 120"
-                className="pointer-events-none absolute right-2 top-3 w-24 h-24 opacity-40 group-hover:opacity-65 transition-opacity"
+                className="pointer-events-none absolute right-2 top-5 w-28 h-28 opacity-45 group-hover:opacity-70 transition-opacity"
                 fill="none"
               >
-                <rect x="20" y="18" width="84" height="72" rx="10" stroke="#38BDF8" strokeWidth="1.5" strokeOpacity="0.55" />
-                <path d="M44 46L34 54L44 62M76 46L86 54L76 62M64 42L56 66" stroke="#60A5FA" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                <rect x="18" y="18" width="86" height="72" rx="10" stroke="#38BDF8" strokeWidth="1.6" strokeOpacity="0.6" />
+                <path d="M44 46L34 54L44 62M76 46L86 54L76 62M64 42L56 66" stroke="#60A5FA" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
                 <path d="M18 98H102" stroke="#38BDF8" strokeWidth="2" strokeOpacity="0.4" />
               </svg>
 
-              <div className="relative z-10 space-y-1.5">
-                <Code2 className="w-5 h-5 text-[#38BDF8]" />
-                <div>
+              <div className="relative z-10 space-y-2.5">
+                <div className="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-400/30 flex items-center justify-center">
+                  <Code2 className="w-5 h-5 text-[#38BDF8]" />
+                </div>
+                <div className="pt-1">
                   <h3
-                    className="text-[15px] font-bold text-white"
+                    className="text-[17px] font-extrabold text-white tracking-tight"
                     style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
                   >
                     1v1 Code Duel
                   </h3>
-                  <p className="text-[11px] text-slate-300/80">Head-to-head coding battle</p>
+                  <p className="text-xs text-slate-300/85 mt-1">Head-to-head coding battle</p>
                 </div>
               </div>
 
@@ -424,7 +377,7 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
                   e.stopPropagation();
                   launchMode('blitz');
                 }}
-                className="relative z-10 w-full py-2 rounded-xl bg-black/35 hover:bg-blue-500/25 border border-white/12 text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="relative z-10 w-full py-2.5 rounded-xl bg-black/40 hover:bg-blue-500/25 border border-white/15 text-xs font-bold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <span>Play Now</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -439,30 +392,31 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') launchMode('bug_hunt');
               }}
-              className="group relative rounded-2xl bg-gradient-to-br from-[#21103A] via-[#150B28] to-[#0B0716] border border-purple-400/35 hover:border-purple-400/75 p-3.5 min-h-[132px] flex flex-col justify-between overflow-hidden shadow-[0_0_28px_rgba(168,85,247,0.14)] transition-all cursor-pointer"
+              className="group relative rounded-2xl bg-gradient-to-br from-[#21103A] via-[#150B28] to-[#0B0716] border border-purple-400/35 hover:border-purple-400/80 p-5 min-h-[192px] flex flex-col justify-between overflow-hidden shadow-[0_0_30px_rgba(168,85,247,0.16)] hover:-translate-y-0.5 transition-all cursor-pointer"
             >
-              {/* Target + Bug wireframe SVG on right */}
               <svg
                 viewBox="0 0 120 120"
-                className="pointer-events-none absolute right-2 top-3 w-24 h-24 opacity-45 group-hover:opacity-70 transition-opacity"
+                className="pointer-events-none absolute right-2 top-5 w-28 h-28 opacity-50 group-hover:opacity-75 transition-opacity"
                 fill="none"
               >
-                <path d="M22 32V20H34M86 20H98V32M98 84V96H86M34 96H22V84" stroke="#A855F7" strokeWidth="1.8" strokeOpacity="0.6" />
+                <path d="M22 32V20H34M86 20H98V32M98 84V96H86M34 96H22V84" stroke="#A855F7" strokeWidth="1.8" strokeOpacity="0.65" />
                 <ellipse cx="60" cy="60" rx="16" ry="20" stroke="#C084FC" strokeWidth="2" />
                 <circle cx="60" cy="37" r="7" stroke="#C084FC" strokeWidth="1.8" />
                 <path d="M44 54L32 48M44 62L30 62M44 70L34 78M76 54L88 48M76 62L90 62M76 70L86 78M60 40V80" stroke="#A855F7" strokeWidth="1.6" strokeLinecap="round" />
               </svg>
 
-              <div className="relative z-10 space-y-1.5">
-                <Zap className="w-5 h-5 text-purple-400 fill-purple-400" />
-                <div>
+              <div className="relative z-10 space-y-2.5">
+                <div className="w-9 h-9 rounded-xl bg-purple-500/15 border border-purple-400/30 flex items-center justify-center">
+                  <Zap className="w-5 h-5 text-purple-400 fill-purple-400" />
+                </div>
+                <div className="pt-1">
                   <h3
-                    className="text-[15px] font-bold text-white"
+                    className="text-[17px] font-extrabold text-white tracking-tight"
                     style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
                   >
                     Bug Hunt
                   </h3>
-                  <p className="text-[11px] text-slate-300/80">Find &amp; fix bugs</p>
+                  <p className="text-xs text-slate-300/85 mt-1">Find &amp; fix bugs</p>
                 </div>
               </div>
 
@@ -472,7 +426,7 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
                   e.stopPropagation();
                   launchMode('bug_hunt');
                 }}
-                className="relative z-10 w-full py-2 rounded-xl bg-black/35 hover:bg-purple-500/25 border border-white/12 text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="relative z-10 w-full py-2.5 rounded-xl bg-black/40 hover:bg-purple-500/25 border border-white/15 text-xs font-bold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <span>Play Now</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -487,12 +441,11 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') launchMode('web_clash');
               }}
-              className="group relative rounded-2xl bg-gradient-to-br from-[#092924] via-[#071C19] to-[#051110] border border-emerald-400/35 hover:border-emerald-400/75 p-3.5 min-h-[132px] flex flex-col justify-between overflow-hidden shadow-[0_0_28px_rgba(16,185,129,0.14)] transition-all cursor-pointer"
+              className="group relative rounded-2xl bg-gradient-to-br from-[#092924] via-[#071C19] to-[#051110] border border-emerald-400/35 hover:border-emerald-400/80 p-5 min-h-[192px] flex flex-col justify-between overflow-hidden shadow-[0_0_30px_rgba(16,185,129,0.16)] hover:-translate-y-0.5 transition-all cursor-pointer"
             >
-              {/* Browser Window + Globe wireframe SVG on right */}
               <svg
                 viewBox="0 0 120 120"
-                className="pointer-events-none absolute right-2 top-3 w-24 h-24 opacity-45 group-hover:opacity-70 transition-opacity"
+                className="pointer-events-none absolute right-2 top-5 w-28 h-28 opacity-50 group-hover:opacity-75 transition-opacity"
                 fill="none"
               >
                 <rect x="18" y="22" width="84" height="68" rx="8" stroke="#34D399" strokeWidth="1.6" strokeOpacity="0.65" />
@@ -504,16 +457,18 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
                 <path d="M42 63H78" stroke="#34D399" strokeWidth="1.3" />
               </svg>
 
-              <div className="relative z-10 space-y-1.5">
-                <Trophy className="w-5 h-5 text-emerald-400" />
-                <div>
+              <div className="relative z-10 space-y-2.5">
+                <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center">
+                  <Trophy className="w-5 h-5 text-emerald-400" />
+                </div>
+                <div className="pt-1">
                   <h3
-                    className="text-[15px] font-bold text-white"
+                    className="text-[17px] font-extrabold text-white tracking-tight"
                     style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
                   >
                     Web Clash
                   </h3>
-                  <p className="text-[11px] text-slate-300/80">Build. Compete. Win.</p>
+                  <p className="text-xs text-slate-300/85 mt-1">Build. Compete. Win.</p>
                 </div>
               </div>
 
@@ -523,7 +478,7 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
                   e.stopPropagation();
                   launchMode('web_clash');
                 }}
-                className="relative z-10 w-full py-2 rounded-xl bg-black/35 hover:bg-emerald-500/25 border border-white/12 text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="relative z-10 w-full py-2.5 rounded-xl bg-black/40 hover:bg-emerald-500/25 border border-white/15 text-xs font-bold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <span>Play Now</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -538,12 +493,11 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') setActiveModal('challenges');
               }}
-              className="group relative rounded-2xl bg-gradient-to-br from-[#2C1F08] via-[#1D1507] to-[#110C04] border border-amber-400/35 hover:border-amber-400/75 p-3.5 min-h-[132px] flex flex-col justify-between overflow-hidden shadow-[0_0_28px_rgba(245,158,11,0.14)] transition-all cursor-pointer"
+              className="group relative rounded-2xl bg-gradient-to-br from-[#2C1F08] via-[#1D1507] to-[#110C04] border border-amber-400/35 hover:border-amber-400/80 p-5 min-h-[192px] flex flex-col justify-between overflow-hidden shadow-[0_0_30px_rgba(245,158,11,0.16)] hover:-translate-y-0.5 transition-all cursor-pointer"
             >
-              {/* Gold Algorithm Cube / Brackets SVG on right */}
               <svg
                 viewBox="0 0 120 120"
-                className="pointer-events-none absolute right-2 top-3 w-24 h-24 opacity-45 group-hover:opacity-70 transition-opacity"
+                className="pointer-events-none absolute right-2 top-5 w-28 h-28 opacity-50 group-hover:opacity-75 transition-opacity"
                 fill="none"
               >
                 <path d="M60 20L92 38V74L60 92L28 74V38L60 20Z" stroke="#FBBF24" strokeWidth="2" strokeOpacity="0.7" />
@@ -551,16 +505,18 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
                 <circle cx="60" cy="56" r="7" fill="#FBBF24" fillOpacity="0.35" stroke="#FDE68A" strokeWidth="1.5" />
               </svg>
 
-              <div className="relative z-10 space-y-1.5">
-                <Puzzle className="w-5 h-5 text-amber-400 fill-amber-400/30" />
-                <div>
+              <div className="relative z-10 space-y-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center">
+                  <Puzzle className="w-5 h-5 text-amber-400 fill-amber-400/30" />
+                </div>
+                <div className="pt-1">
                   <h3
-                    className="text-[15px] font-bold text-white"
+                    className="text-[17px] font-extrabold text-white tracking-tight"
                     style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
                   >
                     Code Puzzle
                   </h3>
-                  <p className="text-[11px] text-slate-300/80">Solve daily challenges</p>
+                  <p className="text-xs text-slate-300/85 mt-1">Solve daily challenges</p>
                 </div>
               </div>
 
@@ -570,7 +526,7 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
                   e.stopPropagation();
                   setActiveModal('challenges');
                 }}
-                className="relative z-10 w-full py-2 rounded-xl bg-black/35 hover:bg-amber-500/25 border border-white/12 text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="relative z-10 w-full py-2.5 rounded-xl bg-black/40 hover:bg-amber-500/25 border border-white/15 text-xs font-bold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <span>Play Now</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -578,10 +534,10 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
             </div>
           </section>
 
-          {/* E. BOTTOM CONTENT (RECENT CODING DUELS + DAILY CODE PUZZLE) */}
-          <section className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+          {/* E. BOTTOM CONTENT (LIVE RECENT CODING DUELS + DAILY CODE PUZZLE) */}
+          <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             {/* Recent Coding Duels (7 cols) */}
-            <div className="lg:col-span-7 rounded-2xl bg-[#0A0F1C] border border-white/10 p-4 flex flex-col justify-between gap-2">
+            <div className="lg:col-span-7 rounded-2xl bg-[#0A0F1C] border border-white/10 p-5 flex flex-col justify-between gap-3">
               <div className="flex items-center justify-between">
                 <h2
                   className="text-sm font-bold text-white flex items-center gap-2"
@@ -600,38 +556,96 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
                 </button>
               </div>
 
-              <div className="flex flex-col items-center text-center space-y-2 py-0.5">
-                {/* Two-Player Coding Cores Artwork */}
-                <div className="relative w-48 h-20 rounded-xl overflow-hidden">
-                  <img
-                    src="/arena-ui/duels-vs-cores.jpg"
-                    alt="1v1 Coding Duelists"
-                    className="w-full h-full object-cover object-center"
-                  />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0F1C] via-transparent to-[#0A0F1C]/60" />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0A0F1C] via-transparent to-[#0A0F1C]" />
-                </div>
+              {engine.matchHistory && engine.matchHistory.length > 0 ? (
+                <div className="flex-1 flex flex-col justify-between gap-2.5">
+                  <div className="space-y-2">
+                    {engine.matchHistory.slice(0, 4).map((m) => {
+                      const isWin = m.outcome === 'win';
+                      const isLeft = m.outcome === 'left';
+                      const isDraw = m.outcome === 'draw';
+                      return (
+                        <div
+                          key={m.id}
+                          className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#0E1526] border border-white/[0.08] hover:border-white/15 transition-colors"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span
+                              className={`px-2 py-0.5 rounded-md font-mono text-[10px] font-extrabold uppercase shrink-0 ${
+                                isWin
+                                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35'
+                                  : isLeft
+                                    ? 'bg-amber-500/20 text-amber-300 border border-amber-400/35'
+                                    : isDraw
+                                      ? 'bg-slate-500/20 text-slate-300 border border-slate-400/30'
+                                      : 'bg-rose-500/20 text-rose-300 border border-rose-400/35'
+                              }`}
+                            >
+                              {isWin ? 'WON' : isLeft ? 'LEFT' : isDraw ? 'DRAW' : 'LOST'}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-white truncate">
+                                vs {m.opponent}
+                              </div>
+                              <div className="text-[11px] text-slate-400 truncate">
+                                {m.questionTitle || formatArenaLabel(m.arena)}
+                              </div>
+                            </div>
+                          </div>
 
-                <div>
-                  <p className="text-sm font-bold text-white">No Ranked Duels Yet</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Your 1v1 solutions, runtime speed, and ELO gains appear here after every match.
-                  </p>
+                          <div className="text-right shrink-0 ml-3">
+                            <div
+                              className={`text-xs font-mono font-bold ${
+                                m.delta > 0
+                                  ? 'text-emerald-300'
+                                  : m.delta < 0
+                                    ? 'text-rose-300'
+                                    : 'text-slate-400'
+                              }`}
+                            >
+                              {m.delta > 0 ? `+${m.delta}` : m.delta} ELO
+                            </div>
+                            <div className="text-[10px] text-slate-500">
+                              {formatRelativeDuelTime(m.date)}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
+              ) : (
+                <div className="flex flex-col items-center text-center space-y-2.5 py-1">
+                  <div className="relative w-48 h-24 rounded-xl overflow-hidden">
+                    <img
+                      src="/arena-ui/duels-vs-cores.jpg"
+                      alt="1v1 Coding Duelists"
+                      className="w-full h-full object-cover object-center"
+                    />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0F1C] via-transparent to-[#0A0F1C]/60" />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0A0F1C] via-transparent to-[#0A0F1C]" />
+                  </div>
 
-                <button
-                  type="button"
-                  onClick={() => launchMode('blitz')}
-                  className="px-5 py-2 rounded-xl bg-[#0F172A] hover:bg-[#17223B] border border-blue-400/35 hover:border-blue-400/70 text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-all cursor-pointer"
-                >
-                  <span>Play First 1v1 Duel</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
+                  <div>
+                    <p className="text-sm font-bold text-white">No Ranked Duels Yet</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Your 1v1 solutions, runtime speed, and ELO gains appear here after every match.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => launchMode('blitz')}
+                    className="px-5 py-2 rounded-xl bg-[#0F172A] hover:bg-[#17223B] border border-blue-400/35 hover:border-blue-400/70 text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-all cursor-pointer"
+                  >
+                    <span>Play First 1v1 Duel</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Daily Code Puzzle (5 cols) */}
-            <div className="lg:col-span-5 rounded-2xl bg-[#0A0F1C] border border-white/10 p-4 flex flex-col justify-between gap-2">
+            <div className="lg:col-span-5 rounded-2xl bg-[#0A0F1C] border border-white/10 p-5 flex flex-col justify-between gap-3">
               <div className="flex items-center justify-between">
                 <h2
                   className="text-sm font-bold text-white flex items-center gap-2"
@@ -645,7 +659,6 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
                 </span>
               </div>
 
-              {/* Code Editor Preview */}
               <div
                 onClick={() => setActiveModal('challenges')}
                 role="button"
@@ -666,7 +679,7 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
                   </div>
                 </div>
 
-                <div className="p-2.5 font-mono text-xs leading-[1.55] space-y-0.5">
+                <div className="p-3 font-mono text-xs leading-[1.6] space-y-0.5">
                   <div className="flex gap-3">
                     <span className="text-slate-600 select-none">1</span>
                     <span>
@@ -693,7 +706,6 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
                 </div>
               </div>
 
-              {/* Bug + Timer Row */}
               <div className="flex items-center justify-between text-xs">
                 <span className="inline-flex items-center gap-1.5 text-slate-300">
                   <Target className="w-3.5 h-3.5 text-amber-400" />
@@ -705,7 +717,6 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
                 </span>
               </div>
 
-              {/* Solve Puzzle Button */}
               <button
                 type="button"
                 onClick={() => setActiveModal('challenges')}

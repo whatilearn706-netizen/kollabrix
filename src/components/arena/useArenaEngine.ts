@@ -53,6 +53,85 @@ export interface ArenaEngineProps {
   currentUser?: { displayName?: string; username?: string; avatarUrl?: string };
 }
 
+export interface ArenaMatchHistoryEntry {
+  id: string;
+  date: string;
+  outcome: 'win' | 'loss' | 'draw' | 'left';
+  delta: number;
+  newElo: number;
+  opponent: string;
+  arena?: string;
+  questionTitle?: string;
+}
+
+function getDuelHistoryStorageKey(uid?: string | null): string {
+  return `kollabrix_arena_duels_v1_${uid || 'guest'}`;
+}
+
+function readLocalDuelHistory(uid?: string | null): ArenaMatchHistoryEntry[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(getDuelHistoryStorageKey(uid));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalDuelHistory(uid: string | null | undefined, items: ArenaMatchHistoryEntry[]) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(getDuelHistoryStorageKey(uid), JSON.stringify(items.slice(0, 25)));
+  } catch {}
+}
+
+function mergeDuelHistories(
+  localItems: ArenaMatchHistoryEntry[],
+  serverItems?: Array<{
+    date: string;
+    outcome: 'win' | 'loss' | 'draw';
+    delta: number;
+    newElo: number;
+    opponent: string;
+    arena?: string;
+  }>
+): ArenaMatchHistoryEntry[] {
+  const combined: ArenaMatchHistoryEntry[] = [...localItems];
+  if (Array.isArray(serverItems)) {
+    for (const s of serverItems) {
+      const sTime = new Date(s.date).getTime();
+      const dupIdx = combined.findIndex(
+        (c) =>
+          c.opponent === s.opponent &&
+          Math.abs(new Date(c.date).getTime() - sTime) < 12000
+      );
+      if (dupIdx >= 0) {
+        combined[dupIdx] = {
+          ...combined[dupIdx],
+          delta: s.delta,
+          newElo: s.newElo,
+          arena: combined[dupIdx].arena || s.arena,
+        };
+      } else {
+        combined.push({
+          id: `srv-${s.date}-${s.opponent}`,
+          date: s.date,
+          outcome: s.outcome,
+          delta: s.delta,
+          newElo: s.newElo,
+          opponent: s.opponent,
+          arena: s.arena,
+        });
+      }
+    }
+  }
+  return combined
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    .slice(0, 25);
+}
+
 /**
  * Core state & side-effect orchestrator for the 4-stage Kollabrix KΛ ARENA.
  */
@@ -274,6 +353,8 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
   // Player rating & stats
   const [stats, setStats] = useState<ArenaStatsSummary>({ elo: 1200, wins: 0, losses: 0, winStreak: 0, tier: 'SILVER I' });
   const [eloBefore, setEloBefore] = useState<number>(1200);
+  const [matchHistory, setMatchHistory] = useState<ArenaMatchHistoryEntry[]>([]);
+  const wasForfeitedRef = useRef<boolean>(false);
 
   // Lobby combat config
   const [combatMode, setCombatMode] = useState<CombatModeId>('blitz');
@@ -429,9 +510,12 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
     return () => document.removeEventListener('visibilitychange', onVisibilityReset);
   }, [isGuest]);
 
-  // Fetch player rating (logged-in accounts only) and server question bank on mount
+  // Fetch player rating (logged-in accounts only), match history, and server question bank on mount
   const ratingUserId = user?.id || '';
   useEffect(() => {
+    const localHistory = readLocalDuelHistory(ratingUserId);
+    setMatchHistory(localHistory);
+
     if (ratingUserId) {
       fetch(`/api/arena/rating?userId=${encodeURIComponent(ratingUserId)}`, { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
@@ -446,6 +530,9 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
               tier: getTierFromElo(elo),
             });
             if (stageRef.current === 'lobby') setEloBefore(elo);
+            const merged = mergeDuelHistories(readLocalDuelHistory(ratingUserId), d.stats.history);
+            setMatchHistory(merged);
+            writeLocalDuelHistory(ratingUserId, merged);
           }
         })
         .catch(() => {});
@@ -717,6 +804,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
     setIsHost(true);
     setTeamSize('1v1');
     setEloBefore(stats.elo);
+    wasForfeitedRef.current = false;
     setRoundNumber(1);
     setRoundWins({ you: 0, rival: 0 });
     loadQuestionIntoWorkspace(chosenQ, duration, algoLanguage, combatMode);
@@ -1446,13 +1534,33 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
       cppCode,
     });
 
-    if (!isRankedMatchRef.current) {
+    const isLeft = wasForfeitedRef.current;
+    const outcome = winnerSide === 'you' ? 'win' : winnerSide === 'rival' ? 'loss' : 'draw';
+    const ranked = isRankedMatchRef.current;
+    const optimisticDelta = !ranked ? 0 : outcome === 'win' ? 24 : outcome === 'loss' ? -16 : 0;
+    const optimisticElo = ranked ? Math.max(800, eloBefore + optimisticDelta) : stats.elo;
+
+    const newEntry: ArenaMatchHistoryEntry = {
+      id: `duel-${Date.now()}`,
+      date: new Date().toISOString(),
+      outcome: isLeft ? 'left' : outcome,
+      delta: optimisticDelta,
+      newElo: optimisticElo,
+      opponent: rivalProfile.name,
+      arena: activeQuestion.arena || combatMode,
+      questionTitle: activeQuestion.title,
+    };
+
+    setMatchHistory((prev) => {
+      const updated = [newEntry, ...prev].slice(0, 25);
+      writeLocalDuelHistory(ratingUserId, updated);
+      return updated;
+    });
+
+    if (!ranked) {
       return;
     }
 
-    const outcome = winnerSide === 'you' ? 'win' : winnerSide === 'rival' ? 'loss' : 'draw';
-    const optimisticDelta = outcome === 'win' ? 24 : outcome === 'loss' ? -16 : 0;
-    const optimisticElo = Math.max(800, eloBefore + optimisticDelta);
     setStats((prev) => ({
       ...prev,
       elo: optimisticElo,
@@ -1462,7 +1570,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
       winStreak: outcome === 'win' ? prev.winStreak + 1 : 0,
     }));
 
-    // Guests keep temporary ELO in React memory only (resets on tab change / new tab); logged-in users save to server
+    // Guests keep temporary ELO in React memory; logged-in users save to server
     if (!ratingUserId) {
       return;
     }
@@ -1493,13 +1601,56 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
             winStreak: typeof d.stats.winStreak === 'number' ? d.stats.winStreak : prev.winStreak,
             tier: getTierFromElo(nextElo),
           }));
+          const merged = mergeDuelHistories(readLocalDuelHistory(ratingUserId), d.stats.history);
+          setMatchHistory(merged);
+          writeLocalDuelHistory(ratingUserId, merged);
           if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('kollabrix:arena-elo-updated', { detail: { nextElo } }));
           }
         }
       })
       .catch(() => {});
-  }, [stage, winnerSide, ratingUserId, myPlayerId, eloBefore, playerName, timeLeft, timeLimit, userTestsPassed, totalTests, rivalProfile.name, activeQuestion.arena, matchFormat, htmlCode, cssCode, jsCode, pythonCode, javaCode, cppCode, sendEvent]);
+  }, [stage, winnerSide, ratingUserId, myPlayerId, eloBefore, stats.elo, combatMode, activeQuestion.title, playerName, timeLeft, timeLimit, userTestsPassed, totalTests, rivalProfile.name, activeQuestion.arena, matchFormat, htmlCode, cssCode, jsCode, pythonCode, javaCode, cppCode, sendEvent]);
+
+  // Record a "left" duel entry if the user closes/leaves the tab mid-battle
+  useEffect(() => {
+    if (stage !== 'battle') return;
+    const onPageExit = () => {
+      if (matchEndedRef.current) return;
+      matchEndedRef.current = true;
+      const ranked = isRankedMatchRef.current;
+      const delta = ranked ? -16 : 0;
+      const nextElo = ranked ? Math.max(800, eloBefore + delta) : stats.elo;
+      const exitEntry: ArenaMatchHistoryEntry = {
+        id: `left-${Date.now()}`,
+        date: new Date().toISOString(),
+        outcome: 'left',
+        delta,
+        newElo: nextElo,
+        opponent: rivalProfile.name,
+        arena: activeQuestion.arena || combatMode,
+        questionTitle: activeQuestion.title,
+      };
+      const existing = readLocalDuelHistory(ratingUserId);
+      writeLocalDuelHistory(ratingUserId, [exitEntry, ...existing]);
+      if (ratingUserId && ranked && typeof navigator !== 'undefined' && navigator.sendBeacon) {
+        const payload = JSON.stringify({
+          userId: ratingUserId,
+          userName: playerName,
+          outcome: 'loss',
+          timeRemaining: 0,
+          matchDuration: timeLimit,
+          testsPassed: userTestsPassedRef.current,
+          totalTests,
+          opponentName: rivalProfile.name,
+          arena: activeQuestion.arena,
+        });
+        navigator.sendBeacon('/api/arena/rating', new Blob([payload], { type: 'application/json' }));
+      }
+    };
+    window.addEventListener('pagehide', onPageExit);
+    return () => window.removeEventListener('pagehide', onPageExit);
+  }, [stage, ratingUserId, eloBefore, stats.elo, rivalProfile.name, activeQuestion.arena, activeQuestion.title, combatMode, playerName, timeLimit, totalTests]);
 
   const rollCallsign = () => {
     if (audioEnabled) playTacticalSelectSound();
@@ -1516,6 +1667,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
   };
 
   const handleForfeit = () => {
+    wasForfeitedRef.current = true;
     if (!isGhostDuel && roomCode) {
       const oppTeam = isHost ? 'Team Omega' : 'Team Alpha';
       sendEvent('match_won', { winnerName: rivalProfile.name, winnerTeam: oppTeam });
@@ -1578,6 +1730,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
     saveGamerIdentity,
     playerCollege,
     stats,
+    matchHistory,
     eloBefore,
     audioEnabled,
     setAudioEnabled,
