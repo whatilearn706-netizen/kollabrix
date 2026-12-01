@@ -126,7 +126,7 @@ function CodeBlockCard({ lang, code }: { lang: string; code: string }) {
                 className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all disabled:opacity-50"
               >
                 {running ? <Loader2 className="w-3 h-3 animate-spin" /> : <Play className="w-3 h-3 fill-current" />}
-                <span>{running ? 'Running...' : 'Run'}</span>
+                <span>{running ? 'Running...' : 'Run in Sandbox'}</span>
               </button>
               <button
                 type="button"
@@ -155,7 +155,7 @@ function CodeBlockCard({ lang, code }: { lang: string; code: string }) {
             className="px-2.5 py-1 rounded-lg bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/30 text-blue-300 text-[11px] font-medium flex items-center gap-1 cursor-pointer transition-all"
           >
             <PanelsTopLeft className="w-3 h-3 text-blue-400" />
-            <span>Canvas</span>
+            <span>Open in Canvas</span>
           </button>
           <button
             type="button"
