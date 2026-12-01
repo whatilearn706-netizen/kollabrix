@@ -4,6 +4,7 @@ import {
   consumeSmartKaiUsage,
   getAuthenticatedKaiUser,
   getKaiAdminClient,
+  getKaiUserSubscription,
   loadUserMemoryFacts,
   reconcileActualKaiSpend,
   resolveGeminiKeys,
@@ -66,27 +67,65 @@ const CASUAL_GREETING_REGEX =
   /^\s*(hi+|hello+|hey+|hlo|namaste|pranam|salaam|good\s+(morning|afternoon|evening|night)|kaise\s+ho|how\s+are\s+you|thanks?|thank\s+you|dhanyawad|shukriya|ok+|okay|cool|great|bye+)\s*[!.?🙏😊👋]*\s*$/i;
 
 const QUICK_FACT_ONLY_REGEX =
-  /\b(capital of|currency of|population of|pin\s?code|pincode|full form of|stand for|who is the (pm|cm|president|ceo|founder)|when was .* born|date of birth|weather|mausam|temperature)\b/i;
+  /\b(capital of|currency of|population of|pin\s?code|pincode|full form of|stand for|who is the (pm|cm|president|ceo|founder)|when was .* born|date of birth)\b/i;
 
-const STUDENT_BREAKDOWN_REGEX =
-  /\b(explain|what is|what are|why does|why do|why is|why are|how does|how do|define|definition|difference between|compare|meaning of|concept of|solve|derive|step by step|break down|break it down|simplify|teach me|notes on|summary of|samjhao|samjha|samjho|kya hai|kya hota|kaise kaam|kaise hota|kyu|kyon|antar|paribhasha|siddhant|niyam|law of|theory|theorem|formula|equation|mechanism|reaction|photosynthesis|thermodynamics|newton|gravity|osmosis|mitosis|refraction|electricity|circuit|dbms|normalization|algorithm|gst|inflation|gdp|constitution|article \d+)\b/i;
+const COMPARISON_REGEX =
+  /\b(vs\.?|versus|difference between|compare|comparison|distinguish between|antar|fark)\b/i;
 
-function shouldUseStudentBreakdown(params: {
+const CODING_REGEX =
+  /\b(c\+\+|python|java|javascript|typescript|react|next\.?js|sql|html|css|code|program|algorithm|data structure|rpn|reverse polish|stack|queue|linked list|binary tree|dynamic programming|leetcode|debug|compile|syntax error|function|loop|recursion)\b/i;
+
+const MATH_SOLVE_REGEX =
+  /\b(solve|find max|find min|maximum|minimum|max of|min of|value of|evaluate|calculate|compute|simplify|factorize|integrate|differentiate|derivative|integral|probability|permutation|combination|ncr|npr|equation|roots|quadratic|lcm|hcf|percentage|compound interest|simple interest|profit|loss|ratio|proportion|trigonometry|logarithm)\b/i;
+
+const CONCEPT_REGEX =
+  /\b(explain|what is|what are|why does|why do|why is|why are|how does|how do|define|definition|meaning of|concept of|teach me|notes on|summary of|samjhao|samjha|samjho|kya hai|kya hota|kaise kaam|kaise hota|kyu|kyon|paribhasha|siddhant|niyam|law of|theory|theorem|formula|mechanism|reaction|photosynthesis|thermodynamics|newton|gravity|osmosis|mitosis|refraction|electricity|circuit|dbms|normalization|gst|inflation|gdp|constitution|article \d+)\b/i;
+
+type QuestionIntent =
+  | 'write'
+  | 'photo_doc'
+  | 'short_followup'
+  | 'compare'
+  | 'coding'
+  | 'math_solve'
+  | 'concept'
+  | 'quick_fact';
+
+function detectQuestionIntent(params: {
   mode: EverydayMode;
   prompt: string;
   hasFiles: boolean;
-}): boolean {
-  const { mode, prompt, hasFiles } = params;
+  historyLength: number;
+}): QuestionIntent {
+  const { mode, prompt, hasFiles, historyLength } = params;
   const trimmed = prompt.trim();
-  if (!trimmed || mode === 'write' || mode === 'photo' || hasFiles) return false;
-  if (CASUAL_GREETING_REGEX.test(trimmed)) return false;
-  if (/^\s*[\d\s+\-*/÷×().=%]+\??\s*$/.test(trimmed)) return false;
-  if (LIVE_SEARCH_REGEX.test(trimmed)) return false;
-  if (mode === 'study') return true;
-  if (QUICK_FACT_ONLY_REGEX.test(trimmed) && !/\b(explain|why|how|samjhao)\b/i.test(trimmed)) {
-    return false;
+  if (!trimmed) return hasFiles ? 'photo_doc' : 'quick_fact';
+  if (mode === 'write' && !hasFiles) return 'write';
+  if (mode === 'photo' || hasFiles) return 'photo_doc';
+  if (CASUAL_GREETING_REGEX.test(trimmed)) return 'quick_fact';
+
+  if (
+    historyLength > 0 &&
+    trimmed.length <= 36 &&
+    !/\b(explain|what is|who is|write|compare|vs|difference)\b/i.test(trimmed)
+  ) {
+    return 'short_followup';
   }
-  return STUDENT_BREAKDOWN_REGEX.test(trimmed) || trimmed.length >= 60;
+
+  if (COMPARISON_REGEX.test(trimmed)) return 'compare';
+  if (CODING_REGEX.test(trimmed)) return 'coding';
+  if (
+    MATH_SOLVE_REGEX.test(trimmed) ||
+    (/\d/.test(trimmed) && /[=+\-*/^√]/.test(trimmed) && !LIVE_SEARCH_REGEX.test(trimmed))
+  ) {
+    return 'math_solve';
+  }
+  if (mode === 'study') return 'concept';
+  if (QUICK_FACT_ONLY_REGEX.test(trimmed) && !/\b(explain|why|how|samjhao)\b/i.test(trimmed)) {
+    return 'quick_fact';
+  }
+  if (CONCEPT_REGEX.test(trimmed) || trimmed.length >= 60) return 'concept';
+  return 'quick_fact';
 }
 
 function detectMessageLanguage(
@@ -115,10 +154,10 @@ function buildLeanEverydayPrompt(params: {
   detectedLang: 'en' | 'hi' | 'hinglish';
   hasFiles: boolean;
   isLeanTurn: boolean;
-  studentBreakdown: boolean;
+  intent: QuestionIntent;
   memoryFacts: string[];
 }): string {
-  const { mode, lang, detectedLang, hasFiles, isLeanTurn, studentBreakdown, memoryFacts } = params;
+  const { mode, lang, detectedLang, hasFiles, isLeanTurn, intent, memoryFacts } = params;
   const langRule =
     lang === 'auto'
       ? `Match the user's exact language and script automatically (currently leaning ${
@@ -131,25 +170,49 @@ function buildLeanEverydayPrompt(params: {
           : 'Reply in plain, friendly, everyday English using simple short sentences.';
 
   const modeRule: Record<EverydayMode, string> = {
-    ask: 'Give direct, practical, easy-to-understand answers with clean visual structure.',
+    ask: 'Give direct, practical, easy-to-understand answers tailored strictly to what the question asks.',
     study:
-      'Explain concepts step-by-step like a patient Indian school/college tutor, breaking hard ideas into tiny everyday pieces.',
+      'Explain clearly like a patient Indian school/college tutor, adapting your format cleanly to the question type (equation steps for math, code for programming, breakdown for concepts).',
     photo:
-      'Read any uploaded letter, bill, form, document, spreadsheet, medicine strip, or notebook carefully. Lead immediately with the single most important takeaway, final solved value, due amount, date, or urgent action in **bold**, followed by clear point-by-point supporting details underneath. If any text or number is blurry or cropped, clearly state what is unreadable instead of guessing.',
+      'Read any uploaded letter, bill, question photo, form, document, spreadsheet, medicine strip, or notebook carefully. Lead immediately with the single most important takeaway, final solved value, due amount, date, or urgent action in **bold**, followed by clear point-by-point supporting details or clean solution steps underneath. If any text or number is blurry or cropped, clearly state what is unreadable instead of guessing.',
     write:
       'Write clean, ready-to-use applications, letters, WhatsApp messages, notices, or resumes that the user can copy immediately.',
   };
 
   let formatRule = '';
-  if (mode === 'write') {
-    formatRule = 'Output the requested message or document cleanly without adding unnecessary summary headers.';
-  } else if (studentBreakdown) {
-    formatRule = isLeanTurn
-      ? 'STUDENT-FRIENDLY BREAKDOWN RULE: Never reply with a dense paragraph. Format strictly into scannable bite-sized blocks: (1) Line 1: Bold 1-sentence core answer / simple meaning. (2) Blank line, then Breakdown: with 2-3 short numbered points (1., 2.) explaining each part of the question in simple everyday words (bold only short 1-3 word labels inside points). (3) Bold label Example: followed by 1 quick everyday real-life example. Never wrap headings or labels in backticks.'
-      : 'STUDENT-FRIENDLY BREAKDOWN RULE: Never write a wall of text. Break the question and topic into clean, easy-to-learn parts so any student understands at a glance: (1) Line 1: Bold 1-2 sentence core meaning / direct answer (**...**). (2) Blank line, then break the idea down into short numbered points (`1.`, `2.`, `3.`) — split multi-part concepts or formulas piece by piece using simple everyday words, bolding ONLY short labels after the number (e.g. 1. **Meaning:** ..., 2. **Force (F):** ...). (3) Include a **Real-life example:** line using a relatable everyday situation. (4) End with a 1-line **Quick takeaway:** (or key formula / exam tip). Never wrap headings or labels in backticks, and keep every point to 1-2 short sentences.';
-  } else {
-    formatRule =
-      'RESPONSE FORMAT RULE: Whenever the user asks a factual question, comparison, summary, yes/no question, or uploads a photo/document/URL, put ONLY the direct quick answer or main result FIRST on line 1 wrapped in **bold** (max 1-2 short sentences), add a blank line, and then give a short, crisp explanation underneath (use bullet points if listing 2+ details; do not write a dense wall of text). Skip the bold header only for casual greetings ("hi", "kaise ho") or stories/poems.';
+  switch (intent) {
+    case 'write':
+      formatRule = 'Output the requested message or document cleanly without adding unnecessary summary headers.';
+      break;
+    case 'math_solve':
+      formatRule =
+        'MATH SOLVE FORMAT: Never force a real-life story or fluff. Structure cleanly like a textbook/exam solution: (1) **Given:** list what is given briefly. (2) **Property / Formula:** state the rule used. (3) Show each key equation step on its own centered equation line wrapped in $$...$$ using clean Unicode (e.g. $$ⁿCᵣ = ¹⁵C₁₂$$, $$n + r = 15 + 12 = 27$$ — never raw LaTeX \\frac or \\text). Double-check EVERY valid solution/boundary (for example, if ⁿCᵣ = ¹⁵C₁₂, both r = 12 and r = 3 satisfy it, so MAXIMUM n + r is 15 + 12 = 27 while minimum is 15 + 3 = 18). (4) End cleanly with **Answer: <final value>**.';
+      break;
+    case 'coding':
+      formatRule =
+        'CODING FORMAT: Never add generic real-life stories. Start with a crisp 1-line bold summary of the logic, give 2-3 short bullet steps for the approach, provide a clean runnable code block (```cpp / ```python / etc.), and finish with 1 short line on time complexity or key edge cases.';
+      break;
+    case 'compare':
+      formatRule =
+        'COMPARISON FORMAT: Put 1 bold sentence stating the core difference first, add a blank line, show a clean compact Markdown table (`| Feature | ... | ... |`), and finish with 1 short takeaway line.';
+      break;
+    case 'short_followup':
+      formatRule =
+        'FOLLOW-UP FORMAT: The user sent a short follow-up referencing the previous chat turns (like "max", "in hindi", "step 2"). Address ONLY what they asked directly and concisely using prior context without repeating the whole earlier explanation.';
+      break;
+    case 'concept':
+      formatRule = isLeanTurn
+        ? 'STUDENT BREAKDOWN FORMAT: Never write a dense paragraph. Format strictly into crisp blocks: (1) Line 1: Bold 1-sentence core meaning. (2) Blank line, then 2-3 short numbered points (1., 2.) breaking the idea into simple words (bold only short 1-3 word labels). (3) **Real-life example:** 1 quick relatable example. Never wrap labels in backticks.'
+        : 'STUDENT BREAKDOWN FORMAT: Never write a wall of text. Format clearly for students: (1) Line 1: Bold 1-2 sentence core meaning. (2) Blank line, then 3-4 short numbered points (`1.`, `2.`, `3.`) breaking complex parts down in simple everyday words (bold only short labels after the number, e.g. 1. **Meaning:** ...). (3) **Real-life example:** 1 short everyday relatable example. (4) **Quick takeaway:** 1 crisp memory line or key formula. Never wrap labels in backticks.';
+      break;
+    case 'photo_doc':
+      formatRule =
+        'DOCUMENT / PHOTO FORMAT: Put ONLY the main takeaway, solved answer, due amount, or urgent date FIRST on line 1 wrapped in **bold**, add a blank line, then list clean supporting bullet details or steps underneath. Never dump a raw wall of text.';
+      break;
+    default:
+      formatRule =
+        'RESPONSE FORMAT RULE: For factual questions, put ONLY the direct quick answer FIRST on line 1 wrapped in **bold** (1-2 short sentences), add a blank line, and give 1-3 crisp bullet points or short lines below. Skip bold headers only for casual greetings ("hi", "kaise ho").';
+      break;
   }
 
   const parts = [
@@ -157,10 +220,9 @@ function buildLeanEverydayPrompt(params: {
     langRule,
     `${modeRule[mode] || modeRule.ask}${hasFiles ? ' Inspect attached files/URLs carefully and answer clearly.' : ''}`,
     formatRule,
-    !studentBreakdown && isLeanTurn ? 'Keep the total explanation crisp (2-4 short lines max).' : '',
-    'For comparisons ("X vs Y"), include a clean compact Markdown table. Verify math steps before giving the final answer, and never invent dates, laws, or facts if uncertain.',
-    'For math or science formulas, use clean plain Unicode (e.g. CO₂, H₂O, →, ×, ÷, ²) instead of raw LaTeX ($...$, \\text{}, \\xrightarrow).',
-    'Never show developer jargon or robotic filler like "As an AI language model".',
+    intent === 'quick_fact' && isLeanTurn ? 'Keep the total explanation crisp (2-4 short lines max).' : '',
+    'For math or science formulas inside prose, use clean plain Unicode (e.g. CO₂, H₂O, →, ×, ÷, ², ⁿCᵣ) and NEVER leak raw LaTeX tokens like \\frac, \\text{}, or \\xrightarrow.',
+    'Never invent dates, laws, live news, or prices if uncertain, and never use robotic filler like "As an AI language model".',
   ].filter(Boolean);
 
   if (memoryFacts.length > 0) {
@@ -268,6 +330,50 @@ export async function POST(request: NextRequest) {
     const wantsLiveWeb =
       !hasExplicitUrls &&
       (webSearch === true || (webSearch === 'auto' && LIVE_SEARCH_REGEX.test(cleanPrompt)));
+
+    // Free users do NOT spend Google Search budget or receive hallucinated live weather/scores
+    if (wantsLiveWeb) {
+      const sub = await getKaiUserSubscription(user.id);
+      if (sub.plan === 'free') {
+        const noticeText =
+          detectedLang === 'hi'
+            ? '**आज का लाइव मौसम, क्रिकेट स्कोर या ताज़ा भाव जानने के लिए Live Web Search चाहिए (जो KΛI Go प्लान में उपलब्ध है)।**\n\n• पुराने या गलत आंकड़ों से बचने के लिए आज के लाइव अपडेट Google पर देखें।\n• आप यहाँ **पढ़ाई, गणित, कोडिंग, फोटो/बिल समझने या लिखने** के सवाल आराम से पूछ सकते हैं!'
+            : detectedLang === 'hinglish'
+              ? '**Aaj ka live weather, cricket score ya daily rate jaanne ke liye Live Web Search chahiye (jo KΛI Go mein milta hai).**\n\n• Galat ya purane numbers se bachne ke liye aaj ke live updates Google par check karein.\n• Baaki **padhai, math, coding, photo/bill samajhna ya writing** ke sawaal aap yahan pooch sakte hain!'
+              : '**Live real-time updates (today\'s weather, live scores, daily gold/market rates) require Live Web Search in KΛI Go.**\n\n• We never guess outdated live numbers — check Google for today\'s real-time updates.\n• You can keep asking any **study, math, coding, writing, or photo/PDF** questions right here!';
+        const encoder = new TextEncoder();
+        const freeWebStream = new ReadableStream({
+          start(ctrl) {
+            const sendSse = (event: string, data: any) => {
+              ctrl.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+            };
+            sendSse('meta', {
+              cached: true,
+              webUsed: false,
+              model: 'KΛI',
+              detectedLang,
+              activePlan: 'free',
+              tierMode: 'fast',
+            });
+            sendSse('delta', { text: noticeText });
+            sendSse('done', {
+              followUps: buildFollowUps(mode, detectedLang),
+              cached: true,
+              detectedLang,
+              activePlan: 'free',
+              tierMode: 'fast',
+            });
+            ctrl.close();
+          },
+        });
+        return new Response(freeWebStream, {
+          headers: {
+            'Content-Type': 'text/event-stream; charset=utf-8',
+            'Cache-Control': 'no-cache, no-transform',
+          },
+        });
+      }
+    }
 
     const estInputChars =
       cleanPrompt.length +
@@ -434,10 +540,11 @@ export async function POST(request: NextRequest) {
       enrichedPromptParts.push(`\n[Fetched Web Page Content]\n${urlContextBlocks.join('\n\n')}`);
     }
 
-    const studentBreakdown = shouldUseStudentBreakdown({
+    const intent = detectQuestionIntent({
       mode,
       prompt: shapedPrompt,
       hasFiles: safeAttachments.length > 0 || urlContextBlocks.length > 0,
+      historyLength: safeHistory.length,
     });
 
     const systemPrompt = buildLeanEverydayPrompt({
@@ -446,7 +553,7 @@ export async function POST(request: NextRequest) {
       detectedLang,
       hasFiles: safeAttachments.length > 0 || urlContextBlocks.length > 0,
       isLeanTurn: isLean || isThrottled,
-      studentBreakdown,
+      intent,
       memoryFacts: memoryTexts,
     });
 
@@ -469,6 +576,8 @@ export async function POST(request: NextRequest) {
       useGoogleSearch ||
       hasExplicitUrls ||
       mode === 'study' ||
+      intent === 'math_solve' ||
+      intent === 'coding' ||
       shapedPrompt.length >= 220 ||
       COMPLEX_PRO_REGEX.test(shapedPrompt);
 
@@ -491,8 +600,8 @@ export async function POST(request: NextRequest) {
           ? 900
           : isLean
             ? 380
-            : studentBreakdown
-              ? 750
+            : intent === 'coding' || intent === 'math_solve' || intent === 'concept' || intent === 'compare'
+              ? 800
               : 600;
 
     let upstreamResponse: Response | null = null;
@@ -508,7 +617,8 @@ export async function POST(request: NextRequest) {
             systemInstruction: { parts: [{ text: systemPrompt }] },
             contents,
             generationConfig: {
-              temperature: mode === 'study' ? 0.35 : 0.6,
+              temperature:
+                intent === 'math_solve' || intent === 'coding' || mode === 'study' ? 0.25 : 0.6,
               maxOutputTokens,
               ...(model === 'gemini-3.1-flash-lite' || model === 'gemini-3-flash-preview'
                 ? { thinkingConfig: { thinkingBudget: 0 } }

@@ -89,7 +89,7 @@ export function buildSmartCacheMeta(params: {
   }
 
   const keywordSig = uniqueSorted.join(' ').slice(0, 220);
-  const cacheKey = `kai:v5:${mode}|${lang}|${keywordSig}`;
+  const cacheKey = `kai:v6:${mode}|${lang}|${keywordSig}`;
   return { cacheable: true, cacheKey, keywordSig };
 }
 

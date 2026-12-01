@@ -4,8 +4,8 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { DEFAULT_SUPABASE_URL, isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 import { DEFAULT_SUPABASE_SERVICE_ROLE_KEY } from '@/lib/supabase/serviceKey';
 
-export const FREE_DAILY_ATTACHMENTS = 3;
-export const LIFETIME_FREE_IMAGE_LIMIT = 1;
+export const FREE_DAILY_ATTACHMENTS = 6;
+export const LIFETIME_FREE_IMAGE_LIMIT = 0;
 
 export type KaiPlanId = 'free' | 'go' | 'pro';
 export type KaiTierMode = 'fast' | 'lean' | 'throttled';
@@ -192,9 +192,9 @@ export async function consumeSmartKaiUsage(params: {
           tierMode,
           activePlan: plan,
           threadTurnsUsed: Number(row.thread_turns_used ?? 0),
-          threadTurnCap: Number(row.thread_turn_cap ?? 7),
+          threadTurnCap: Number(row.thread_turn_cap ?? 10),
           chatsUsedToday: Number(row.chats_used_today ?? 1),
-          chatsAllowedToday: Number(row.chats_allowed_today ?? 3),
+          chatsAllowedToday: Number(row.chats_allowed_today ?? 4),
           imagesUsed: Number(row.images_used ?? 0),
           lifetimeImagesUsed: Number(row.lifetime_images_used ?? 0),
           estimatedReservedPaise: estimateReservedPaise({
@@ -224,13 +224,13 @@ export async function consumeSmartKaiUsage(params: {
       tierMode: 'fast',
       activePlan: 'free',
       threadTurnsUsed: 0,
-      threadTurnCap: 7,
+      threadTurnCap: 10,
       chatsUsedToday: 1,
-      chatsAllowedToday: 3,
+      chatsAllowedToday: 4,
       imagesUsed: cur.images,
       lifetimeImagesUsed: lifetimeImgs,
       estimatedReservedPaise: 0,
-      denialReason: 'IMAGE_TRIAL_USED',
+      denialReason: 'IMAGE_LIMIT',
     };
   }
   if (hasAttachment && cur.attachments >= FREE_DAILY_ATTACHMENTS) {
@@ -240,9 +240,9 @@ export async function consumeSmartKaiUsage(params: {
       tierMode: 'fast',
       activePlan: 'free',
       threadTurnsUsed: 0,
-      threadTurnCap: 7,
+      threadTurnCap: 10,
       chatsUsedToday: 1,
-      chatsAllowedToday: 3,
+      chatsAllowedToday: 4,
       imagesUsed: cur.images,
       lifetimeImagesUsed: lifetimeImgs,
       estimatedReservedPaise: 0,
@@ -250,7 +250,7 @@ export async function consumeSmartKaiUsage(params: {
     };
   }
 
-  const webAllowed = isWeb && cur.web < 2;
+  const webAllowed = false;
   cur.msgs += 1;
   if (hasAttachment) cur.attachments += 1;
   if (webAllowed) cur.web += 1;
@@ -266,9 +266,9 @@ export async function consumeSmartKaiUsage(params: {
     tierMode: 'fast',
     activePlan: 'free',
     threadTurnsUsed: cur.msgs,
-    threadTurnCap: 7,
+    threadTurnCap: 10,
     chatsUsedToday: 1,
-    chatsAllowedToday: 3,
+    chatsAllowedToday: 4,
     imagesUsed: cur.images,
     lifetimeImagesUsed: fallbackLifetimeImages.get(userId) || 0,
     estimatedReservedPaise: 8,
@@ -346,7 +346,7 @@ export async function getKaiUserSubscription(userId: string): Promise<{
  */
 export async function getKaiDailyUsage(
   userId: string,
-  userCreatedAt?: string
+  _userCreatedAt?: string
 ): Promise<{
   activePlan: KaiPlanId;
   expiresAt: string | null;
@@ -356,14 +356,7 @@ export async function getKaiDailyUsage(
   chatTurnCaps: number[];
 }> {
   const istToday = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const istSignup = userCreatedAt
-    ? new Date(new Date(userCreatedAt).getTime() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10)
-    : istToday;
-  const ageDays = Math.max(
-    0,
-    Math.floor((new Date(istToday).getTime() - new Date(istSignup).getTime()) / 86400000)
-  );
-  const chatTurnCaps = ageDays <= 9 ? [7, 5, 2] : ageDays <= 18 ? [4, 2] : [2];
+  const chatTurnCaps = [10, 8, 7, 5];
 
   const admin = getKaiAdminClient();
   if (!admin) {

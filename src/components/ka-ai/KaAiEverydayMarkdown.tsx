@@ -58,6 +58,11 @@ function cleanMathExpression(expr: string): string {
     .replace(/([A-Za-z0-9)])_(\d+)/g, (_, prefix, digits) => `${prefix}${toSubscripts(digits)}`)
     .replace(/\^2\b/g, '²')
     .replace(/\^3\b/g, '³')
+    .replace(/\^n\b/g, 'ⁿ')
+    .replace(/\^r\b/g, 'ʳ')
+    .replace(/([A-Za-z0-9)])_r\b/g, '$1ᵣ')
+    .replace(/([A-Za-z0-9)])_n\b/g, '$1ₙ')
+    .replace(/([A-Za-z0-9)])_\{([^}]+)\}/g, '$1_$2')
     .replace(/\s{2,}/g, ' ');
 }
 
@@ -154,7 +159,7 @@ function CopyableBlock({ code, lang, isLight }: { code: string; lang: string; is
 
 function renderLinesWithTables(text: string, isLight: boolean) {
   const normalized = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, inner) =>
-    cleanMathExpression(inner).trim()
+    `[[KAI_EQ]]${cleanMathExpression(inner).trim()}[[/KAI_EQ]]`
   );
   const lines = normalized.split('\n');
   const nodes: React.ReactNode[] = [];
@@ -230,6 +235,20 @@ function renderLinesWithTables(text: string, isLight: boolean) {
 
     if (!trimmed) {
       nodes.push(<div key={i} className="h-1.5" />);
+    } else if (trimmed.startsWith('[[KAI_EQ]]') && trimmed.endsWith('[[/KAI_EQ]]')) {
+      const eq = trimmed.slice(10, -11).trim();
+      nodes.push(
+        <div
+          key={i}
+          className={`my-2 py-2.5 px-4 rounded-xl text-center font-medium text-[16px] tracking-wide ${
+            isLight
+              ? 'bg-zinc-50 text-zinc-950 border border-zinc-200/80'
+              : 'bg-white/[0.03] text-white border border-white/[0.08]'
+          }`}
+        >
+          {renderInline(eq, isLight)}
+        </div>
+      );
     } else if (/^[-*_]{3,}$/.test(trimmed)) {
       nodes.push(
         <hr key={i} className={isLight ? 'border-slate-200 my-2.5' : 'border-white/10 my-2.5'} />

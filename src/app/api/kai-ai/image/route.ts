@@ -45,17 +45,15 @@ export async function POST(request: NextRequest) {
       const msg =
         usage.denialReason === 'GLOBAL_CAP'
           ? 'Daily image capacity is full right now — upgrade to KΛI Go to continue creating anytime.'
-          : usage.denialReason === 'IMAGE_WARMUP_NEEDED'
-            ? 'Ask 3 quick questions first to unlock your complimentary image creation — or upgrade to KΛI Go for 20 monthly images.'
-            : usage.denialReason === 'IMAGE_TRIAL_USED'
-              ? 'Your complimentary image creation has been used. Upgrade to KΛI Go to unlock 20 monthly images.'
-              : usage.denialReason === 'IMAGE_LIMIT'
-                ? 'Monthly image creation limit reached for your plan. Upgrade to KΛI Pro for up to 80 monthly images.'
-                : "You've reached today's usage limit. Resets at midnight IST, or upgrade for higher limits.";
+          : usage.activePlan === 'free'
+            ? 'AI image creation is available on KΛI Go & Pro. Upgrade your plan to unlock image generation.'
+            : usage.denialReason === 'IMAGE_LIMIT'
+              ? 'Monthly image creation limit reached for your plan. Upgrade to KΛI Pro for more monthly images.'
+              : "You've reached today's usage limit. Resets at midnight IST, or upgrade for higher limits.";
       return NextResponse.json(
         {
           error: msg,
-          code: usage.denialReason || 'QUOTA_EXCEEDED',
+          code: usage.denialReason || 'IMAGE_LIMIT',
           activePlan: usage.activePlan,
           lifetimeImagesUsed: usage.lifetimeImagesUsed,
         },

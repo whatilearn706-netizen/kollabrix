@@ -131,8 +131,8 @@ export default function KaiAiPage() {
   }>({
     threadOrder: [],
     threadTurns: {},
-    chatTurnCaps: [7, 5, 2],
-    chatsAllowedToday: 3,
+    chatTurnCaps: [10, 8, 7, 5],
+    chatsAllowedToday: 4,
   });
   const [quotaModalOpen, setQuotaModalOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -421,7 +421,7 @@ export default function KaiAiPage() {
               role: 'assistant',
               content:
                 data?.error ||
-                'You have reached your free image limit. Upgrade to KAI Go to unlock monthly images.',
+                'AI image creation is included in KΛI Go & Pro. Upgrade your plan to generate images.',
               limitNotice: true,
             },
           ];
@@ -435,6 +435,7 @@ export default function KaiAiPage() {
             updatedAt: new Date().toISOString(),
           };
           saveThreadsLocal([nextThread, ...threads.filter((t) => t.id !== threadId)]);
+          setQuotaModalOpen(true);
           return;
         }
         setMessages(baseHistory);
@@ -896,6 +897,11 @@ export default function KaiAiPage() {
                 setImageMode(false);
                 setMode('photo');
               } else if (item.openImage) {
+                if (activePlan === 'free') {
+                  setImageMode(false);
+                  setQuotaModalOpen(true);
+                  return;
+                }
                 setImageMode(true);
                 inputRef.current?.focus();
               } else {
@@ -1505,8 +1511,8 @@ export default function KaiAiPage() {
                 const ordIdx = activeThreadId ? freeUsageMeta.threadOrder.indexOf(activeThreadId) : -1;
                 const activeCap =
                   ordIdx >= 0
-                    ? freeUsageMeta.chatTurnCaps[ordIdx] ?? 2
-                    : freeUsageMeta.chatTurnCaps[0] ?? 7;
+                    ? freeUsageMeta.chatTurnCaps[ordIdx] ?? 5
+                    : freeUsageMeta.chatTurnCaps[0] ?? 10;
                 const serverTurns = activeThreadId ? freeUsageMeta.threadTurns[activeThreadId] ?? 0 : 0;
                 const localTurns = messages.filter(
                   (m) => m.role === 'assistant' && !m.limitNotice && m.content
