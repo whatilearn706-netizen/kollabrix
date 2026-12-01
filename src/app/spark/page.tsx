@@ -64,39 +64,39 @@ const WELCOME_HEADINGS: Record<SparkMode, string> = {
 
 const QUICK_SUGGESTIONS: Array<{
   label: string;
-  subtitle: string;
   mode: SparkMode;
   prompt?: string;
   pickFile?: boolean;
   icon: React.ComponentType<any>;
+  iconColor: string;
 }> = [
   {
     label: 'Run Python quick-sort in Sandbox',
-    subtitle: 'Auto-opens live Canvas & executes test cases',
     mode: 'code',
     prompt: 'Write a clean Python quick-sort script with test output so I can run it in Sandbox',
     icon: Code2,
+    iconColor: 'text-cyan-400',
   },
   {
-    label: 'Sliding Window vs Two Pointers',
-    subtitle: 'Visual breakdown + runnable C++ template',
+    label: 'Sliding Window vs Two Pointers (C++)',
     mode: 'dsa',
     prompt: 'Explain Sliding Window vs Two Pointers with runnable C++ template code',
     icon: Brain,
+    iconColor: 'text-amber-400',
   },
   {
     label: 'Launch Hackathon MVP & Squad',
-    subtitle: 'Full architecture, DB schema & 24h sprint plan',
     mode: 'hackathon',
     icon: Trophy,
+    iconColor: 'text-emerald-400',
   },
   {
     label: 'Sketch / UI → Working App + SQL',
-    subtitle: 'Upload wireframe or PDF to generate full stack',
     mode: 'general',
     pickFile: true,
     prompt: 'Convert this uploaded sketch/UI/PDF into: 1) Mermaid Architecture Diagram, 2) SQL Database Schema, and 3) Working React + API Code.',
     icon: ImageIcon,
+    iconColor: 'text-violet-400',
   },
 ];
 
@@ -252,21 +252,10 @@ useEffect(() => {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // Hydrate threads from localStorage & URL query params (?mode=, ?prompt=) immediately on mount
+  // Hydrate threads from localStorage immediately on mount
   useEffect(() => {
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
     const sharedId = params?.get('session');
-    const qMode = params?.get('mode') as SparkMode | null;
-    const qPrompt = params?.get('prompt');
-
-    if (qMode && ['general', 'code', 'dsa', 'hackathon'].includes(qMode)) {
-      setMode(qMode);
-    }
-    if (qPrompt && qPrompt.trim()) {
-      setActiveThreadId(null);
-      setMessages([]);
-      setInput(qPrompt.trim());
-    }
 
     if (sharedId) {
       fetch(`/api/spark/sessions?id=${encodeURIComponent(sharedId)}`)
@@ -297,19 +286,17 @@ useEffect(() => {
     const localThreads = readStoredThreads();
     if (localThreads.length > 0) {
       setThreads(localThreads);
-      if (!qMode && !qPrompt) {
-        try {
-          const lastActiveId = localStorage.getItem(ACTIVE_THREAD_KEY);
-          const found = localThreads.find((t) => t.id === lastActiveId);
-          if (found) {
-            setActiveThreadId(found.id);
-            setRemoteSessionId(found.remoteId || null);
-            setMessages(found.messages || []);
-            setBlueprint(found.blueprint || null);
-            setMode(found.mode || 'general');
-          }
-        } catch {}
-      }
+      try {
+        const lastActiveId = localStorage.getItem(ACTIVE_THREAD_KEY);
+        const found = localThreads.find((t) => t.id === lastActiveId);
+        if (found) {
+          setActiveThreadId(found.id);
+          setRemoteSessionId(found.remoteId || null);
+          setMessages(found.messages || []);
+          setBlueprint(found.blueprint || null);
+          setMode(found.mode || 'general');
+        }
+      } catch {}
     }
   }, []);
 
@@ -600,28 +587,6 @@ useEffect(() => {
               const nextRemoteId = payload.sessionId || remoteSessionId;
               if (nextRemoteId) setRemoteSessionId(nextRemoteId);
               upsertLocalThread(threadId, threadTitle, effectiveMode, finalMsgs, blueprint, nextRemoteId);
-
-              // Auto-open split-screen Canvas when KΛ AI returns runnable code (>= 3 lines)
-              const lastReply = finalMsgs[finalMsgs.length - 1];
-              if (lastReply?.role === 'assistant' && typeof lastReply.content === 'string') {
-                const codeMatch = lastReply.content.match(
-                  /```(python|py|python3|cpp|c\+\+|c|java|javascript|js|html|tsx|jsx)\s*\n([\s\S]*?)```/i
-                );
-                if (codeMatch?.[2] && codeMatch[2].split('\n').length >= 3) {
-                  const rawLang = codeMatch[1].toLowerCase();
-                  const normLang =
-                    rawLang === 'py' || rawLang === 'python3'
-                      ? 'python'
-                      : rawLang === 'c++'
-                        ? 'cpp'
-                        : rawLang === 'js'
-                          ? 'javascript'
-                          : rawLang;
-                  setCanvasCode(codeMatch[2].trim());
-                  setCanvasLang(normLang);
-                  setCanvasOpen(true);
-                }
-              }
             }
           } catch {}
         }
@@ -643,7 +608,7 @@ useEffect(() => {
       {quotaNote && <p className="text-[11px] text-amber-300 font-mono text-center">{quotaNote}</p>}
       {errorMsg && <p className="text-xs text-rose-400 font-semibold text-center">{errorMsg}</p>}
 
-      <div className="rounded-[22px] bg-[#0E121B] border border-white/[0.12] hover:border-white/[0.18] focus-within:border-[#38BDF8]/45 px-3.5 pt-2.5 pb-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.65)] transition-all">
+      <div className="rounded-[26px] bg-[#141720] border border-white/[0.12] hover:border-white/[0.18] focus-within:border-white/30 px-3.5 py-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.65)] transition-all">
         {attachments.length > 0 && (
           <div className="flex flex-wrap gap-1.5 pb-2">
             {attachments.map((att, i) => (
@@ -665,112 +630,55 @@ useEffect(() => {
           </div>
         )}
 
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*,.pdf"
-          multiple
-          className="hidden"
-          onChange={handleFilePick}
-        />
+        <div className="flex items-end gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*,.pdf"
+            multiple
+            className="hidden"
+            onChange={handleFilePick}
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            title="Attach screenshot or PDF"
+            className="p-2 rounded-full text-zinc-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0 mb-0.5"
+          >
+            <Plus className="w-5 h-5" />
+          </button>
 
-        <textarea
-          ref={textareaRef}
-          rows={1}
-          value={input}
-          onChange={(e) => {
-            setInput(e.target.value);
-            e.target.style.height = 'auto';
-            e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`;
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              handleSendMessage();
-            }
-          }}
-          placeholder={
-            mode === 'code'
-              ? 'Paste code or ask KΛ to build & run in Sandbox...'
-              : mode === 'dsa'
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            value={input}
+            onChange={(e) => {
+              setInput(e.target.value);
+              e.target.style.height = 'auto';
+              e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`;
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleSendMessage();
+              }
+            }}
+            placeholder={
+              mode === 'code'
+                ? 'Paste code or ask KΛ to build & run...'
+                : mode === 'dsa'
                 ? 'Ask a DSA question or start a mock OA...'
-                : 'Ask KΛ anything...'
-          }
-          className="w-full bg-transparent px-1 py-1.5 text-[14.5px] text-white placeholder:text-zinc-500 focus:outline-none resize-none max-h-40 leading-relaxed"
-        />
-
-        {/* Visible Model Tier (KΛ-1 Fast / KΛ-Pro Deep) + Mode Switcher + Send */}
-        <div className="mt-2 pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              title="Attach screenshot or PDF"
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-
-            {/* Model Tier Switcher */}
-            <div className="inline-flex items-center p-0.5 rounded-lg bg-[#070A10] border border-white/[0.08]">
-              <button
-                type="button"
-                onClick={() => setTier('fast')}
-                className={`px-2 py-1 rounded-md text-[11px] font-mono font-semibold transition-colors cursor-pointer flex items-center gap-1 ${
-                  tier === 'fast'
-                    ? 'bg-[#172136] text-[#38BDF8] border border-[#38BDF8]/30'
-                    : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
-                }`}
-              >
-                <Zap className="w-3 h-3" />
-                <span>KΛ-1</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTier('deep')}
-                className={`px-2 py-1 rounded-md text-[11px] font-mono font-semibold transition-colors cursor-pointer flex items-center gap-1 ${
-                  tier === 'deep'
-                    ? 'bg-[#172136] text-[#38BDF8] border border-[#38BDF8]/30'
-                    : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
-                }`}
-              >
-                <Sparkles className="w-3 h-3" />
-                <span>KΛ-Pro</span>
-              </button>
-            </div>
-
-            {/* Inline Mode Switcher */}
-            <div className="hidden sm:inline-flex items-center gap-1 pl-1">
-              {(
-                [
-                  { id: 'general', label: 'General' },
-                  { id: 'code', label: 'Code' },
-                  { id: 'dsa', label: 'DSA' },
-                  { id: 'hackathon', label: 'Studio' },
-                ] as Array<{ id: SparkMode; label: string }>
-              ).map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => handleSelectMode(m.id)}
-                  className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
-                    mode === m.id
-                      ? 'bg-white/[0.1] text-white'
-                      : 'text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04]'
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-          </div>
+                : 'Ask KΛ anything'
+            }
+            className="flex-1 bg-transparent py-2 text-[14.5px] text-white placeholder:text-zinc-500 focus:outline-none resize-none max-h-40 leading-relaxed"
+          />
 
           {streaming ? (
             <button
               type="button"
               onClick={handleStopStream}
               title="Stop generating"
-              className="w-8 h-8 rounded-full bg-white text-zinc-950 flex items-center justify-center transition-all cursor-pointer shrink-0"
+              className="w-9 h-9 rounded-full bg-white text-zinc-950 flex items-center justify-center transition-all cursor-pointer shrink-0 mb-0.5"
             >
               <Square className="w-3.5 h-3.5 fill-current" />
             </button>
@@ -779,7 +687,7 @@ useEffect(() => {
               type="button"
               onClick={() => handleSendMessage()}
               disabled={!input.trim() && attachments.length === 0}
-              className="w-8 h-8 rounded-full bg-[#2563EB] hover:bg-[#3B82F6] text-white flex items-center justify-center transition-all cursor-pointer disabled:opacity-25 disabled:bg-white/20 shrink-0"
+              className="w-9 h-9 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 flex items-center justify-center transition-all cursor-pointer disabled:opacity-25 shrink-0 mb-0.5"
             >
               <ArrowUp className="w-4 h-4 stroke-[2.5]" />
             </button>
@@ -988,8 +896,8 @@ useEffect(() => {
 
               {renderComposer()}
 
-              {/* Clean 2x2 Matte Obsidian Prompt Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              {/* Clean Horizontal Pill Suggestions */}
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                 {QUICK_SUGGESTIONS.map((item) => {
                   const Icon = item.icon;
                   return (
@@ -1006,19 +914,10 @@ useEffect(() => {
                           handleSendMessage(item.prompt, item.mode);
                         }
                       }}
-                      className="group p-3.5 rounded-xl bg-[#0B0E16] hover:bg-[#101624] border border-white/[0.08] hover:border-[#38BDF8]/40 text-left flex items-start gap-3 transition-all cursor-pointer"
+                      className="px-3.5 py-2 rounded-full bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] hover:border-white/20 text-xs text-zinc-300 hover:text-white flex items-center gap-2 transition-all cursor-pointer"
                     >
-                      <div className="w-8 h-8 rounded-lg bg-[#121928] border border-white/[0.08] flex items-center justify-center shrink-0 mt-0.5">
-                        <Icon className="w-4 h-4 text-[#38BDF8]" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-zinc-100 group-hover:text-white truncate">
-                          {item.label}
-                        </div>
-                        <div className="text-[11px] text-zinc-500 group-hover:text-zinc-400 mt-0.5 truncate">
-                          {item.subtitle}
-                        </div>
-                      </div>
+                      <Icon className={`w-3.5 h-3.5 ${item.iconColor} shrink-0`} />
+                      <span>{item.label}</span>
                     </button>
                   );
                 })}

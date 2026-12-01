@@ -235,19 +235,12 @@ export default function KaAiBrandPage() {
                 </div>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between gap-2 text-[11px] font-mono">
-                <span className="flex items-center gap-1.5 text-zinc-400 group-hover:text-sky-300 transition-colors">
+              <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-[11px] font-mono text-zinc-400 group-hover:text-sky-300 transition-colors">
+                <span className="flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
                   Synthesize Voice
                 </span>
-                <Link
-                  href="/spark?mode=hackathon&prompt=Design%20a%20winning%2024h%20AI%20stack%20%26%20modular%20DB%20schema."
-                  onClick={(e) => e.stopPropagation()}
-                  className="text-sky-300 hover:text-white font-semibold inline-flex items-center gap-1 transition-colors"
-                >
-                  <span>Open in Workspace</span>
-                  <span>→</span>
-                </Link>
+                <span className="group-hover:translate-x-1 transition-transform">→</span>
               </div>
             </div>
 
@@ -279,19 +272,12 @@ export default function KaAiBrandPage() {
                 </div>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between gap-2 text-[11px] font-mono">
-                <span className="flex items-center gap-1.5 text-zinc-400 group-hover:text-cyan-300 transition-colors">
+              <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-[11px] font-mono text-zinc-400 group-hover:text-cyan-300 transition-colors">
+                <span className="flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
                   Synthesize Voice
                 </span>
-                <Link
-                  href="/spark?mode=code&prompt=Trace%20and%20fix%20race%20conditions%20and%20memory%20leaks%20in%20Spring%20%2F%20Next.js."
-                  onClick={(e) => e.stopPropagation()}
-                  className="text-cyan-300 hover:text-white font-semibold inline-flex items-center gap-1 transition-colors"
-                >
-                  <span>Open in Workspace</span>
-                  <span>→</span>
-                </Link>
+                <span className="group-hover:translate-x-1 transition-transform">→</span>
               </div>
             </div>
 
@@ -323,19 +309,12 @@ export default function KaAiBrandPage() {
                 </div>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between gap-2 text-[11px] font-mono">
-                <span className="flex items-center gap-1.5 text-zinc-400 group-hover:text-indigo-300 transition-colors">
+              <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-[11px] font-mono text-zinc-400 group-hover:text-indigo-300 transition-colors">
+                <span className="flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-indigo-400" />
                   Synthesize Voice
                 </span>
-                <Link
-                  href="/spark?mode=code&prompt=Review%20and%20refactor%20my%20PR%20code%20for%20production%20scale%20and%20zero%20smells."
-                  onClick={(e) => e.stopPropagation()}
-                  className="text-indigo-300 hover:text-white font-semibold inline-flex items-center gap-1 transition-colors"
-                >
-                  <span>Open in Workspace</span>
-                  <span>→</span>
-                </Link>
+                <span className="group-hover:translate-x-1 transition-transform">→</span>
               </div>
             </div>
           </div>
@@ -368,59 +347,43 @@ export default function KaAiBrandPage() {
             Got questions for hackathons or need technical AI assistance? KΛ AI is here to help. Reach out and we&apos;ll get back to you as soon as possible.
           </p>
 
-          {/* Clean Aligned Glass Contact Card with Message Field */}
+          {/* Original Ultra-Clean Glass Bar with Mobile Number added in the row */}
           <form
             onSubmit={handleContactSubmit}
-            className="relative z-10 mt-9 w-full max-w-3xl rounded-2xl bg-[#070E24]/80 border border-white/[0.1] backdrop-blur-2xl p-2.5 space-y-2 shadow-[0_24px_70px_rgba(0,0,0,0.8)] overflow-hidden"
+            className="relative z-10 mt-9 w-full max-w-3xl rounded-2xl bg-[#070E24]/75 border border-white/[0.1] backdrop-blur-2xl p-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shadow-[0_24px_70px_rgba(0,0,0,0.8)]"
           >
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input
-                type="text"
-                required
-                value={contactName}
-                onChange={(e) => setContactName(e.target.value)}
-                placeholder="Name"
-                className="w-full min-w-0 px-4 py-2.5 rounded-xl bg-[#040919]/90 border border-white/[0.08] focus:border-sky-400/50 text-xs sm:text-sm text-white placeholder:text-slate-500 outline-none transition-colors"
-              />
-              <input
-                type="tel"
-                required
-                value={contactPhone}
-                onChange={(e) => setContactPhone(e.target.value)}
-                placeholder="Mobile No."
-                className="w-full min-w-0 px-4 py-2.5 rounded-xl bg-[#040919]/90 border border-white/[0.08] focus:border-sky-400/50 text-xs sm:text-sm text-white placeholder:text-slate-500 outline-none font-mono transition-colors"
-              />
-              <input
-                type="email"
-                required
-                value={contactEmail}
-                onChange={(e) => setContactEmail(e.target.value)}
-                placeholder="Email"
-                className="w-full min-w-0 px-4 py-2.5 rounded-xl bg-[#040919]/90 border border-white/[0.08] focus:border-sky-400/50 text-xs sm:text-sm text-white placeholder:text-slate-500 outline-none transition-colors"
-              />
-            </div>
-
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              <input
-                type="text"
-                value={contactMessage}
-                onChange={(e) => setContactMessage(e.target.value)}
-                placeholder="How can KΛ AI help? (Hackathon question, API access, technical query...)"
-                className="flex-1 min-w-0 px-4 py-2.5 rounded-xl bg-[#040919]/90 border border-white/[0.08] focus:border-sky-400/50 text-xs sm:text-sm text-white placeholder:text-slate-500 outline-none transition-colors"
-              />
-              <button
-                type="submit"
-                disabled={contactLoading}
-                className="px-6 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#3B82F6] border border-sky-400/30 text-xs sm:text-sm font-semibold text-white whitespace-nowrap shrink-0 cursor-pointer transition-all active:scale-[0.98] disabled:opacity-50"
-              >
-                {contactLoading ? 'Sending...' : 'Contact us'}
-              </button>
-            </div>
+            <input
+              type="text"
+              required
+              value={contactName}
+              onChange={(e) => setContactName(e.target.value)}
+              placeholder="Name"
+              className="flex-1 px-4 py-2.5 rounded-xl bg-[#040919]/90 border border-white/[0.06] focus:border-sky-400/50 text-xs sm:text-sm text-white placeholder:text-slate-500 outline-none transition-colors"
+            />
+            <input
+              type="tel"
+              required
+              value={contactPhone}
+              onChange={(e) => setContactPhone(e.target.value)}
+              placeholder="Mobile No."
+              className="flex-1 px-4 py-2.5 rounded-xl bg-[#040919]/90 border border-white/[0.06] focus:border-sky-400/50 text-xs sm:text-sm text-white placeholder:text-slate-500 outline-none font-mono transition-colors"
+            />
+            <input
+              type="email"
+              required
+              value={contactEmail}
+              onChange={(e) => setContactEmail(e.target.value)}
+              placeholder="Email"
+              className="flex-1 px-4 py-2.5 rounded-xl bg-[#040919]/90 border border-white/[0.06] focus:border-sky-400/50 text-xs sm:text-sm text-white placeholder:text-slate-500 outline-none transition-colors"
+            />
+            <button
+              type="submit"
+              disabled={contactLoading}
+              className="px-6 py-2.5 rounded-xl bg-[#0A132C] hover:bg-[#111E44] border border-white/15 text-xs sm:text-sm font-medium text-slate-100 whitespace-nowrap cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
+            >
+              {contactLoading ? 'Sending...' : 'Contact us'}
+            </button>
           </form>
-
-          {contactError && (
-            <p className="relative z-10 mt-3 text-xs font-mono text-rose-400">{contactError}</p>
-          )}
 
           {contactSent && (
             <p className="relative z-10 mt-3 text-xs font-mono text-sky-300">
