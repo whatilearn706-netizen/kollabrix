@@ -177,7 +177,10 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
                 <path d="M14 2L25 25H19.4L14 13.2L8.6 25H3L14 2Z" fill="currentColor" />
               </svg>
             </div>
-            <span className="font-heading text-sm font-black tracking-[0.16em] text-white group-hover:text-cyan-200 transition-colors">
+            <span
+              className="text-base font-extrabold tracking-tight text-white group-hover:text-emerald-300 transition-colors"
+              style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+            >
               KΛ ARENA
             </span>
           </button>
@@ -238,8 +241,8 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
             className="w-8 h-8 rounded-lg object-cover border border-white/15 shrink-0"
           />
           <div className="min-w-0 flex-1">
-            <div className="text-xs font-mono font-bold text-white truncate">{ownName}</div>
-            <div className="text-[10px] font-mono text-zinc-400 truncate">
+            <div className="text-xs font-bold text-white truncate">{ownName}</div>
+            <div className="text-[11px] font-medium text-zinc-400 truncate">
               {engine.stats.elo} ELO
             </div>
           </div>
@@ -262,22 +265,28 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
             />
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-sm sm:text-base font-bold text-white group-hover:text-cyan-200 transition-colors">
+                <span
+                  className="text-base sm:text-lg font-extrabold text-white group-hover:text-emerald-300 transition-colors"
+                  style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+                >
                   {ownName}
                 </span>
                 {engine.binaryUid && (
-                  <span className="px-1.5 py-0.5 rounded bg-white/10 font-mono text-[10px] text-cyan-200">
+                  <span className="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-semibold text-zinc-200">
                     ID:{engine.binaryUid}
                   </span>
                 )}
               </div>
-              <p className="text-xs font-mono text-zinc-400">
+              <p className="text-xs font-medium text-zinc-400">
                 {engine.stats.tier} · {engine.stats.elo} ELO
               </p>
             </div>
           </button>
 
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0d1016] border border-white/10 text-xs font-semibold text-zinc-200">
+          <div
+            className="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#0d1016] border border-white/10 text-sm font-extrabold text-zinc-100"
+            style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+          >
             <Flame className="w-4 h-4 text-amber-400" />
             <span>{engine.stats.winStreak || 0} Day Streak</span>
           </div>
@@ -291,8 +300,13 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
             <div className="lg:col-span-3 flex flex-col justify-between gap-3">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-white tracking-wide">Play Online</span>
-                  <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 font-mono text-[10px] font-bold text-emerald-300">
+                  <span
+                    className="text-sm font-bold text-white"
+                    style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+                  >
+                    Play Online
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-bold text-emerald-300">
                     LIVE
                   </span>
                 </div>
@@ -306,10 +320,10 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
                         key={t.secs}
                         type="button"
                         onClick={() => engine.setTimeLimit(t.secs)}
-                        className={`py-2 rounded-lg text-xs font-mono font-semibold border transition-all cursor-pointer ${
+                        className={`py-2 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
                           active
                             ? 'bg-emerald-500/15 border-emerald-400/75 text-white shadow-[0_0_16px_rgba(16,185,129,0.22)]'
-                            : 'bg-[#171c28] border-white/10 text-zinc-400 hover:text-white hover:border-white/25'
+                            : 'bg-[#171c28] border-white/10 text-zinc-300 hover:text-white hover:border-white/25'
                         }`}
                       >
                         {t.label}
@@ -322,7 +336,8 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
                 <button
                   type="button"
                   onClick={() => engine.launchInstantMatch(false)}
-                  className="w-full py-3 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-500 hover:from-emerald-300 hover:to-emerald-400 text-slate-950 font-heading text-sm font-black tracking-wide transition-all cursor-pointer shadow-[0_4px_0_#047857,0_10px_28px_rgba(16,185,129,0.42)] active:translate-y-[2px] active:shadow-[0_2px_0_#047857]"
+                  style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+                  className="w-full py-3 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-500 hover:from-emerald-300 hover:to-emerald-400 text-slate-950 text-base font-extrabold tracking-tight transition-all cursor-pointer shadow-[0_4px_0_#047857,0_10px_28px_rgba(16,185,129,0.42)] active:translate-y-[2px] active:shadow-[0_2px_0_#047857]"
                 >
                   Start Duel
                 </button>
@@ -406,7 +421,10 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
                     {/* Title & CTA */}
                     <div className="space-y-2.5">
                       <div>
-                        <h3 className="text-xs font-heading font-extrabold tracking-wide text-white flex items-center gap-1.5">
+                        <h3
+                          className="text-sm font-extrabold tracking-tight text-white flex items-center gap-1.5"
+                          style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+                        >
                           <Icon className="w-3.5 h-3.5 text-zinc-300" />
                           <span>{mode.title}</span>
                         </h3>
@@ -418,7 +436,8 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
                       <button
                         type="button"
                         onClick={() => launchMode(mode.id)}
-                        className="w-full py-2.5 rounded-lg bg-[#1f2633] hover:bg-[#2a3344] border border-white/15 group-hover:border-white/30 text-xs font-bold text-white transition-all cursor-pointer shadow-[0_3px_0_rgba(0,0,0,0.45)]"
+                        style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+                        className="w-full py-2.5 rounded-lg bg-[#1f2633] hover:bg-[#2a3344] border border-white/15 group-hover:border-white/30 text-xs font-extrabold text-white transition-all cursor-pointer shadow-[0_3px_0_rgba(0,0,0,0.45)]"
                       >
                         {mode.cta}
                       </button>
@@ -435,11 +454,16 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
           {/* Match History */}
           <div className="lg:col-span-8 rounded-2xl bg-[#0d1016] border border-white/10 p-5 flex flex-col justify-between min-h-[200px]">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-white">Game History</h2>
+              <h2
+                className="text-base font-extrabold text-white"
+                style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+              >
+                Game History
+              </h2>
               <button
                 type="button"
                 onClick={() => setActiveModal('history')}
-                className="text-xs font-mono text-zinc-400 hover:text-white inline-flex items-center gap-1 cursor-pointer"
+                className="text-xs font-semibold text-zinc-400 hover:text-white inline-flex items-center gap-1 cursor-pointer"
               >
                 <span>View All</span>
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -448,7 +472,7 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
 
             <div className="flex-1 flex flex-col items-center justify-center text-center py-6 space-y-1.5">
               <Swords className="w-6 h-6 text-zinc-500" />
-              <p className="text-xs font-semibold text-zinc-300">No Game History</p>
+              <p className="text-xs font-bold text-zinc-300">No Game History</p>
               <p className="text-[11px] text-zinc-500">
                 Completed coding duels will appear here
               </p>
@@ -458,15 +482,20 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
           {/* Daily Challenge */}
           <div className="lg:col-span-4 rounded-2xl bg-[#0d1016] border border-white/10 p-5 flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-white">Daily Challenge</h2>
-              <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 font-mono text-[10px] font-bold text-emerald-300">
+              <h2
+                className="text-base font-extrabold text-white"
+                style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+              >
+                Daily Challenge
+              </h2>
+              <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 text-[11px] font-bold text-emerald-300">
                 +25 XP
               </span>
             </div>
 
             <div className="rounded-xl bg-[#11151d] border border-white/10 p-3.5 space-y-2">
-              <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400">
-                <span>{engine.activeQuestion.difficulty || 'Medium'}</span>
+              <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
+                <span className="capitalize">{engine.activeQuestion.difficulty || 'Medium'}</span>
                 <span className="inline-flex items-center gap-1">
                   <Clock className="w-3 h-3" /> {selectedMins}m
                 </span>
@@ -479,7 +508,8 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
             <button
               type="button"
               onClick={() => setActiveModal('challenges')}
-              className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+              className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-extrabold text-white inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               <span>Solve Daily</span>
