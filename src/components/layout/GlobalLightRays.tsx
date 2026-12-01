@@ -13,6 +13,7 @@ export function GlobalLightRays() {
   if (
     getClientKaSubdomain() !== null ||
     pathname?.startsWith('/ka-ai') ||
+    pathname?.startsWith('/kai-ai') ||
     pathname?.startsWith('/ka-codex')
   ) {
     return null;

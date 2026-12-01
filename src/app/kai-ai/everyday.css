@@ -1,0 +1,60 @@
+.site-theme-dark [data-ka-chat-root="true"],
+.site-theme-dark [data-ka-chat-root="true"] *,
+[data-ka-chat-root="true"],
+[data-ka-chat-root="true"] * {
+  font-family: var(--ka-everyday-sans, var(--font-jakarta), var(--font-devanagari), ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif) !important;
+}
+
+.site-theme-dark [data-ka-chat-root="true"] pre,
+.site-theme-dark [data-ka-chat-root="true"] pre *,
+.site-theme-dark [data-ka-chat-root="true"] code,
+[data-ka-chat-root="true"] pre,
+[data-ka-chat-root="true"] pre *,
+[data-ka-chat-root="true"] code {
+  font-family: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace !important;
+}
+
+.site-theme-dark [data-ka-chat-root="true"] h1,
+.site-theme-dark [data-ka-chat-root="true"] h2,
+.site-theme-dark [data-ka-chat-root="true"] h3,
+.site-theme-dark [data-ka-chat-root="true"] h4,
+[data-ka-chat-root="true"] h1,
+[data-ka-chat-root="true"] h2,
+[data-ka-chat-root="true"] h3,
+[data-ka-chat-root="true"] h4 {
+  font-family: var(--ka-everyday-sans, var(--font-jakarta), var(--font-devanagari), ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.02em !important;
+}
+
+.site-theme-dark [data-ka-chat-root="true"]:not([data-ka-light="true"]) h1,
+.site-theme-dark [data-ka-chat-root="true"]:not([data-ka-light="true"]) h2,
+.site-theme-dark [data-ka-chat-root="true"]:not([data-ka-light="true"]) h3,
+.site-theme-dark [data-ka-chat-root="true"]:not([data-ka-light="true"]) h4 {
+  color: #f4f4f5 !important;
+}
+
+.site-theme-dark [data-ka-light="true"] {
+  --site-bg: #ffffff;
+  --site-surface: #ffffff;
+  --site-surface-alt: #f9fafb;
+  --site-heading: #111827;
+  --site-text: #18181b;
+  --site-text-muted: #71717a;
+  --site-border: #e4e4e7;
+  background-color: #ffffff !important;
+  color: #111827 !important;
+}
+
+.site-theme-dark [data-ka-chat-root="true"] .bg-white,
+.site-theme-dark [data-ka-light="true"] .bg-white {
+  background-color: #ffffff !important;
+  color: #09090b !important;
+}
+
+.site-theme-dark [data-ka-light="true"] h1,
+.site-theme-dark [data-ka-light="true"] h2,
+.site-theme-dark [data-ka-light="true"] h3,
+.site-theme-dark [data-ka-light="true"] h4 {
+  color: #111827 !important;
+}

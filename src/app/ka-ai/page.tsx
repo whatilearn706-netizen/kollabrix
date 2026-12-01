@@ -121,7 +121,7 @@ export default function KaAiBrandPage() {
 
             <div className="flex items-center gap-2">
               <Link
-                href="/spark"
+                href="/kai-ai"
                 className="px-3.5 py-1.5 rounded-xl bg-gradient-to-b from-[#3B82F6] to-[#1D4ED8] hover:brightness-110 text-white text-xs font-medium shadow-[0_0_20px_rgba(37,99,235,0.65)] transition-all"
               >
                 Try it now
@@ -160,7 +160,7 @@ export default function KaAiBrandPage() {
           <div className="relative z-10 my-7 sm:my-10">
             <KaAiParticleOrb
               onClick={() => {
-                window.location.href = '/spark';
+                window.location.href = '/kai-ai';
               }}
             />
           </div>
@@ -168,11 +168,11 @@ export default function KaAiBrandPage() {
           {/* Primary Glowing Blue Hero CTA */}
           <div className="relative z-10 flex flex-col items-center gap-4">
             <Link
-              href="/spark"
+              href="/kai-ai"
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-b from-[#3B82F6] to-[#2563EB] hover:brightness-110 text-white text-xs sm:text-sm font-medium shadow-[0_0_36px_rgba(37,99,235,0.9),0_8px_28px_rgba(29,78,216,0.55)] transition-all hover:scale-[1.03]"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Speak with KΛ ΛI</span>
+              <span>Speak with KAI AI</span>
             </Link>
 
             <button
@@ -425,12 +425,12 @@ export default function KaAiBrandPage() {
                 {/* 3 Translucent Pill Social / Ecosystem Links */}
                 <div className="flex items-center gap-2.5 pt-1">
                   <Link
-                    href="/spark"
-                    aria-label="KΛ ΛI Studio"
-                    title="Open KΛ ΛI Studio"
+                    href="/kai-ai"
+                    aria-label="KAI AI Chat"
+                    title="Open KAI AI"
                     className="w-14 h-8 rounded-full border border-white/35 bg-white/[0.06] hover:bg-white/[0.14] flex items-center justify-center text-white text-xs font-bold transition-all"
                   >
-                    ΛI
+                    KAI
                   </Link>
                   <Link
                     href="/"
@@ -458,7 +458,7 @@ export default function KaAiBrandPage() {
                 <a href="#hero" className="hover:text-white transition-colors">
                   Features
                 </a>
-                <Link href="/spark" className="hover:text-white transition-colors">
+                <Link href="/kai-ai" className="hover:text-white transition-colors">
                   How to Use
                 </Link>
                 <Link href={getKollabrixHomeUrl()} className="hover:text-white transition-colors">

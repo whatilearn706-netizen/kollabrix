@@ -7,13 +7,20 @@ export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
   const next = searchParams.get('next') ?? '/explore';
+  const isKaiAiFlow = next.startsWith('/kai-ai') || next.startsWith('/ka-ai');
+  const errorFallbackPath = isKaiAiFlow ? '/kai-ai' : '/explore';
 
   const reqHeaders = new Headers(request.headers);
   const forwardedHost = reqHeaders.get('x-forwarded-host') || reqHeaders.get('host');
   const forwardedProto = reqHeaders.get('x-forwarded-proto') || 'https';
   
   let redirectBase = 'https://www.kollabrix.in';
-  if (forwardedHost && (forwardedHost.includes('aiccloud.online') || forwardedHost.includes('kollabrix.in'))) {
+  if (
+    forwardedHost &&
+    (forwardedHost.includes('aiccloud.online') ||
+      forwardedHost.includes('kollabrix.in') ||
+      forwardedHost.endsWith('.trycloudflare.com'))
+  ) {
     redirectBase = `${forwardedProto}://${forwardedHost}`;
   } else if (origin.includes('localhost') || origin.includes('127.0.0.1')) {
     redirectBase = origin;
@@ -26,7 +33,7 @@ export async function GET(request: Request) {
   if (error || errorDescription) {
     const message = errorDescription || error || 'OAuth authentication failed.';
     console.error('OAuth Callback Error:', { error, errorDescription });
-    return NextResponse.redirect(`${redirectBase}/explore?error=${encodeURIComponent(message)}`);
+    return NextResponse.redirect(`${redirectBase}${errorFallbackPath}?error=${encodeURIComponent(message)}`);
   }
 
   // 2. Exchange authorization code for authenticated session
@@ -153,26 +160,28 @@ export async function GET(request: Request) {
         response.cookies.set('linkora_admin_session', '', { path: '/', maxAge: 0 });
 
         const targetUrl = `${redirectBase}${next}`;
+        const brandTitle = isKaiAiFlow ? 'KAI AI' : 'Kollabrix';
+        const authHeadline = isKaiAiFlow ? 'Signing in to KAI AI...' : 'Authenticating Kollabrix Account...';
 
         // Return instant HTML hydration script to guarantee localStorage is synchronously populated
         const html = `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
-  <title>Authenticating Kollabrix...</title>
+  <title>${authHeadline}</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
-    body { background: #0b0f19; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+    body { background: ${isKaiAiFlow ? '#000000' : '#0b0f19'}; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
     .loader { text-align: center; }
-    .spinner { width: 36px; height: 36px; border: 3px solid rgba(217, 119, 6, 0.2); border-top-color: #C2410C; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 16px; }
+    .spinner { width: 32px; height: 32px; border: 3px solid ${isKaiAiFlow ? 'rgba(255,255,255,0.2)' : 'rgba(217, 119, 6, 0.2)'}; border-top-color: ${isKaiAiFlow ? '#ffffff' : '#C2410C'}; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 16px; }
     @keyframes spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
   <div class="loader">
     <div class="spinner"></div>
-    <div style="font-weight: 700; font-size: 16px;">Authenticating Kollabrix Account...</div>
-    <div style="font-size: 13px; opacity: 0.6; margin-top: 6px;">Syncing session across all tabs...</div>
+    <div style="font-weight: 600; font-size: 16px;">${authHeadline}</div>
+    <div style="font-size: 13px; opacity: 0.6; margin-top: 6px;">Taking you back to ${brandTitle}...</div>
   </div>
   <script>
     try {
@@ -224,13 +233,13 @@ export async function GET(request: Request) {
       if (exchangeError) {
         console.error('Auth code exchange error:', exchangeError.message);
         return NextResponse.redirect(
-          `${redirectBase}/explore?error=${encodeURIComponent(exchangeError.message)}`
+          `${redirectBase}${errorFallbackPath}?error=${encodeURIComponent(exchangeError.message)}`
         );
       }
     } catch (err: unknown) {
       console.error('Unexpected error in auth callback:', err);
       const msg = err instanceof Error ? err.message : 'Authentication code exchange failed.';
-      return NextResponse.redirect(`${redirectBase}/explore?error=${encodeURIComponent(msg)}`);
+      return NextResponse.redirect(`${redirectBase}${errorFallbackPath}?error=${encodeURIComponent(msg)}`);
     }
   }
 

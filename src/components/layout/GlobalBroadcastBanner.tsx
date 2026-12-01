@@ -106,6 +106,7 @@ export function GlobalBroadcastBanner() {
     pathname?.startsWith('/spark') ||
     pathname?.startsWith('/ai-spark') ||
     pathname?.startsWith('/ka-ai') ||
+    pathname?.startsWith('/kai-ai') ||
     pathname?.startsWith('/ka-codex') ||
     isExamMode ||
     !banner.enabled ||
