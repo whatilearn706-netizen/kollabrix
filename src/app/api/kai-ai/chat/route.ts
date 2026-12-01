@@ -32,7 +32,12 @@ interface SourceCitation {
   uri: string;
 }
 
-const FAST_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash-lite', 'gemini-2.0-flash'];
+const FAST_MODELS = [
+  'gemini-3.1-flash-lite',
+  'gemini-flash-lite-latest',
+  'gemini-3.5-flash-lite',
+  'gemini-3-flash-preview',
+];
 const MAX_PROMPT_CHARS = 3500;
 
 const LIVE_SEARCH_REGEX =
@@ -372,7 +377,7 @@ export async function POST(request: NextRequest) {
             generationConfig: {
               temperature: mode === 'study' ? 0.35 : 0.6,
               maxOutputTokens: 650,
-              ...((model.includes('2.5') || model.includes('3-')) && model.includes('flash')
+              ...(model === 'gemini-3.1-flash-lite' || model === 'gemini-3-flash-preview'
                 ? { thinkingConfig: { thinkingBudget: 0 } }
                 : {}),
             },
@@ -393,9 +398,9 @@ export async function POST(request: NextRequest) {
             upstreamResponse = res;
             break;
           }
-          if (res.status === 400 || res.status === 404) break;
+          if (res.status === 404) break;
         } catch {
-          break;
+          continue;
         }
       }
       if (upstreamResponse) break;
