@@ -67,7 +67,8 @@ function cleanMathExpression(expr: string): string {
 }
 
 function cleanMathInline(text: string): string {
-  const withoutDisplayMath = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, inner) =>
+  const withoutMarkers = text.replace(/\[\[\/?KAI_EQ\]\]/g, '');
+  const withoutDisplayMath = withoutMarkers.replace(/\$\$([\s\S]+?)\$\$/g, (_, inner) =>
     cleanMathExpression(inner).trim()
   );
   const withoutInlineMath = withoutDisplayMath.replace(/\$([^$\n]{1,120})\$/g, (_, inner) =>
@@ -158,8 +159,10 @@ function CopyableBlock({ code, lang, isLight }: { code: string; lang: string; is
 }
 
 function renderLinesWithTables(text: string, isLight: boolean) {
-  const normalized = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, inner) =>
-    `[[KAI_EQ]]${cleanMathExpression(inner).trim()}[[/KAI_EQ]]`
+  // Only promote standalone full-line $$...$$ blocks to centered equation cards; inline $$...$$ is cleaned inline
+  const normalized = text.replace(
+    /^[ \t]*\$\$([^\n]+?)\$\$[ \t]*$/gm,
+    (_, inner) => `[[KAI_EQ]]${cleanMathExpression(inner).trim()}[[/KAI_EQ]]`
   );
   const lines = normalized.split('\n');
   const nodes: React.ReactNode[] = [];

@@ -186,7 +186,7 @@ function buildLeanEverydayPrompt(params: {
       break;
     case 'math_solve':
       formatRule =
-        'MATH SOLVE FORMAT: Never force a real-life story or fluff. Structure cleanly like a textbook/exam solution: (1) **Given:** list what is given briefly. (2) **Property / Formula:** state the rule used. (3) Show each key equation step on its own centered equation line wrapped in $$...$$ using clean Unicode (e.g. $$ⁿCᵣ = ¹⁵C₁₂$$, $$n + r = 15 + 12 = 27$$ — never raw LaTeX \\frac or \\text). Double-check EVERY valid solution/boundary (for example, if ⁿCᵣ = ¹⁵C₁₂, both r = 12 and r = 3 satisfy it, so MAXIMUM n + r is 15 + 12 = 27 while minimum is 15 + 3 = 18). (4) End cleanly with **Answer: <final value>**.';
+        'MATH SOLVE FORMAT: Never force a real-life story or fluff. Put each section cleanly on its own line like a textbook/exam solution: **Given:** <short values>\n\n**Property / Formula:** <rule used>\n\n**Step-by-step:** Put each key equation on its own standalone centered line wrapped in $$...$$ using clean Unicode (e.g. $$ⁿCᵣ = ¹⁵C₁₂$$ and $$n + r = 15 + 12 = 27$$ — never wrap inline labels inside $$, and never use raw LaTeX \\frac or \\text). Double-check EVERY valid root/case carefully (e.g. for ⁿCᵣ = ¹⁵C₁₂, both r = 12 and r = 3 satisfy it, so MAXIMUM n + r = 15 + 12 = 27 while minimum = 15 + 3 = 18).\n\nEnd cleanly with **Answer: <final value>**.';
       break;
     case 'coding':
       formatRule =
