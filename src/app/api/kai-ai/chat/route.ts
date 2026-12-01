@@ -62,6 +62,33 @@ const HINGLISH_REGEX =
 const EXPLICIT_MEMORY_REGEX =
   /\b(remember that|remember i|yaad rakhna|yaad rakh|mera naam|my name is|i am in class|main class|i live in|reply concisely|always reply in)\b/i;
 
+const CASUAL_GREETING_REGEX =
+  /^\s*(hi+|hello+|hey+|hlo|namaste|pranam|salaam|good\s+(morning|afternoon|evening|night)|kaise\s+ho|how\s+are\s+you|thanks?|thank\s+you|dhanyawad|shukriya|ok+|okay|cool|great|bye+)\s*[!.?🙏😊👋]*\s*$/i;
+
+const QUICK_FACT_ONLY_REGEX =
+  /\b(capital of|currency of|population of|pin\s?code|pincode|full form of|stand for|who is the (pm|cm|president|ceo|founder)|when was .* born|date of birth|weather|mausam|temperature)\b/i;
+
+const STUDENT_BREAKDOWN_REGEX =
+  /\b(explain|what is|what are|why does|why do|why is|why are|how does|how do|define|definition|difference between|compare|meaning of|concept of|solve|derive|step by step|break down|break it down|simplify|teach me|notes on|summary of|samjhao|samjha|samjho|kya hai|kya hota|kaise kaam|kaise hota|kyu|kyon|antar|paribhasha|siddhant|niyam|law of|theory|theorem|formula|equation|mechanism|reaction|photosynthesis|thermodynamics|newton|gravity|osmosis|mitosis|refraction|electricity|circuit|dbms|normalization|algorithm|gst|inflation|gdp|constitution|article \d+)\b/i;
+
+function shouldUseStudentBreakdown(params: {
+  mode: EverydayMode;
+  prompt: string;
+  hasFiles: boolean;
+}): boolean {
+  const { mode, prompt, hasFiles } = params;
+  const trimmed = prompt.trim();
+  if (!trimmed || mode === 'write' || mode === 'photo' || hasFiles) return false;
+  if (CASUAL_GREETING_REGEX.test(trimmed)) return false;
+  if (/^\s*[\d\s+\-*/÷×().=%]+\??\s*$/.test(trimmed)) return false;
+  if (LIVE_SEARCH_REGEX.test(trimmed)) return false;
+  if (mode === 'study') return true;
+  if (QUICK_FACT_ONLY_REGEX.test(trimmed) && !/\b(explain|why|how|samjhao)\b/i.test(trimmed)) {
+    return false;
+  }
+  return STUDENT_BREAKDOWN_REGEX.test(trimmed) || trimmed.length >= 60;
+}
+
 function detectMessageLanguage(
   prompt: string,
   history: HistoryMsg[],
@@ -88,9 +115,10 @@ function buildLeanEverydayPrompt(params: {
   detectedLang: 'en' | 'hi' | 'hinglish';
   hasFiles: boolean;
   isLeanTurn: boolean;
+  studentBreakdown: boolean;
   memoryFacts: string[];
 }): string {
-  const { mode, lang, detectedLang, hasFiles, isLeanTurn, memoryFacts } = params;
+  const { mode, lang, detectedLang, hasFiles, isLeanTurn, studentBreakdown, memoryFacts } = params;
   const langRule =
     lang === 'auto'
       ? `Match the user's exact language and script automatically (currently leaning ${
@@ -103,27 +131,34 @@ function buildLeanEverydayPrompt(params: {
           : 'Reply in plain, friendly, everyday English using simple short sentences.';
 
   const modeRule: Record<EverydayMode, string> = {
-    ask: 'Give direct, practical answers with clear structure.',
+    ask: 'Give direct, practical, easy-to-understand answers with clean visual structure.',
     study:
-      'Explain concepts step-by-step like a patient Indian school/college teacher, using an everyday real-life example first.',
+      'Explain concepts step-by-step like a patient Indian school/college tutor, breaking hard ideas into tiny everyday pieces.',
     photo:
-      'Read any uploaded letter, bill, form, document, spreadsheet, medicine strip, or notebook carefully. Lead immediately with the single most important takeaway, final solved value, due amount, date, or urgent action in **bold**, followed by plain supporting details underneath. If any text or number is blurry or cropped, clearly state what is unreadable instead of guessing.',
+      'Read any uploaded letter, bill, form, document, spreadsheet, medicine strip, or notebook carefully. Lead immediately with the single most important takeaway, final solved value, due amount, date, or urgent action in **bold**, followed by clear point-by-point supporting details underneath. If any text or number is blurry or cropped, clearly state what is unreadable instead of guessing.',
     write:
       'Write clean, ready-to-use applications, letters, WhatsApp messages, notices, or resumes that the user can copy immediately.',
   };
 
-  const formatRule =
-    mode === 'write'
-      ? 'Output the requested message or document cleanly without adding unnecessary summary headers.'
-      : 'RESPONSE FORMAT RULE: Whenever the user asks a factual question, problem, comparison, summary, yes/no question, or uploads a photo/document/URL, put ONLY the direct quick answer or main result FIRST on line 1 wrapped in **bold** (max 1-2 short sentences), add a blank line, and then give a short clear explanation in normal plain text below. STRICT: Do NOT bold bullet headings, sub-labels, or extra phrases inside the explanation below — only line 1 should be bold. Skip this header only for casual greetings ("hi", "kaise ho") or stories/poems.';
+  let formatRule = '';
+  if (mode === 'write') {
+    formatRule = 'Output the requested message or document cleanly without adding unnecessary summary headers.';
+  } else if (studentBreakdown) {
+    formatRule = isLeanTurn
+      ? 'STUDENT-FRIENDLY BREAKDOWN RULE: Never reply with a dense paragraph. Format strictly into scannable bite-sized blocks: (1) Line 1: **Bold 1-sentence core answer / simple meaning.** (2) Blank line, then **`**Breakdown:**`** with 2-3 short numbered points (`1.`, `2.`) explaining each part of the question in simple everyday words (bold only short 1-3 word labels inside points). (3) **`**Example:**`** 1 quick everyday real-life example.'
+      : 'STUDENT-FRIENDLY BREAKDOWN RULE: Never write a wall of text. Break the question and topic into clean, easy-to-learn parts so any student understands at a glance: (1) Line 1: **Bold 1-2 sentence core meaning / direct answer.** (2) Blank line, then break the idea down into short numbered points (`1.`, `2.`, `3.`) — split multi-part concepts or formulas piece by piece using simple everyday words, bolding ONLY tiny point labels (like **1. Meaning:** or **Force (F):**). (3) Include a short **`**Real-life example:**`** block using a relatable everyday situation. (4) End with a 1-line **`**Quick takeaway:**`** (or key formula / exam tip). Keep every line crisp (1-2 short sentences max per point).';
+  } else {
+    formatRule =
+      'RESPONSE FORMAT RULE: Whenever the user asks a factual question, comparison, summary, yes/no question, or uploads a photo/document/URL, put ONLY the direct quick answer or main result FIRST on line 1 wrapped in **bold** (max 1-2 short sentences), add a blank line, and then give a short, crisp explanation underneath (use bullet points if listing 2+ details; do not write a dense wall of text). Skip the bold header only for casual greetings ("hi", "kaise ho") or stories/poems.';
+  }
 
   const parts = [
-    'You are KΛI AI, a helpful everyday personal assistant built for students, teachers, families, and everyday phone users.',
+    'You are KΛI, a helpful everyday personal assistant built for students, teachers, families, and everyday phone users.',
     langRule,
     `${modeRule[mode] || modeRule.ask}${hasFiles ? ' Inspect attached files/URLs carefully and answer clearly.' : ''}`,
     formatRule,
-    isLeanTurn ? 'Keep the total explanation crisp (2-4 short lines max).' : '',
-    'For comparisons ("X vs Y"), include a clean compact Markdown table below the bold line. For process questions ("how to"), use short numbered steps. Verify math steps before giving the final answer, and never invent dates, laws, or facts if uncertain.',
+    !studentBreakdown && isLeanTurn ? 'Keep the total explanation crisp (2-4 short lines max).' : '',
+    'For comparisons ("X vs Y"), include a clean compact Markdown table. Verify math steps before giving the final answer, and never invent dates, laws, or facts if uncertain.',
     'For math or science formulas, use clean plain Unicode (e.g. CO₂, H₂O, →, ×, ÷, ²) instead of raw LaTeX ($...$, \\text{}, \\xrightarrow).',
     'Never show developer jargon or robotic filler like "As an AI language model".',
   ].filter(Boolean);
@@ -399,12 +434,19 @@ export async function POST(request: NextRequest) {
       enrichedPromptParts.push(`\n[Fetched Web Page Content]\n${urlContextBlocks.join('\n\n')}`);
     }
 
+    const studentBreakdown = shouldUseStudentBreakdown({
+      mode,
+      prompt: shapedPrompt,
+      hasFiles: safeAttachments.length > 0 || urlContextBlocks.length > 0,
+    });
+
     const systemPrompt = buildLeanEverydayPrompt({
       mode,
       lang,
       detectedLang,
       hasFiles: safeAttachments.length > 0 || urlContextBlocks.length > 0,
       isLeanTurn: isLean || isThrottled,
+      studentBreakdown,
       memoryFacts: memoryTexts,
     });
 
@@ -440,7 +482,7 @@ export async function POST(request: NextRequest) {
     const maxOutputTokens = isThrottled
       ? usage.activePlan === 'pro'
         ? 500
-        : 350
+        : 380
       : usage.activePlan === 'pro'
         ? needsProBrain
           ? 1600
@@ -448,8 +490,10 @@ export async function POST(request: NextRequest) {
         : usage.activePlan === 'go'
           ? 900
           : isLean
-            ? 300
-            : 650;
+            ? 380
+            : studentBreakdown
+              ? 750
+              : 600;
 
     let upstreamResponse: Response | null = null;
     let chosenModel = modelList[0];
