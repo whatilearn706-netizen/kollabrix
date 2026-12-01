@@ -57,9 +57,9 @@ const MODE_CARDS: Array<{
   },
   {
     id: 'bug_hunt',
-    title: 'CYBER SABOTAGE',
-    subtitle: 'Tactical Duel · EMP & Shield spells',
-    cta: 'Play Sabotage',
+    title: 'BUG HUNT',
+    subtitle: 'Find & Fix Bugs · Fastest patch wins',
+    cta: 'Play Hunt',
     hoverBorder:
       'hover:border-rose-400/70 hover:shadow-[0_16px_42px_rgba(0,0,0,0.55),0_0_36px_rgba(244,63,94,0.24)]',
     ctaHover:
@@ -69,9 +69,9 @@ const MODE_CARDS: Array<{
   },
   {
     id: 'web_clash',
-    title: 'ENERGY CLASH',
-    subtitle: 'Tug-of-War Beam · +24 ELO Clash',
-    cta: 'Play Energy Clash',
+    title: 'WEB CLASH',
+    subtitle: 'HTML / CSS / JS · Live UI Battle',
+    cta: 'Play Web Clash',
     hoverBorder:
       'hover:border-amber-400/70 hover:shadow-[0_16px_42px_rgba(0,0,0,0.55),0_0_36px_rgba(251,191,36,0.24)]',
     ctaHover:

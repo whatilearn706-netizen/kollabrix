@@ -55,7 +55,7 @@ const RADIAL_MODES: RadialModeItem[] = [
   },
   {
     id: 'bug_hunt',
-    title: 'CYBER SABOTAGE',
+    title: 'BUG HUNT',
     tag: 'HACK RIVAL SCREEN',
     subtitle: 'PASS TESTS TO CHARGE EMP GLITCH, FREEZE RUN & FIREWALL SPELLS',
     cardBg: 'bg-gradient-to-br from-[#EA580C] via-[#C2410C] to-[#7C2D12]',
@@ -67,7 +67,7 @@ const RADIAL_MODES: RadialModeItem[] = [
   },
   {
     id: 'web_clash',
-    title: 'ENERGY CLASH',
+    title: 'WEB CLASH',
     tag: 'TUG-OF-WAR BEAM',
     subtitle: 'COLLIDING CYAN VS CRIMSON BEAMS — PASS TESTS TO SHATTER RIVAL',
     cardBg: 'bg-gradient-to-br from-[#181B26] via-[#10131C] to-[#08090F]',

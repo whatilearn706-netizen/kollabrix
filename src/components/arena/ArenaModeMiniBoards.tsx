@@ -42,53 +42,53 @@ export function ModeVisualMiniBoard({
         />
         <div className="pointer-events-none absolute -top-10 -right-10 w-28 h-28 rounded-full bg-rose-500/25 blur-2xl" />
 
-        {/* Top Tactical Spell Pills */}
+        {/* Top Bug Hunt Pills */}
         <div className="relative flex items-center justify-between gap-1">
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-500/25 border border-rose-400/50 font-mono text-[9.5px] font-extrabold text-rose-200 whitespace-nowrap shadow-[0_0_14px_rgba(244,63,94,0.3)]">
-            <Zap className="w-3 h-3 text-rose-300 fill-rose-300 shrink-0" />
-            EMP PULSE
+            <Bug className="w-3 h-3 text-rose-300 shrink-0" />
+            BUG HUNT
           </span>
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-500/25 border border-violet-400/50 font-mono text-[9.5px] font-extrabold text-violet-200 whitespace-nowrap">
             <Shield className="w-3 h-3 text-violet-300 shrink-0" />
-            FIREWALL
+            PATCH 1v1
           </span>
         </div>
 
-        {/* Bright Syntax-Highlighted Sabotage Snippet */}
+        {/* Bright Syntax-Highlighted Bug Hunt Snippet */}
         <div className="relative rounded-lg bg-[#0B0814]/85 border border-white/10 p-2.5 font-mono text-[11px] leading-[1.6] shadow-inner">
           <div className="text-slate-400 text-[10px] mb-1 flex items-center justify-between">
-            <span>sabotage.{ext}</span>
+            <span>bug_hunt.{ext}</span>
             <span className="text-rose-300 font-bold">{langLabel} · {selectedMins}m</span>
           </div>
           <div className="whitespace-nowrap">
             <span className="text-violet-400 font-bold">if</span>{' '}
-            <span className="text-slate-200">(passed &gt;= </span>
+            <span className="text-slate-200">(bugsFixed &gt;= </span>
             <span className="text-amber-300 font-bold">2</span>
             <span className="text-slate-200">) {'{'}</span>
           </div>
           <div className="my-0.5 -mx-2.5 px-2.5 py-0.5 bg-rose-500/20 border-l-2 border-rose-400 flex items-center justify-between whitespace-nowrap">
             <span>
-              <span className="text-pink-400 font-bold">castEMP</span>
-              <span className="text-cyan-300">(rivalIDE)</span>
+              <span className="text-pink-400 font-bold">fixBug</span>
+              <span className="text-cyan-300">(offByOne)</span>
               <span className="text-slate-300">;</span>
             </span>
             <span className="w-1.5 h-3.5 bg-rose-400 animate-pulse inline-block rounded-[1px]" />
           </div>
           <div className="whitespace-nowrap">
-            <span className="text-emerald-300">armShield</span>
-            <span className="text-amber-200">(8000)</span>
+            <span className="text-emerald-300">passSuite</span>
+            <span className="text-amber-200">(3, 3)</span>
             <span className="text-slate-300">; {'}'}</span>
           </div>
         </div>
 
-        {/* Bottom Tactical Charge Strip */}
+        {/* Bottom Bug Hunt Progress Strip */}
         <div className="relative rounded-lg bg-[#110A1C]/95 border border-rose-400/30 px-2.5 py-2 space-y-1.5">
           <div className="flex items-center justify-between text-[10px] font-mono font-extrabold whitespace-nowrap">
             <span className="text-rose-200 flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-rose-400 animate-ping" />
-              SPELL CHARGE
+              BUGS PATCHED
             </span>
-            <span className="text-violet-200">85% READY</span>
+            <span className="text-violet-200">2 / 3 FIXED</span>
           </div>
           <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
             <div className="h-full w-[85%] rounded-full bg-gradient-to-r from-rose-500 via-fuchsia-500 to-violet-400 shadow-[0_0_12px_rgba(244,63,94,0.65)]" />
@@ -112,51 +112,49 @@ export function ModeVisualMiniBoard({
         />
         <div className="pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2 w-32 h-24 rounded-full bg-amber-400/25 blur-2xl" />
 
-        {/* Top Overdrive & ELO Tokens */}
+        {/* Top Web Clash & ELO Tokens */}
         <div className="relative flex items-center justify-between gap-1">
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/25 border border-amber-400/55 font-mono text-[9.5px] font-extrabold text-amber-200 whitespace-nowrap shadow-[0_0_14px_rgba(251,191,36,0.28)]">
             <Swords className="w-3 h-3 text-amber-300 shrink-0" />
-            OVERDRIVE
+            WEB CLASH
           </span>
           <span className="px-2 py-0.5 rounded-md bg-emerald-500/25 border border-emerald-400/50 font-mono text-[9.5px] font-extrabold text-emerald-200 whitespace-nowrap">
             +24 ELO
           </span>
         </div>
 
-        {/* Bright Syntax-Highlighted Clash Snippet */}
+        {/* Bright Syntax-Highlighted Web Clash Snippet */}
         <div className="relative rounded-lg bg-[#120D07]/85 border border-white/10 p-2.5 font-mono text-[11px] leading-[1.6] shadow-inner">
           <div className="text-slate-400 text-[10px] mb-1 flex items-center justify-between">
-            <span>clash.{ext}</span>
-            <span className="text-amber-300 font-bold">{langLabel} · {selectedMins}m</span>
+            <span>web_clash.tsx</span>
+            <span className="text-amber-300 font-bold">HTML/CSS · {selectedMins}m</span>
           </div>
           <div className="whitespace-nowrap">
-            <span className="text-sky-400">core</span>
-            <span className="text-slate-300">.</span>
-            <span className="text-amber-300 font-bold">charge</span>{' '}
-            <span className="text-pink-400">+=</span>{' '}
-            <span className="text-emerald-300 font-bold">25</span>
+            <span className="text-sky-400">flex</span>
+            <span className="text-slate-300">: </span>
+            <span className="text-amber-300 font-bold">grid-cols-3</span>
             <span className="text-slate-300">;</span>
           </div>
           <div className="my-0.5 -mx-2.5 px-2.5 py-0.5 bg-amber-500/15 border-l-2 border-amber-400 flex items-center justify-between whitespace-nowrap">
             <span>
-              <span className="text-violet-300 font-bold">pushBeam</span>
-              <span className="text-amber-200">(core.max)</span>
+              <span className="text-violet-300 font-bold">renderUI</span>
+              <span className="text-amber-200">(pixelMatch)</span>
               <span className="text-slate-300">;</span>
             </span>
             <span className="w-1.5 h-3.5 bg-amber-300 animate-pulse inline-block rounded-[1px]" />
           </div>
           <div className="whitespace-nowrap">
-            <span className="text-emerald-300 font-bold">shatterCore</span>
-            <span className="text-slate-300">();</span>
+            <span className="text-emerald-300 font-bold">scoreMatch</span>
+            <span className="text-slate-300">(98%);</span>
           </div>
         </div>
 
-        {/* Bottom Tug-of-War Energy Beam */}
+        {/* Bottom Web Clash Comparison */}
         <div className="relative rounded-lg bg-[#140F08]/95 border border-amber-400/35 px-2.5 py-2 space-y-1.5">
           <div className="flex items-center justify-between text-[10px] font-mono font-extrabold whitespace-nowrap">
-            <span className="text-amber-300">YOU 68%</span>
-            <span className="text-yellow-200 animate-pulse">⚡ CLASH</span>
-            <span className="text-cyan-300">32% RIVAL</span>
+            <span className="text-amber-300">YOU 98%</span>
+            <span className="text-yellow-200 animate-pulse">⚡ UI MATCH</span>
+            <span className="text-cyan-300">74% RIVAL</span>
           </div>
           <div className="relative h-2.5 w-full rounded-full bg-cyan-500/30 overflow-hidden flex items-center">
             <div className="h-full w-[68%] bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-200 shadow-[0_0_14px_rgba(251,191,36,0.8)]" />

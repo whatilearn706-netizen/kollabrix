@@ -75,52 +75,52 @@ print(enter_arena(mode))`,
     badgeClass: 'bg-cyan-500/10 border-cyan-400/30 text-cyan-300',
   },
   bug_hunt: {
-    title: 'CYBER SABOTAGE',
-    fileName: 'sabotage_check.py',
+    title: 'BUG HUNT',
+    fileName: 'bug_hunt_check.py',
     boringToken: '"boring_solo"',
-    duelToken: '"cyber_sabotage"',
-    part1: `# 🛡️ CYBER SABOTAGE // KΛ ARENA
-# Tired of silent solo practice with zero stakes?
+    duelToken: '"bug_hunt"',
+    part1: `# 🐛 BUG HUNT // KΛ ARENA
+# Tired of debugging alone with zero pressure?
 
 mode = "boring_solo"
 
-def deploy_sabotage(mode):
+def start_bug_hunt(mode):
     if mode == "boring_solo":
-        raise Exception("No rival to outsmart. Solo practice is flat.")
-    return "3/3 Test Cases Passed — Tactical Sabotage Live!"
+        raise Exception("No rival to out-debug. Solo debugging is flat.")
+    return "3/3 Test Cases Passed — Live Bug Hunt Active!"
 
-print(deploy_sabotage(mode))`,
-    errorTitle: 'RuntimeError: ❌ SOLO_PRACTICE_ERR — No rival to outsmart. Solo practice is flat!',
-    passBanner: '✅ 3/3 TEST CASES PASSED — Cyber Sabotage Ready!',
+print(start_bug_hunt(mode))`,
+    errorTitle: 'RuntimeError: ❌ SOLO_DEBUG_ERR — No rival to out-debug. Solo debugging is flat!',
+    passBanner: '✅ 3/3 TEST CASES PASSED — Bug Hunt Ready!',
     passCases: [
-      '  ✓ Case 1: Tactical Pressure .............. PASS (11ms)',
-      '  ✓ Case 2: Stealth Code Sync .............. PASS (16ms)',
-      '  ✓ Case 3: Live Rival Duel ................ PASS (8ms)',
+      '  ✓ Case 1: Bug Detection Speed ............ PASS (11ms)',
+      '  ✓ Case 2: Clean Patch Verified ........... PASS (16ms)',
+      '  ✓ Case 3: Live Rival Hunt ................ PASS (8ms)',
     ],
     badgeClass: 'bg-rose-500/10 border-rose-400/30 text-rose-300',
   },
   web_clash: {
-    title: 'ENERGY CLASH',
-    fileName: 'clash_check.py',
+    title: 'WEB CLASH',
+    fileName: 'web_clash_check.py',
     boringToken: '"boring_solo"',
-    duelToken: '"energy_clash"',
-    part1: `# ⚡ ENERGY CLASH // KΛ ARENA
-# Why solve static sheets when you can race live?
+    duelToken: '"web_clash"',
+    part1: `# 🌐 WEB CLASH // KΛ ARENA
+# Why build static UI clones when you can clash live?
 
 mode = "boring_solo"
 
-def ignite_clash(mode):
+def start_web_clash(mode):
     if mode == "boring_solo":
-        raise Exception("Static sheets have zero momentum.")
-    return "3/3 Test Cases Passed — Overdrive Core Charged!"
+        raise Exception("Static UI practice has zero momentum.")
+    return "3/3 Test Cases Passed — Live Web Clash Ready!"
 
-print(ignite_clash(mode))`,
-    errorTitle: 'RuntimeError: ❌ STATIC_SHEET_ERR — Static sheets have zero momentum!',
-    passBanner: '✅ 3/3 TEST CASES PASSED — Energy Clash Ready!',
+print(start_web_clash(mode))`,
+    errorTitle: 'RuntimeError: ❌ STATIC_UI_ERR — Static UI practice has zero momentum!',
+    passBanner: '✅ 3/3 TEST CASES PASSED — Web Clash Ready!',
     passCases: [
-      '  ✓ Case 1: Core Momentum .................. PASS (10ms)',
-      '  ✓ Case 2: Speed Multiplier ............... PASS (14ms)',
-      '  ✓ Case 3: Live Arena Clash ............... PASS (7ms)',
+      '  ✓ Case 1: DOM & Layout Match ............. PASS (10ms)',
+      '  ✓ Case 2: Responsive CSS Rules ........... PASS (14ms)',
+      '  ✓ Case 3: Live Web Clash ................. PASS (7ms)',
     ],
     badgeClass: 'bg-amber-500/10 border-amber-400/30 text-amber-300',
   },

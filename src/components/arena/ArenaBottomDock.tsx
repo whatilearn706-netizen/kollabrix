@@ -25,8 +25,8 @@ interface ArenaBottomDockProps {
 
 const MODE_LABELS: Record<string, string> = {
   blitz: '1V1 CODE DUEL',
-  bug_hunt: 'CYBER SABOTAGE',
-  web_clash: 'ENERGY CLASH',
+  bug_hunt: 'BUG HUNT',
+  web_clash: 'WEB CLASH',
   custom: 'CRIMSON STORM',
 };
 
