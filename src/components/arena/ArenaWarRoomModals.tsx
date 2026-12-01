@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Loader2, Plus, Search, Trophy, UserCheck, Users, X } from 'lucide-react';
+import { CheckCircle2, Copy, Link2, Loader2, Plus, Search, Trophy, UserCheck, Users, X } from 'lucide-react';
 import { useArenaEngine } from './useArenaEngine';
 import type { InvitedFriendStage } from './ArenaRightFriendsWing';
 import type { TopDuelistEntry } from '@/app/api/arena/top-duelists/route';
@@ -60,6 +60,7 @@ export function ArenaWarRoomModals({
   const [roomCodeInput, setRoomCodeInput] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   const [inviteStatus, setInviteStatus] = useState<string | null>(null);
+  const [isCreatingRoom, setIsCreatingRoom] = useState(false);
 
   useEffect(() => {
     if (activeModal === 'challenges') {
@@ -176,6 +177,26 @@ export function ArenaWarRoomModals({
     setTimeout(() => setInviteStatus(null), 2600);
   };
 
+  const handleCreateFriendRoom = async () => {
+    setLocalError(null);
+    setIsCreatingRoom(true);
+    try {
+      const code = await engine.createCustomRoom({ autoStartOnJoin: true });
+      if (!code) {
+        setLocalError('Unable to initialize private friend room right now.');
+        return;
+      }
+      const shareUrl =
+        typeof window !== 'undefined' ? `${window.location.origin}/arena?room=${code}` : code;
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl).catch(() => {});
+      }
+      onClose();
+    } finally {
+      setIsCreatingRoom(false);
+    }
+  };
+
   return (
     <div
       onClick={onClose}
@@ -190,7 +211,7 @@ export function ArenaWarRoomModals({
             {activeModal === 'challenges' && 'Daily Arena Challenges'}
             {activeModal === 'leaderboard' && 'Arena ELO Leaderboard'}
             {activeModal === 'history' && 'Combat Record & Rank Ladder'}
-            {activeModal === 'invite' && 'Invite Challenger & Squad'}
+            {activeModal === 'invite' && 'Play a Friend'}
           </h3>
           <button
             type="button"
@@ -372,6 +393,35 @@ export function ArenaWarRoomModals({
 
         {activeModal === 'invite' && (
           <div className="mt-4 space-y-4">
+            {/* Quick Create Private Room Link (zero-friction 1v1 Friend Duel) */}
+            <div className="p-4 rounded-xl bg-[#070A10] border border-[#38BDF8]/30 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <Link2 className="w-3.5 h-3.5 text-[#38BDF8]" />
+                    <span>Create Private Friend Link</span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Generate a private 1v1 room code &amp; copy the invite link (no bots).
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={isCreatingRoom}
+                onClick={handleCreateFriendRoom}
+                className="w-full py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#3B82F6] border-b-[3px] border-[#1D4ED8] active:translate-y-[2px] active:border-b-0 text-xs font-bold text-white inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
+              >
+                {isCreatingRoom ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
+                <span>Create Room &amp; Copy Invite Link</span>
+              </button>
+            </div>
+
             {/* Active Squad Roster so BOTH teammates see each other clearly */}
             <div className="p-3.5 rounded-xl bg-white/[0.04] border border-white/12 space-y-2">
               <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
