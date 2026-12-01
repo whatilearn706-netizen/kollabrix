@@ -131,6 +131,11 @@ export async function enqueuePlayer(ticket: QueueTicket): Promise<{
 
     const waitDurationMs = now - cand.createdAt;
 
+    // Match real humans within ±200 ELO initially, broadening to ±350 ELO after 4s
+    const eloDiff = Math.abs((cand.elo || 1200) - (ticket.elo || 1200));
+    const maxEloGap = waitDurationMs > 4000 ? 350 : 200;
+    if (eloDiff > maxEloGap) continue;
+
     if (ticket.combatMode === 'bug_hunt') {
       // Bug Hunt MUST keep Web strictly with Web, and each language strictly with its own starter bug!
       const candIsWeb = cand.algoLanguage === 'web';

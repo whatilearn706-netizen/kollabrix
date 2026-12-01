@@ -17,7 +17,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/BrandLogo';
-import type { BotProfile, CombatModeId, StackLanguage } from './arenaTypes';
+import { KA_SIGNATURE_AVATAR, type BotProfile, type CombatModeId, type StackLanguage } from './arenaTypes';
 
 type ArenaDifficulty = 'easy' | 'medium' | 'hard';
 
@@ -710,8 +710,16 @@ export function CodeStrikeInteractiveBoard({
 
                 {/* Bottom Rival Card */}
                 <div className="w-full p-3.5 rounded-xl bg-[#0E1526] border border-white/10 flex items-center gap-3 text-left">
-                  <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-lg shrink-0">
-                    {faceOffStatus === 'scanning' ? '⚡' : rivalProfile.avatarEmoji}
+                  <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 overflow-hidden flex items-center justify-center shrink-0">
+                    {faceOffStatus === 'scanning' ? (
+                      <Swords className="w-4 h-4 text-[#38BDF8] animate-pulse" />
+                    ) : (
+                      <img
+                        src={KA_SIGNATURE_AVATAR}
+                        alt={rivalProfile.name}
+                        className="w-full h-full object-cover"
+                      />
+                    )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-bold text-white truncate">

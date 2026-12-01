@@ -417,7 +417,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
   const [isRankedMatch, setIsRankedMatch] = useState<boolean>(true);
   const isRankedMatchRef = useRef<boolean>(true);
   isRankedMatchRef.current = isRankedMatch;
-  const [rivalProfile, setRivalProfile] = useState<BotProfile>(() => pickRivalProfile(0));
+  const [rivalProfile, setRivalProfile] = useState<BotProfile>(() => pickRivalProfile(1200));
   const [faceOffStatus, setFaceOffStatus] = useState<'scanning' | 'locked' | 'countdown'>('scanning');
   const [inlineSearching, setInlineSearching] = useState<boolean>(false);
   const [countdownNum, setCountdownNum] = useState<number | 'COMPILE!'>(3);
@@ -730,8 +730,8 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
           college: prev.college === 'DTU Delhi' && realOpp.name !== prev.name ? 'Campus Builder' : prev.college,
           branch: 'Live Rival',
           tag: 'ONLINE',
-          avatarIdx: realOpp.avatarIdx || prev.avatarIdx || 1,
-          avatarEmoji: prev.avatarEmoji || '⚔️',
+          avatarIdx: realOpp.avatarIdx || prev.avatarIdx || 0,
+          avatarEmoji: '',
           baseWpm: realOpp.wpm || prev.baseWpm || 60,
         }));
         if (typeof realOpp.testsPassed === 'number') {
@@ -816,7 +816,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
     if (ghostOnly) {
       setIsGhostDuel(true);
       setIsRankedMatch(false);
-      setRivalProfile(pickRivalProfile());
+      setRivalProfile(pickRivalProfile(stats.elo, playerName));
       setFaceOffStatus('locked');
       if (inlineSearch) {
         setInlineSearching(true);
@@ -830,7 +830,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
     setIsRankedMatch(true);
 
     // Ranked Matchmaking: Scan for real human contender first!
-    setRivalProfile(pickRivalProfile());
+    setRivalProfile(pickRivalProfile(stats.elo, playerName));
     setFaceOffStatus('scanning');
     if (inlineSearch) {
       setInlineSearching(true);
@@ -871,8 +871,8 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
             college: info.opponent.college || 'Campus Contender',
             branch: 'Live Contender',
             tag: (info.opponent.college || 'ONLINE').slice(0, 12).toUpperCase(),
-            avatarIdx: info.opponent.avatarIdx ?? 1,
-            avatarEmoji: '⚡',
+            avatarIdx: info.opponent.avatarIdx ?? 0,
+            avatarEmoji: '',
             baseWpm: 66,
             elo: info.opponent.elo || 1200,
           });
@@ -1047,8 +1047,8 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
               college: info.opponent.college || 'Campus Contender',
               branch: 'Live Contender',
               tag: (info.opponent.college || 'ONLINE').slice(0, 12).toUpperCase(),
-              avatarIdx: info.opponent.avatarIdx ?? 1,
-              avatarEmoji: '⚡',
+              avatarIdx: info.opponent.avatarIdx ?? 0,
+              avatarEmoji: '',
               baseWpm: 66,
               elo: info.opponent.elo || 1200,
             });
@@ -1061,7 +1061,8 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
         } catch (_) {}
       }, 500);
 
-      // Fallback to simulated collegiate bot rival if no human found within 4.2s
+      // Wait 6–11s randomized window for a real human contender before seamless bot fallback
+      const waitWindowMs = 6000 + Math.floor(Math.random() * 5000);
       const scanTimer = setTimeout(() => {
         if (!isSubscribed) return;
         clearInterval(pollInterval);
@@ -1072,7 +1073,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
         setIsGhostDuel(true);
         setFaceOffStatus('locked');
         if (audioEnabled) playArcadeCoinSound();
-      }, 4200);
+      }, waitWindowMs);
 
       return () => {
         isSubscribed = false;
@@ -1248,44 +1249,142 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
     sendEvent('progress_sync', { playerId: myPlayerId, testsPassed: userTestsPassed, wpm, cursorLine: lineCount });
   };
 
-  // Ghost Rival telemetry simulator (only runs in Ghost/Shadow duels)
+  // Adaptive human-like contender state machine (only runs when paired against fallback contender)
   useEffect(() => {
     if (stage !== 'battle' || !isGhostDuel) return;
     const startMs = Date.now();
-    const t1 = Math.floor(timeLimit * 0.28);
-    const t2 = Math.floor(timeLimit * 0.62);
-    const tFinish = Math.floor(timeLimit * 0.92);
+    const isSprint = timeLimit <= 75;
+
+    // 1. Variable spec-reading phase (8–18s normal, 5–9s on 60s Bug Hunt)
+    const readSec = isSprint
+      ? 5 + Math.floor(Math.random() * 5)
+      : 8 + Math.floor(Math.random() * 11);
+
+    // 2. Adaptive ELO-scaled target completion fraction (~55% user-winnable pace, ~45% tight race)
+    const diffBoost = difficulty === 'hard' ? 0.12 : difficulty === 'easy' ? -0.06 : 0.03;
+    const eloSlowdown = Math.max(-0.14, Math.min(0.24, (1320 - (rivalProfile.elo || 1200)) / 950));
+    const dice = Math.random();
+    const canTimeout = dice > 0.84; // ~16% chance contender gets stuck on edge case and doesn't finish before clock
+    const finishRatio = canTimeout
+      ? 1.08
+      : Math.max(0.58, Math.min(0.96, 0.72 + eloSlowdown + diffBoost + (Math.random() * 0.22 - 0.11)));
+
+    const tFinish = Math.max(readSec + 18, Math.floor(timeLimit * finishRatio));
+    const codingSpan = Math.max(12, tFinish - readSec);
+    const tEarlyFail = readSec + Math.floor(codingSpan * (0.28 + Math.random() * 0.12));
+    const tCase1 = readSec + Math.floor(codingSpan * (0.44 + Math.random() * 0.12));
+    const tCase2 = readSec + Math.floor(codingSpan * (0.72 + Math.random() * 0.14));
+
     let passed = 0;
+    let currentLine = 1;
+    let didEarlyFail = false;
+    let phase: 'reading' | 'typing' | 'thinking' | 'testing' | 'debugging' = 'reading';
+    let phaseEndsAt = readSec;
+    let burstWpm = rivalProfile.baseWpm || 58;
 
     const iv = setInterval(() => {
       const elapsed = Math.floor((Date.now() - startMs) / 1000);
-      if (elapsed < 6) {
+
+      // Phase 1: Reading spec
+      if (elapsed < readSec) {
         setRivalWpm(0);
         setRivalActivityText('READING SPEC');
         setRivalLine(1);
         return;
       }
-      const wpm = Math.max(38, Math.round(rivalProfile.baseWpm + Math.sin(elapsed) * 14));
-      setRivalWpm(wpm);
-      setRivalActivityText('TYPING');
-      setRivalLine(Math.min(14, 2 + Math.floor((elapsed - 5) / 4)));
 
-      if (elapsed >= t1 && passed < 1 && totalTests >= 2) {
+      // Check early failed test run (human realism: fails edge case once before fixing)
+      if (!didEarlyFail && elapsed >= tEarlyFail && passed === 0) {
+        didEarlyFail = true;
+        phase = 'debugging';
+        phaseEndsAt = elapsed + (isSprint ? 5 : 8 + Math.floor(Math.random() * 7));
+        currentLine = Math.max(2, currentLine - (1 + Math.floor(Math.random() * 2)));
+        setRivalWpm(0);
+        setRivalActivityText('TESTING...');
+        setRivalLine(currentLine);
+        setTimeout(() => {
+          if (stageRef.current === 'battle') {
+            setRivalActivityText('DEBUGGING EDGE CASE');
+          }
+        }, 1200);
+        return;
+      }
+
+      // Transition between human coding bursts and thinking/editing pauses
+      if (elapsed >= phaseEndsAt) {
+        if (phase === 'debugging' || phase === 'thinking' || phase === 'testing' || phase === 'reading') {
+          phase = 'typing';
+          phaseEndsAt = elapsed + 4 + Math.floor(Math.random() * 6);
+          burstWpm = Math.max(
+            35,
+            Math.min(85, (rivalProfile.baseWpm || 58) + Math.floor(Math.random() * 27 - 12))
+          );
+        } else {
+          // Finish a typing burst -> pause to think (with occasional backspace/edit)
+          phase = 'thinking';
+          phaseEndsAt = elapsed + 3 + Math.floor(Math.random() * 5);
+          if (Math.random() < 0.35 && currentLine > 2) {
+            currentLine = Math.max(2, currentLine - 1);
+          }
+        }
+      }
+
+      if (phase === 'debugging') {
+        setRivalWpm(Math.floor(Math.random() * 14));
+        setRivalActivityText('DEBUGGING EDGE CASE');
+        setRivalLine(currentLine);
+      } else if (phase === 'thinking') {
+        setRivalWpm(Math.floor(Math.random() * 10));
+        setRivalActivityText('THINKING');
+        setRivalLine(currentLine);
+      } else {
+        const wpmJitter = Math.floor(Math.random() * 13) - 6;
+        setRivalWpm(Math.max(35, Math.min(85, burstWpm + wpmJitter)));
+        setRivalActivityText('TYPING');
+        if (Math.random() < 0.55) {
+          currentLine = Math.min(16, currentLine + 1);
+        }
+        setRivalLine(currentLine);
+      }
+
+      // Test case progression with realistic 'TESTING...' moment
+      if (elapsed >= tCase1 && passed < 1 && totalTests >= 2) {
         passed = 1;
+        phase = 'testing';
+        phaseEndsAt = elapsed + 2;
+        setRivalActivityText('TESTING...');
         setRivalTestsPassed(1);
-        setRivalToast(`🔥 ${rivalProfile.name} passed Case 1/${totalTests}`);
-      } else if (elapsed >= t2 && passed < Math.min(2, Math.max(1, totalTests - 1)) && totalTests >= 3) {
+        setRivalToast(`${rivalProfile.name} passed Case 1/${totalTests}`);
+      } else if (elapsed >= tCase2 && passed < Math.min(2, Math.max(1, totalTests - 1)) && totalTests >= 3) {
         passed = 2;
+        phase = 'testing';
+        phaseEndsAt = elapsed + 2;
+        setRivalActivityText('TESTING...');
         setRivalTestsPassed(2);
-        setRivalToast(`🔥 ${rivalProfile.name} passed Case 2/${totalTests}`);
-      } else if (elapsed >= tFinish && passed < totalTests) {
+        setRivalToast(`${rivalProfile.name} passed Case 2/${totalTests}`);
+      } else if (!canTimeout && elapsed >= tFinish && passed < totalTests) {
         passed = totalTests;
+        setRivalActivityText('SUBMITTED AC');
         setRivalTestsPassed(totalTests);
+        const refPy =
+          activeQuestion.starterPython ||
+          `def solve():\n    # Submitted in ${elapsed}s\n    pass\n`;
+        const refHtml = activeQuestion.targetComponentHtml || activeQuestion.starterHtml || '';
+        const refCss = activeQuestion.targetComponentCss || activeQuestion.starterCss || '';
+        const refJs = activeQuestion.targetComponentJs || activeQuestion.starterJs || '';
+        setRivalSolution({
+          pythonCode: refPy,
+          cppCode: activeQuestion.starterCpp || '',
+          javaCode: activeQuestion.starterJava || '',
+          htmlCode: refHtml,
+          cssCode: refCss,
+          jsCode: refJs,
+        });
         finalizeMatchResult('rival');
       }
-    }, 1200);
+    }, 1000);
     return () => clearInterval(iv);
-  }, [stage, isGhostDuel, timeLimit, rivalProfile, totalTests, finalizeMatchResult]);
+  }, [stage, isGhostDuel, timeLimit, difficulty, rivalProfile, totalTests, activeQuestion, finalizeMatchResult]);
 
   // Immediate match termination invariant: as soon as Rival completes ALL tests, Rival wins
   useEffect(() => {

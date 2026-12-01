@@ -280,9 +280,34 @@ export function downloadFightCardPng(data: FightCardPngPayload) {
   a.click();
 }
 
-export function pickRivalProfile(seed?: number): BotProfile {
-  const idx = typeof seed === 'number'
-    ? Math.abs(seed) % COLLEGIATE_BOT_PROFILES.length
-    : Math.floor(Math.random() * COLLEGIATE_BOT_PROFILES.length);
-  return COLLEGIATE_BOT_PROFILES[idx];
+/**
+ * Selects a realistic student contender whose ELO and WPM naturally match the player's current rating.
+ */
+export function pickRivalProfile(userElo = 1200, excludeName?: string): BotProfile {
+  const pool = excludeName
+    ? COLLEGIATE_BOT_PROFILES.filter(
+        (p) => p.name.toLowerCase() !== excludeName.trim().toLowerCase()
+      )
+    : COLLEGIATE_BOT_PROFILES;
+  const list = pool.length > 0 ? pool : COLLEGIATE_BOT_PROFILES;
+  const base = list[Math.floor(Math.random() * list.length)];
+
+  // Natural non-round offset in [-47, +47]
+  const rawOffset = Math.floor(Math.random() * 95) - 47;
+  const offset = rawOffset === 0 ? 13 : rawOffset;
+  const matchedElo = Math.max(800, Math.round(userElo + offset));
+
+  // Scale base WPM realistically to ELO tier
+  const tierBaseWpm =
+    matchedElo < 1050
+      ? 42 + Math.floor(Math.random() * 14)
+      : matchedElo < 1300
+        ? 52 + Math.floor(Math.random() * 15)
+        : 62 + Math.floor(Math.random() * 16);
+
+  return {
+    ...base,
+    elo: matchedElo,
+    baseWpm: tierBaseWpm,
+  };
 }

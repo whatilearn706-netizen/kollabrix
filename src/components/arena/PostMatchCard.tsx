@@ -3,17 +3,16 @@
 import React from 'react';
 import { ArrowLeft, Play, Swords, Trophy } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/BrandLogo';
-import { formatClock, PROVING_GROUNDS_AVATARS } from './arenaTypes';
+import { formatClock, KA_SIGNATURE_AVATAR } from './arenaTypes';
 import { useArenaEngine } from './useArenaEngine';
 
 interface PostMatchCardProps {
   engine: ReturnType<typeof useArenaEngine>;
 }
 
-function getAvatarImageUrl(avatarId?: string, customUrl?: string): string {
-  if (customUrl) return customUrl;
-  const match = PROVING_GROUNDS_AVATARS.find((a) => a.id === avatarId);
-  return match?.image || PROVING_GROUNDS_AVATARS[0].image;
+function getAvatarImageUrl(_avatarId?: string, customUrl?: string): string {
+  if (customUrl && customUrl.trim()) return customUrl.trim();
+  return KA_SIGNATURE_AVATAR;
 }
 
 /**
@@ -144,8 +143,12 @@ export function PostMatchCard({ engine }: PostMatchCardProps) {
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-full bg-[#161F33] border border-white/15 flex items-center justify-center text-base shrink-0">
-                  {engine.rivalProfile.avatarEmoji}
+                <div className="w-10 h-10 rounded-full bg-[#161F33] border border-white/15 overflow-hidden flex items-center justify-center shrink-0">
+                  <img
+                    src={KA_SIGNATURE_AVATAR}
+                    alt={engine.rivalProfile.name}
+                    className="w-full h-full object-cover"
+                  />
                 </div>
                 <div className="min-w-0">
                   <div className="text-sm font-extrabold text-white truncate">

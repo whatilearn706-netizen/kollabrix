@@ -22,6 +22,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { EditorTab, formatClock, getVisibleWebTabs, isWebArenaQuestion } from './arenaTypes';
+import { KA_SIGNATURE_AVATAR } from './arenaTypes';
 import { buildWebPreviewDoc, FOG_SYNTAX_LINES } from './arenaHelpers';
 import { EditorHintItem, getEditorHints } from './editorSnippets';
 import { useArenaEngine } from './useArenaEngine';
@@ -814,8 +815,12 @@ export function BattleWorkspace({ engine }: BattleWorkspaceProps) {
 
           <div className="px-3.5 py-2 border-b border-white/10 bg-[#060910] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-slate-800 border border-white/15 flex items-center justify-center text-sm shrink-0">
-                {engine.rivalProfile.avatarEmoji}
+              <div className="w-7 h-7 rounded-lg bg-slate-800 border border-white/15 overflow-hidden flex items-center justify-center shrink-0">
+                <img
+                  src={KA_SIGNATURE_AVATAR}
+                  alt={engine.rivalProfile.name}
+                  className="w-full h-full object-cover"
+                />
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-bold text-white truncate">{engine.rivalProfile.name}</div>

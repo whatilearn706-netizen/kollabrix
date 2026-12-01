@@ -118,7 +118,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// DELETE: Cancel ticket
+// DELETE: Cancel & remove waiting ticket from queue
 export async function DELETE(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
