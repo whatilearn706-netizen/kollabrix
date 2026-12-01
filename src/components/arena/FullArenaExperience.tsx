@@ -7,9 +7,11 @@ import { ArenaBackgroundMatrix, RadarMode } from './ArenaBackgroundMatrix';
 import { COLLEGIATE_BOT_PROFILES } from './arenaTypes';
 import { useArenaEngine } from './useArenaEngine';
 import { ArenaLobby } from './ArenaLobby';
+import { CodeStrikeInteractiveBoard } from './CodeStrikeInteractiveBoard';
 import { MatchmakingFaceOff } from './MatchmakingFaceOff';
 import { BattleWorkspace } from './BattleWorkspace';
 import { PostMatchCard } from './PostMatchCard';
+import { KA_SIGNATURE_AVATAR } from './arenaTypes';
 
 export { COLLEGIATE_BOT_PROFILES };
 
@@ -65,7 +67,37 @@ export function FullArenaExperience({
         <ArenaLobby engine={engine} onOpenJoinModal={() => setShowJoinModal(true)} />
       )}
 
-      {(engine.stage === 'room' || engine.stage === 'faceoff') && (
+      {engine.stage === 'room' && (
+        <CodeStrikeInteractiveBoard
+          combatMode={engine.combatMode}
+          playerName={engine.playerName || 'Contender'}
+          avatarUrl={engine.customAvatarUrl || currentUser?.avatarUrl || KA_SIGNATURE_AVATAR}
+          elo={engine.stats.elo}
+          timeLimit={engine.timeLimit}
+          difficulty={engine.difficulty}
+          algoLanguage={engine.algoLanguage}
+          webTags={engine.webTags}
+          inlineSearching={false}
+          faceOffStatus={engine.faceOffStatus}
+          countdownNum={engine.countdownNum}
+          rivalProfile={engine.rivalProfile}
+          roomStageActive={true}
+          roomCode={engine.roomCode}
+          isHost={engine.isHost}
+          roomData={engine.roomData}
+          lobbyNotice={engine.lobbyNotice}
+          onChangeTime={(secs) => engine.setTimeLimit(secs)}
+          onChangeDifficulty={(diff) => engine.selectDifficulty(diff)}
+          onChangeLanguage={(lang) => engine.selectStackLanguage(lang)}
+          onBack={() => engine.setStage('lobby')}
+          onLaunchLiveDuel={() => engine.launchInstantMatch(false, true)}
+          onStartCustomMatch={engine.startCustomRoomMatch}
+          onCancelSearch={() => engine.setStage('lobby')}
+          onOpenHome={onClose}
+        />
+      )}
+
+      {engine.stage === 'faceoff' && (
         <MatchmakingFaceOff engine={engine} />
       )}
 

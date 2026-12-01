@@ -4,15 +4,20 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Bell,
+  Bug,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   Flame,
   Globe,
+  Loader2,
   Play,
   RotateCcw,
   Shield,
   Swords,
   Terminal,
+  Users,
   X,
   XCircle,
 } from 'lucide-react';
@@ -34,12 +39,19 @@ interface CodeStrikeInteractiveBoardProps {
   faceOffStatus: 'scanning' | 'locked' | 'countdown';
   countdownNum: number | 'COMPILE!';
   rivalProfile: BotProfile;
+  roomStageActive?: boolean;
+  roomCode?: string;
+  isHost?: boolean;
+  roomData?: any;
+  lobbyNotice?: string;
   onChangeTime: (secs: number) => void;
   onChangeDifficulty: (diff: ArenaDifficulty) => void;
   onChangeLanguage: (lang: StackLanguage) => void;
   onToggleWebTag?: (tag: string) => void;
   onBack: () => void;
   onLaunchLiveDuel: () => void;
+  onCreateCustomRoom?: (modeOverride: CombatModeId) => Promise<string | null> | void;
+  onStartCustomMatch?: () => void;
   onCancelSearch: () => void;
   onOpenHome?: () => void;
   onOpenHistory?: () => void;
@@ -132,6 +144,30 @@ console.log(startWebClash(mode));`,
       'Case 3: Interactive JS Logic ............. PASS (7ms)',
     ],
   },
+  custom: {
+    title: 'CUSTOM RIVAL',
+    fileName: 'custom_rival.py',
+    boringToken: '"solo_practice"',
+    duelToken: '"custom_rival"',
+    part1: `# CUSTOM RIVAL // KOLLABRIX ARENA
+# Invite a friend with your exact time, level & language rules
+
+mode = "solo_practice"
+
+def launch_custom_room(mode):
+    if mode == "solo_practice":
+        raise Exception("Room empty. Invite a friend to start!")
+    return "3/3 Test Cases Passed — Custom Room Ready!"
+
+print(launch_custom_room(mode))`,
+    errorTitle: 'RuntimeError: EMPTY_ROOM_ERR — Invite a friend to launch!',
+    passBanner: '3/3 TEST CASES PASSED — Custom Room Ready!',
+    passCases: [
+      'Case 1: Custom Ruleset Locked ............ PASS (9ms)',
+      'Case 2: Private Invite Link Ready ........ PASS (12ms)',
+      'Case 3: Zero-Bot Fair Match .............. PASS (8ms)',
+    ],
+  },
 };
 
 const CRYSTAL_META: Record<
@@ -157,10 +193,10 @@ const CRYSTAL_META: Record<
     glow: 'shadow-[0_0_45px_rgba(99,102,241,0.45)]',
   },
   web: {
-    symbol: 'JS',
-    label: 'Web',
-    color: 'from-yellow-300 via-amber-400 to-emerald-400 text-yellow-100 border-yellow-300/60',
-    glow: 'shadow-[0_0_45px_rgba(250,204,21,0.45)]',
+    symbol: 'WEB',
+    label: 'Web Dev',
+    color: 'from-cyan-400 via-sky-500 to-blue-500 text-cyan-100 border-cyan-300/60',
+    glow: 'shadow-[0_0_45px_rgba(56,189,248,0.45)]',
   },
 };
 
@@ -180,6 +216,13 @@ const ALGO_LANG_OPTIONS: Array<{ id: StackLanguage; label: string }> = [
   { id: 'python', label: 'Python' },
   { id: 'cpp', label: 'C++' },
   { id: 'java', label: 'Java' },
+];
+
+const FOUR_LANG_OPTIONS: Array<{ id: StackLanguage; label: string }> = [
+  { id: 'python', label: 'Python' },
+  { id: 'cpp', label: 'C++' },
+  { id: 'java', label: 'Java' },
+  { id: 'web', label: 'Web Dev' },
 ];
 
 const WEB_STACK_OPTIONS: Array<{ id: string; label: string; badge: string; badgeClass: string }> = [
@@ -273,31 +316,78 @@ export function CodeStrikeInteractiveBoard({
   faceOffStatus,
   countdownNum,
   rivalProfile,
+  roomStageActive = false,
+  roomCode = '',
+  isHost = true,
+  roomData,
+  lobbyNotice = '',
   onChangeTime,
   onChangeDifficulty,
   onChangeLanguage,
   onToggleWebTag,
   onBack,
   onLaunchLiveDuel,
+  onCreateCustomRoom,
+  onStartCustomMatch,
   onCancelSearch,
   onOpenHome,
   onOpenHistory,
   onOpenIdentity,
 }: CodeStrikeInteractiveBoardProps) {
   const isWebClash = combatMode === 'web_clash';
+  const isBugHunt = combatMode === 'bug_hunt';
+  const isCustomMode = combatMode === 'custom';
+  const [customBugHunt, setCustomBugHunt] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [creatingRoom, setCreatingRoom] = useState(false);
+
+  const effectiveCustomMode: CombatModeId = customBugHunt
+    ? 'bug_hunt'
+    : algoLanguage === 'web'
+      ? 'web_clash'
+      : 'blitz';
+
   const modeMeta = MODE_DEMO_CONFIG[combatMode] || MODE_DEMO_CONFIG.blitz;
-  const runCmdPrefix = isWebClash ? 'node' : 'python3';
+  const runCmdPrefix = isWebClash || algoLanguage === 'web' ? 'node' : 'python3';
   const part1 = modeMeta.part1;
   const part2 = part1.replace(modeMeta.boringToken, modeMeta.duelToken);
 
-  // Ensure mode-appropriate language selection
+  // Only reset 'web' back to 'python' in strict Algorithms 1v1 Code Duel mode
   useEffect(() => {
     if (isWebClash && algoLanguage !== 'web') {
       onChangeLanguage('web');
-    } else if (!isWebClash && algoLanguage === 'web') {
+    } else if (combatMode === 'blitz' && algoLanguage === 'web') {
       onChangeLanguage('python');
     }
-  }, [isWebClash, algoLanguage]);
+  }, [combatMode, isWebClash, algoLanguage]);
+
+  const handleCopyInviteLink = () => {
+    if (!roomCode) return;
+    const shareUrl =
+      typeof window !== 'undefined' ? `${window.location.origin}/arena?room=${roomCode}` : roomCode;
+    navigator.clipboard?.writeText(shareUrl).catch(() => {});
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 1800);
+  };
+
+  const handleCreateCustom = async () => {
+    if (!onCreateCustomRoom) return;
+    setCreatingRoom(true);
+    try {
+      await onCreateCustomRoom(effectiveCustomMode);
+    } finally {
+      setCreatingRoom(false);
+    }
+  };
+
+  const alphaPlayers: Array<{ id: string; name: string }> = roomData?.alphaPlayers || [
+    { id: 'host', name: playerName },
+  ];
+  const omegaPlayers: Array<{ id: string; name: string }> = (
+    roomData?.omegaPlayers || []
+  ).filter((p: any) => p?.id !== 'bot-rival');
+  const teammateJoined = omegaPlayers.length > 0;
+  const pairedContender = isHost ? omegaPlayers[0] : alphaPlayers[0];
 
   const [code, setCode] = useState('');
   const [autoPlaying, setAutoPlaying] = useState(true);
@@ -409,7 +499,7 @@ export function CodeStrikeInteractiveBoard({
   const lineCount = Math.max(11, (code || '').split('\n').length);
 
   return (
-    <div className="min-h-screen w-full bg-[#060A13] text-slate-100 flex flex-col">
+    <div className="relative z-10 min-h-screen w-full bg-[#060A13] text-slate-100 flex flex-col">
       {/* TOP BAR: Official Kollabrix Logo + Right Controls (No Search Bar) */}
       <header className="h-[56px] px-4 sm:px-7 border-b border-white/[0.07] bg-[#070B14]/90 backdrop-blur-md flex items-center justify-between shrink-0">
         <button
@@ -649,9 +739,161 @@ export function CodeStrikeInteractiveBoard({
           </div>
         </div>
 
-        {/* RIGHT 4 COLS: FLOATING SETUP & INLINE CRYSTAL MATCHMAKING CARD */}
-        <aside className="lg:col-span-4 rounded-2xl bg-[#0A0F1C] border border-white/12 p-5 flex flex-col justify-between gap-6 shadow-[0_18px_48px_rgba(0,0,0,0.55)]">
-          {inlineSearching ? (
+        {/* RIGHT 4 COLS: FLOATING SETUP, CUSTOM ROOM STAGING, & INLINE MATCHMAKING */}
+        <aside className="lg:col-span-4 rounded-2xl bg-[#0A0F1C] border border-white/12 p-5 flex flex-col justify-between gap-5 shadow-[0_18px_48px_rgba(0,0,0,0.55)]">
+          {roomStageActive ? (
+            /* PRIVATE CUSTOM RIVAL STAGING (Image 4: Room Code + Copy Link top-right, Waiting for teammate bottom) */
+            <div className="flex-1 flex flex-col justify-between gap-5">
+              {/* Top Player Card with Red-Marked Room Code + Small Copy Link Button */}
+              <div className="p-3.5 rounded-xl bg-[#0E1526] border border-white/10 flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img
+                    src={avatarUrl}
+                    alt={playerName}
+                    className="w-10 h-10 rounded-full object-cover border border-cyan-400/40 shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div
+                      className="text-sm font-extrabold text-white truncate"
+                      style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+                    >
+                      {playerName}
+                    </div>
+                    <div className="text-[11px] font-semibold text-[#60A5FA] truncate">
+                      {crystal.label} · {difficulty.toUpperCase()} · {selectedMins}m
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="px-2 py-1 rounded-md bg-[#070B14] border border-white/15 font-mono text-[11px] font-bold text-white tracking-wider">
+                    {roomCode || 'KBX-0000'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCopyInviteLink}
+                    title="Copy Room Invite Link"
+                    className="px-2.5 py-1 rounded-md bg-[#2563EB] hover:bg-[#3B82F6] text-white text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    {copiedLink ? (
+                      <Check className="w-3 h-3 text-emerald-200" />
+                    ) : (
+                      <Copy className="w-3 h-3" />
+                    )}
+                    <span>{copiedLink ? 'Copied' : 'Copy Link'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Center Animated Crystal */}
+              <div className="flex-1 flex flex-col items-center justify-center text-center py-2 space-y-5">
+                <div className="relative w-32 h-32 flex items-center justify-center">
+                  <div className="absolute inset-0 rounded-full border border-dashed border-[#38BDF8]/35 animate-spin [animation-duration:7s]" />
+                  <div className="absolute inset-3 rounded-2xl rotate-45 border border-white/15 bg-white/[0.03] animate-pulse" />
+                  <div
+                    className={`relative w-20 h-20 rounded-2xl rotate-45 bg-gradient-to-br ${crystal.color} border-2 ${crystal.glow} flex items-center justify-center transition-all duration-300`}
+                  >
+                    <span
+                      className="-rotate-45 text-2xl font-black tracking-tight text-slate-950 drop-shadow"
+                      style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+                    >
+                      {crystal.symbol}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <div
+                    className="text-sm font-extrabold text-white"
+                    style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+                  >
+                    {teammateJoined ? 'Teammate Joined! Ready to Start' : `${crystal.label} Room Ready`}
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    {teammateJoined
+                      ? `${pairedContender?.name || 'Teammate'} entered room ${roomCode}`
+                      : `Share code ${roomCode} or copy link above`}
+                  </p>
+                </div>
+
+                {/* Blue-Marked Card: Waiting for teammate to join -> Both see each other when joined */}
+                <div
+                  className={`w-full p-3.5 rounded-xl border flex items-center gap-3 text-left transition-colors ${
+                    teammateJoined
+                      ? 'bg-[#0E182D] border-[#38BDF8]/45'
+                      : 'bg-[#0E1526] border-white/10'
+                  }`}
+                >
+                  <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 overflow-hidden flex items-center justify-center shrink-0">
+                    {teammateJoined ? (
+                      <img
+                        src={KA_SIGNATURE_AVATAR}
+                        alt={pairedContender?.name || 'Teammate'}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <Users className="w-4 h-4 text-[#38BDF8] animate-pulse" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-bold text-white truncate">
+                      {teammateJoined
+                        ? pairedContender?.name || 'Teammate Ready'
+                        : 'Waiting for teammate to join...'}
+                    </div>
+                    <div className="text-xs text-slate-400 truncate">
+                      {teammateJoined
+                        ? `${isHost ? 'Teammate Joined' : 'Host'} · ${crystal.label} · ${selectedMins} min`
+                        : `${crystal.label} · ${difficulty.toUpperCase()} · ${selectedMins} min Custom`}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Start / Wait / Leave Controls */}
+              <div className="space-y-2.5">
+                {isHost ? (
+                  <button
+                    type="button"
+                    disabled={!teammateJoined}
+                    onClick={onStartCustomMatch}
+                    style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+                    className={`w-full py-3 rounded-xl text-sm font-extrabold inline-flex items-center justify-center gap-2 transition-all ${
+                      teammateJoined
+                        ? 'bg-[#2563EB] hover:bg-[#3B82F6] border-b-[3px] border-[#1D4ED8] text-white cursor-pointer'
+                        : 'bg-[#131B2E] border border-white/10 text-slate-400 cursor-not-allowed'
+                    }`}
+                  >
+                    {teammateJoined ? (
+                      <>
+                        <Play className="w-4 h-4 fill-current" />
+                        <span>Start Match</span>
+                      </>
+                    ) : (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Waiting for Teammate...</span>
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <div className="w-full py-3 px-3 rounded-xl bg-[#111A2E] border border-[#38BDF8]/30 text-xs font-semibold text-cyan-200 inline-flex items-center justify-center gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin text-[#38BDF8]" />
+                    <span>Joined! Waiting for host to start match...</span>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={onBack}
+                  className="w-full py-2.5 rounded-xl bg-[#141C2E] hover:bg-[#1C2740] border border-white/12 text-xs font-bold text-slate-200 inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                  <span>Leave Room</span>
+                </button>
+              </div>
+            </div>
+          ) : inlineSearching ? (
             /* INLINE LANGUAGE CRYSTAL MATCHMAKING */
             <div className="flex-1 flex flex-col justify-between gap-5">
               {/* Top Player Card */}
@@ -856,6 +1098,34 @@ export function CodeStrikeInteractiveBoard({
                         );
                       })}
                     </div>
+                  ) : isBugHunt || isCustomMode ? (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-2 gap-2">
+                        {FOUR_LANG_OPTIONS.map((lang) => {
+                          const active = algoLanguage === lang.id;
+                          return (
+                            <button
+                              key={lang.id}
+                              type="button"
+                              onClick={() => onChangeLanguage(lang.id)}
+                              className={`py-2.5 px-3 rounded-full text-xs font-bold border inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                                active
+                                  ? 'bg-[#3B82F6]/20 border-[#38BDF8] text-white shadow-[0_0_16px_rgba(56,189,248,0.28)]'
+                                  : 'bg-[#0E1526] border-white/10 text-slate-300 hover:text-white hover:border-white/25'
+                              }`}
+                            >
+                              <LanguageIcon lang={lang.id} />
+                              <span>{lang.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {algoLanguage === 'web' && (isBugHunt || customBugHunt) && (
+                        <p className="text-[11px] font-mono text-[#38BDF8]/90">
+                          Web Bug Hunt selects randomly between HTML, CSS &amp; JavaScript.
+                        </p>
+                      )}
+                    </div>
                   ) : (
                     <div className="grid grid-cols-3 gap-2">
                       {ALGO_LANG_OPTIONS.map((lang) => {
@@ -879,26 +1149,81 @@ export function CodeStrikeInteractiveBoard({
                     </div>
                   )}
                 </div>
+
+                {/* Custom Rival Bug Hunt Toggle (Yes / No) */}
+                {isCustomMode && (
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                      <Bug className="w-3.5 h-3.5 text-[#38BDF8]" />
+                      <span>Bug Hunt Mode?</span>
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {[
+                        { val: true, label: 'Yes (Bug Hunt)' },
+                        { val: false, label: 'No (Standard Duel)' },
+                      ].map((opt) => {
+                        const active = customBugHunt === opt.val;
+                        return (
+                          <button
+                            key={String(opt.val)}
+                            type="button"
+                            onClick={() => setCustomBugHunt(opt.val)}
+                            className={`py-2.5 px-3 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                              active
+                                ? 'bg-[#3B82F6]/20 border-[#38BDF8] text-white shadow-[0_0_16px_rgba(56,189,248,0.28)]'
+                                : 'bg-[#0E1526] border-white/10 text-slate-300 hover:text-white hover:border-white/25'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Bottom Launch CTA */}
               <div className="space-y-3 pt-4 border-t border-white/10">
+                {lobbyNotice && (
+                  <p className="text-[11px] font-mono text-rose-400">{lobbyNotice}</p>
+                )}
+
                 <div className="flex items-center justify-between text-xs text-slate-300">
                   <span className="inline-flex items-center gap-1.5 font-bold">
                     <Flame className="w-4 h-4 text-amber-400 fill-amber-400" /> {elo} ELO
                   </span>
-                  <span className="font-bold text-emerald-400">+24 ELO Stakes</span>
+                  <span className="font-bold text-emerald-400">
+                    {isCustomMode ? 'Friendly Custom Room' : '+24 ELO Stakes'}
+                  </span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={onLaunchLiveDuel}
-                  style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
-                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#60A5FA] hover:to-[#3B82F6] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-[0_0_28px_rgba(59,130,246,0.5)] transition-all cursor-pointer"
-                >
-                  <Swords className="w-4 h-4" />
-                  <span>Launch Live Duel</span>
-                </button>
+                {isCustomMode ? (
+                  <button
+                    type="button"
+                    disabled={creatingRoom}
+                    onClick={handleCreateCustom}
+                    style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+                    className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#60A5FA] hover:to-[#3B82F6] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-[0_0_28px_rgba(59,130,246,0.5)] transition-all cursor-pointer disabled:opacity-60"
+                  >
+                    {creatingRoom ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Users className="w-4 h-4" />
+                    )}
+                    <span>Create Custom Room</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onLaunchLiveDuel}
+                    style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
+                    className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#60A5FA] hover:to-[#3B82F6] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-[0_0_28px_rgba(59,130,246,0.5)] transition-all cursor-pointer"
+                  >
+                    <Swords className="w-4 h-4" />
+                    <span>Launch Live Duel</span>
+                  </button>
+                )}
               </div>
             </>
           )}

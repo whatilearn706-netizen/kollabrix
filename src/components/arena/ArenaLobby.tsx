@@ -7,9 +7,12 @@ import {
   Bell,
   History,
   Home,
+  Link2,
+  Loader2,
   Play,
   Trophy,
   Users,
+  X,
   Zap,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/BrandLogo';
@@ -78,6 +81,9 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
   const [invitedFriend, setInvitedFriend] = useState<InvitedFriendStage | null>(null);
   const [mounted, setMounted] = useState(false);
   const [showFirstTimeOnboarding, setShowFirstTimeOnboarding] = useState(false);
+  const [heroFriendOpen, setHeroFriendOpen] = useState(false);
+  const [sidebarFriendOpen, setSidebarFriendOpen] = useState(false);
+  const [friendCodeInput, setFriendCodeInput] = useState('');
 
   const onboardingKey = `kollabrix_arena_onboarded_v1_${engine.userId || 'guest'}`;
 
@@ -112,19 +118,22 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
     engine.setCombatMode(modeId);
     if (modeId === 'web_clash') {
       engine.selectStackLanguage('web');
-    } else if (engine.algoLanguage === 'web') {
+    } else if (modeId === 'blitz' && engine.algoLanguage === 'web') {
       engine.selectStackLanguage('python');
     }
-    if (
-      engine.teamSize === '1v1' ||
-      modeId === 'blitz' ||
-      modeId === 'bug_hunt' ||
-      modeId === 'web_clash'
-    ) {
-      setActiveBoardMode(modeId);
-      return;
+    setHeroFriendOpen(false);
+    setSidebarFriendOpen(false);
+    setActiveBoardMode(modeId);
+  };
+
+  const handleJoinFriendSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const ok = await engine.joinRoomByCode(friendCodeInput);
+    if (ok) {
+      setHeroFriendOpen(false);
+      setSidebarFriendOpen(false);
+      setFriendCodeInput('');
     }
-    engine.createCustomRoom();
   };
 
   const launchQuickFiveMinDuel = () => {
@@ -173,6 +182,15 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
         onToggleWebTag={toggleWebTag}
         onBack={() => setActiveBoardMode(null)}
         onLaunchLiveDuel={() => engine.launchInstantMatch(false, true)}
+        onCreateCustomRoom={async (modeOverride) => {
+          const code = await engine.createCustomRoom({
+            modeOverride,
+            autoStartOnJoin: false,
+          });
+          if (code) setActiveBoardMode(null);
+          return code;
+        }}
+        lobbyNotice={engine.lobbyNotice}
         onCancelSearch={() => engine.cancelInlineMatchmaking()}
         onOpenHome={engine.onClose}
         onOpenHistory={() => {
@@ -213,12 +231,12 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
       onSelect: () => launchMode('web_clash'),
     },
     {
-      id: 'puzzle',
-      tag: 'DAILY CIPHER',
-      title: 'Code Puzzle',
-      subtitle: 'Solve daily trials & arena bounties',
+      id: 'custom',
+      tag: 'CUSTOM ROOM · FRIENDS',
+      title: 'Custom Rival',
+      subtitle: 'Custom language, time, level & Bug Hunt',
       image: '/arena-ui/mode-code-puzzle.jpg',
-      onSelect: () => setActiveModal('challenges'),
+      onSelect: () => launchMode('custom'),
     },
   ];
 
@@ -233,10 +251,11 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
       key: 'home',
       label: 'Home',
       icon: Home,
-      isActive: activeModal === null && !showProfileView,
+      isActive: activeModal === null && !showProfileView && !sidebarFriendOpen,
       onClick: () => {
         setShowProfileView(false);
         setActiveModal(null);
+        setSidebarFriendOpen(false);
       },
     },
     {
@@ -244,21 +263,32 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
       label: 'Challenges',
       icon: Trophy,
       isActive: activeModal === 'challenges',
-      onClick: () => setActiveModal('challenges'),
+      onClick: () => {
+        setSidebarFriendOpen(false);
+        setActiveModal('challenges');
+      },
     },
     {
       key: 'leaderboard',
       label: 'Leaderboard',
       icon: BarChart2,
       isActive: activeModal === 'leaderboard',
-      onClick: () => setActiveModal('leaderboard'),
+      onClick: () => {
+        setSidebarFriendOpen(false);
+        setActiveModal('leaderboard');
+      },
     },
     {
       key: 'invite',
       label: 'Play a Friend',
       icon: Users,
-      isActive: activeModal === 'invite',
-      onClick: () => setActiveModal('invite'),
+      isActive: sidebarFriendOpen || activeModal === 'invite',
+      onClick: () => {
+        setShowProfileView(false);
+        setActiveModal(null);
+        setHeroFriendOpen(false);
+        setSidebarFriendOpen((prev) => !prev);
+      },
     },
   ];
 
@@ -303,6 +333,54 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
               );
             })}
           </nav>
+
+          {/* Inline Play a Friend Join Box directly below Sidebar item */}
+          {sidebarFriendOpen && (
+            <form
+              onSubmit={handleJoinFriendSubmit}
+              className="mx-3 lg:mx-2.5 mt-1.5 mb-2 p-3 rounded-xl bg-[#0B111E] border border-[#38BDF8]/30 space-y-2 shadow-[0_10px_28px_rgba(0,0,0,0.45)]"
+            >
+              <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#38BDF8]">
+                <span>Join Friend Room</span>
+                <button
+                  type="button"
+                  onClick={() => setSidebarFriendOpen(false)}
+                  className="text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+              <input
+                type="text"
+                value={friendCodeInput}
+                onChange={(e) => setFriendCodeInput(e.target.value)}
+                placeholder="Code or paste link..."
+                className="w-full px-2.5 py-2 rounded-lg bg-[#060A13] border border-white/12 focus:border-[#38BDF8] font-mono text-[11px] text-white outline-none placeholder:text-slate-500"
+              />
+              {engine.joinError && (
+                <p className="text-[10px] font-mono text-rose-400 leading-snug">{engine.joinError}</p>
+              )}
+              <button
+                type="submit"
+                disabled={engine.isJoiningRoom}
+                className="w-full py-2 rounded-lg bg-[#2563EB] hover:bg-[#3B82F6] text-[11px] font-bold text-white inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                {engine.isJoiningRoom ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <Link2 className="w-3 h-3" />
+                )}
+                <span>Join Match</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => launchMode('custom')}
+                className="w-full py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-[10.5px] font-semibold text-slate-300 hover:text-white transition-colors cursor-pointer"
+              >
+                Or Create Custom Room →
+              </button>
+            </form>
+          )}
         </div>
 
         {/* Bottom Player Card — clean breathing space */}
@@ -530,8 +608,15 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
 
                     <button
                       type="button"
-                      onClick={() => setActiveModal('invite')}
-                      className="px-4 py-3 rounded-lg bg-[#141A26] hover:bg-[#1A2233] border border-white/[0.12] border-b-[2px] border-b-black/70 active:translate-y-[1px] text-slate-100 text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer"
+                      onClick={() => {
+                        setSidebarFriendOpen(false);
+                        setHeroFriendOpen((prev) => !prev);
+                      }}
+                      className={`px-4 py-3 rounded-lg border border-b-[2px] border-b-black/70 active:translate-y-[1px] text-slate-100 text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer ${
+                        heroFriendOpen
+                          ? 'bg-[#192338] border-[#38BDF8]/60'
+                          : 'bg-[#141A26] hover:bg-[#1A2233] border-white/[0.12]'
+                      }`}
                     >
                       <Users className="w-3.5 h-3.5 text-[#38BDF8]" />
                       <span>Play Friend</span>
@@ -547,6 +632,55 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
                     </button>
                   </div>
                 </div>
+
+                {/* Inline Join Bar appearing directly beneath Play Friend button when clicked */}
+                {heroFriendOpen && (
+                  <form
+                    onSubmit={handleJoinFriendSubmit}
+                    className="rounded-xl bg-[#070B13]/95 border border-[#38BDF8]/35 p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shadow-[0_12px_32px_rgba(0,0,0,0.55)]"
+                  >
+                    <div className="relative flex-1">
+                      <Link2 className="w-3.5 h-3.5 text-[#38BDF8] absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={friendCodeInput}
+                        onChange={(e) => setFriendCodeInput(e.target.value)}
+                        placeholder="Paste invite link or enter room code (e.g. KBX-4821)..."
+                        className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-[#0C1220] border border-white/12 focus:border-[#38BDF8] font-mono text-xs text-white outline-none placeholder:text-slate-500"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="submit"
+                        disabled={engine.isJoiningRoom}
+                        className="px-4 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#3B82F6] border-b-[2px] border-[#1D4ED8] text-xs font-bold text-white inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                      >
+                        {engine.isJoiningRoom && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                        <span>Join Match</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => launchMode('custom')}
+                        className="px-3.5 py-2.5 rounded-lg bg-[#141A26] hover:bg-[#1A2233] border border-white/12 text-xs font-semibold text-slate-200 cursor-pointer"
+                      >
+                        Create Custom
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHeroFriendOpen(false)}
+                        aria-label="Close Play Friend Bar"
+                        className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    {engine.joinError && (
+                      <span className="text-[11px] font-mono text-rose-400 sm:ml-1">
+                        {engine.joinError}
+                      </span>
+                    )}
+                  </form>
+                )}
               </div>
             </section>
 

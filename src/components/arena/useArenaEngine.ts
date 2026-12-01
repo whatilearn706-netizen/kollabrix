@@ -895,28 +895,39 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
   // Launch Custom / 2v2 Private Room Lobby
   const autoStartFriendRoomRef = useRef<boolean>(false);
 
-  const createCustomRoom = async (opts?: { autoStartOnJoin?: boolean }): Promise<string | null> => {
+  const createCustomRoom = async (opts?: {
+    autoStartOnJoin?: boolean;
+    modeOverride?: CombatModeId;
+  }): Promise<string | null> => {
     if (usernameStatus === 'taken') return null;
     setLobbyNotice('');
-    const chosenQ = await pickQuestionForConfig(combatMode, algoLanguage, difficulty, timeLimit);
+    const requestedMode = opts?.modeOverride || combatMode;
+    const effectiveMode: CombatModeId =
+      requestedMode === 'custom'
+        ? algoLanguage === 'web'
+          ? 'web_clash'
+          : 'blitz'
+        : requestedMode;
+    const chosenQ = await pickQuestionForConfig(effectiveMode, algoLanguage, difficulty, timeLimit);
     if (!chosenQ) {
       setLobbyNotice('No questions published yet for this Custom selection. Add challenges in Admin Control Center → KΛ ARENA.');
       return null;
     }
 
     autoStartFriendRoomRef.current = Boolean(opts?.autoStartOnJoin);
+    setCombatMode(effectiveMode);
 
     if (audioEnabled) playArcadeCoinSound();
     const code = `KBX-${Math.floor(1000 + Math.random() * 9000)}`;
     setRoomCode(code);
     setIsHost(true);
     setIsGhostDuel(false);
-    setIsRankedMatch(true);
+    setIsRankedMatch(false);
     setEloBefore(stats.elo);
-    loadQuestionIntoWorkspace(chosenQ, timeLimit, algoLanguage, combatMode);
+    loadQuestionIntoWorkspace(chosenQ, timeLimit, algoLanguage, effectiveMode);
     setStage('room');
 
-    const { arena, bugDomain, tags } = mapModeToConfig(combatMode, algoLanguage, webTags);
+    const { arena, bugDomain, tags } = mapModeToConfig(effectiveMode, algoLanguage, webTags);
     try {
       const res = await fetch('/api/arena/rooms', {
         method: 'POST',
@@ -942,11 +953,16 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
     return code;
   };
 
-  // Join existing room by code
+  // Join existing room by code or pasted ?room= link
   const joinRoomByCode = async (rawInput: string) => {
-    const clean = rawInput.trim().toUpperCase();
+    let extracted = rawInput.trim();
+    const roomQueryMatch = extracted.match(/[?&]room=([A-Za-z0-9-]+)/i);
+    if (roomQueryMatch?.[1]) {
+      extracted = roomQueryMatch[1];
+    }
+    const clean = extracted.trim().toUpperCase();
     if (!clean) {
-      setJoinError('Enter a room code (e.g. KBX-4821)');
+      setJoinError('Enter a room code or paste invite link');
       return false;
     }
     setIsJoiningRoom(true);
@@ -964,6 +980,7 @@ export function useArenaEngine({ onClose, initialRoomCode, initialQuestion, curr
       }
       setIsHost(false);
       setIsGhostDuel(false);
+      setIsRankedMatch(false);
       setRoomData(d.room);
       setRoomCode(d.room.code);
       setTeamSize(d.room.format || '1v1');
