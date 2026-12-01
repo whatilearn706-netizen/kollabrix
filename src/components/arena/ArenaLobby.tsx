@@ -415,9 +415,9 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
           />
         ) : (
           /* MAIN GAME CLIENT CANVAS */
-          <main className="flex-1 px-4 sm:px-7 py-4 space-y-4 max-w-[1380px] w-full mx-auto">
+          <main className="flex-1 min-h-[calc(100vh-54px)] px-5 sm:px-8 py-4 min-[1400px]:py-6 flex flex-col justify-between gap-4 min-[1400px]:gap-6 max-w-[1640px] w-full mx-auto">
             {/* C. PLAYER RANK & QUICK-QUEUE HEADER (Zero SaaS marketing taglines) */}
-            <section className="relative rounded-xl overflow-hidden border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] bg-[#0B0F18] px-5 sm:px-7 py-4">
+            <section className="relative rounded-xl overflow-hidden border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] bg-[#0B0F18] px-5 sm:px-7 py-4 min-[1400px]:py-6">
               <img
                 src="/arena-ui/hero-coding-monolith.jpg"
                 alt="Kollabrix Arena Stage"
@@ -551,13 +551,13 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
             </section>
 
             {/* D. COHESIVE MATTE OBSIDIAN GAME MODE CARDS (No rainbow borders, no wireframes, no Play Now buttons) */}
-            <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 min-[1400px]:gap-5">
               {modeCards.map((card) => (
                 <button
                   key={card.id}
                   type="button"
                   onClick={card.onSelect}
-                  className="group relative rounded-xl bg-[#0B0F18] border border-white/[0.09] hover:border-[#38BDF8]/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:-translate-y-0.5 p-5 min-h-[164px] flex flex-col justify-between overflow-hidden text-left transition-all cursor-pointer"
+                  className="group relative rounded-xl bg-[#0B0F18] border border-white/[0.09] hover:border-[#38BDF8]/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:-translate-y-0.5 p-5 min-[1400px]:p-6 min-h-[164px] min-[1400px]:min-h-[214px] flex flex-col justify-between overflow-hidden text-left transition-all cursor-pointer"
                 >
                   <img
                     src={card.image}
@@ -591,9 +591,9 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
             </section>
 
             {/* E. BOTTOM CONTENT (RECENT CODING DUELS + INTERACTIVE DAILY CODE TRIAL) */}
-            <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <section className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-[1400px]:gap-5">
               {/* Recent Coding Duels (7 cols) */}
-              <div className="lg:col-span-7 rounded-xl bg-[#0B0F18] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] p-5 flex flex-col justify-between gap-3.5">
+              <div className="lg:col-span-7 rounded-xl bg-[#0B0F18] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] p-5 min-[1400px]:p-6 flex flex-col justify-between gap-3.5 min-[1400px]:gap-4">
                 <div className="flex items-center justify-between">
                   <h2
                     className="text-sm font-bold text-white flex items-center gap-2"
@@ -613,8 +613,8 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
                 </div>
 
                 {engine.matchHistory && engine.matchHistory.length > 0 ? (
-                  <div className="flex-1 flex flex-col justify-between gap-2">
-                    <div className="space-y-2">
+                  <div className="flex-1 flex flex-col justify-between gap-2.5">
+                    <div className="flex-1 flex flex-col justify-between gap-2.5">
                       {engine.matchHistory.slice(0, 4).map((m) => {
                         const isWin = m.outcome === 'win';
                         const isLeft = m.outcome === 'left';
@@ -668,7 +668,7 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
                     </div>
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center text-center space-y-3 py-2">
+                  <div className="flex-1 flex flex-col items-center justify-center text-center space-y-3 py-2">
                     <div className="relative w-48 h-24 rounded-lg overflow-hidden">
                       <img
                         src="/arena-ui/duels-vs-cores.jpg"

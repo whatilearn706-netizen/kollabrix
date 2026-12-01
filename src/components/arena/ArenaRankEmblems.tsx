@@ -318,7 +318,7 @@ export function DailyCodePuzzleStage({
   const solvedInline = selectedLine === puzzle.bugLine;
 
   return (
-    <div className="lg:col-span-5 rounded-xl bg-[#0B0F18] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] p-5 flex flex-col justify-between gap-3.5">
+    <div className="lg:col-span-5 rounded-xl bg-[#0B0F18] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] p-5 min-[1400px]:p-6 flex flex-col justify-between gap-3.5 min-[1400px]:gap-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <Crosshair className="w-4 h-4 text-[#38BDF8] shrink-0" />
@@ -337,7 +337,7 @@ export function DailyCodePuzzleStage({
       </div>
 
       {/* VS Code / Obsidian Micro-Stage */}
-      <div className="rounded-lg bg-[#070A10] border border-white/[0.08] overflow-hidden">
+      <div className="flex-1 flex flex-col justify-between rounded-lg bg-[#070A10] border border-white/[0.08] overflow-hidden">
         <div className="px-3.5 py-2 border-b border-white/[0.06] bg-[#090D16] flex items-center justify-between font-mono text-[11px]">
           <span className="text-slate-300 font-semibold">{puzzle.file}</span>
           <span className="text-[10px] text-slate-500">
