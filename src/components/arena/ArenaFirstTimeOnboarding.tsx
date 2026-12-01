@@ -98,7 +98,7 @@ export function ArenaFirstTimeOnboarding({
     }
   }, [initialUsername]);
 
-  // Live username availability check on Step 2
+  // Live username availability check on Step 2 (for both logged-in users and guests)
   useEffect(() => {
     if (step !== 'username') return;
     const trimmed = username.trim();
@@ -110,32 +110,26 @@ export function ArenaFirstTimeOnboarding({
 
     const clean = sanitizeCallsign(trimmed);
     setErrorMsg('');
-
-    if (!userId) {
-      setAvailability('available');
-      return;
-    }
-
     setAvailability('checking');
+    const qs = new URLSearchParams({ callsign: clean });
+    if (userId) qs.set('userId', userId);
+
     const timer = setTimeout(() => {
-      fetch(
-        `/api/arena/identity?callsign=${encodeURIComponent(clean)}&userId=${encodeURIComponent(userId)}`,
-        { cache: 'no-store' }
-      )
+      fetch(`/api/arena/identity?${qs.toString()}`, { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
           if (d?.available === false) {
             setAvailability('taken');
-            setErrorMsg('That username is already claimed');
+            setErrorMsg(d?.error || 'That username is already claimed');
           } else {
             setAvailability('available');
             setErrorMsg('');
           }
         })
         .catch(() => {
-          setAvailability('available');
+          setAvailability('idle');
         });
-    }, 280);
+    }, 260);
 
     return () => clearTimeout(timer);
   }, [username, step, userId]);
@@ -147,13 +141,28 @@ export function ArenaFirstTimeOnboarding({
       setErrorMsg('Please enter at least 3 characters');
       return;
     }
-    if (availability === 'taken') {
-      setErrorMsg('Please choose an available username');
+    if (availability === 'taken' || availability === 'checking') {
+      setErrorMsg(availability === 'taken' ? 'Please choose an available username' : 'Checking username...');
       return;
     }
 
     setSaving(true);
     const clean = sanitizeCallsign(trimmed);
+    try {
+      const qs = new URLSearchParams({ callsign: clean });
+      if (userId) qs.set('userId', userId);
+      const checkRes = await fetch(`/api/arena/identity?${qs.toString()}`, { cache: 'no-store' });
+      if (checkRes.ok) {
+        const checkData = await checkRes.json();
+        if (checkData?.available === false) {
+          setSaving(false);
+          setAvailability('taken');
+          setErrorMsg(checkData?.error || 'That username is already claimed');
+          return;
+        }
+      }
+    } catch {}
+
     const res = await onSaveIdentity(clean, selectedAvatarId, customAvatarUrl);
     setSaving(false);
 
@@ -321,7 +330,8 @@ export function ArenaFirstTimeOnboarding({
   }
 
   if (step === 'username') {
-    const canContinue = username.trim().length >= 3 && availability !== 'taken' && !saving;
+    const canContinue =
+      username.trim().length >= 3 && availability === 'available' && !saving;
     return (
       <div className="min-h-screen w-full bg-[#060A13] text-slate-100 flex flex-col px-5 sm:px-10 py-6">
         {/* Top Row: Back Arrow + Centered Kollabrix Logo (No Email Badge) */}

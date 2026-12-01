@@ -305,7 +305,7 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
         {showProfileView ? (
           <ArenaProfileView
             playerName={ownName}
-            binaryUid={engine.binaryUid || '110001'}
+            binaryUid={engine.binaryUid}
             userId={engine.userId}
             selectedAvatarId={engine.selectedAvatarId}
             customAvatarUrl={engine.customAvatarUrl}
@@ -355,9 +355,11 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
                     <span className="text-sm font-bold text-white group-hover:text-[#38BDF8] transition-colors">
                       {ownName}
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-[#141C2E] border border-white/10 text-[10px] font-semibold text-slate-300">
-                      ID: {engine.binaryUid || '110001'}
-                    </span>
+                    {engine.binaryUid && (
+                      <span className="px-2 py-0.5 rounded bg-[#141C2E] border border-white/10 text-[10px] font-semibold text-slate-300">
+                        ID: {engine.binaryUid}
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-300 mt-0.5">
                     <Crown className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />

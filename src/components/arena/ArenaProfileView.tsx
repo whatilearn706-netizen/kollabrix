@@ -103,7 +103,7 @@ export function ArenaProfileView({
     } catch {}
   }, [statusStorageKey]);
 
-  // Live username availability check while editing
+  // Live username availability check while editing (for both logged-in users and guests)
   useEffect(() => {
     if (!isEditing) return;
     const trimmed = draftName.trim();
@@ -117,29 +117,25 @@ export function ArenaProfileView({
       setSaveError('');
       return;
     }
-    if (!userId) {
-      setAvailability('available');
-      return;
-    }
 
     setAvailability('checking');
+    const qs = new URLSearchParams({ callsign: clean });
+    if (userId) qs.set('userId', userId);
+
     const timer = setTimeout(() => {
-      fetch(
-        `/api/arena/identity?callsign=${encodeURIComponent(clean)}&userId=${encodeURIComponent(userId)}`,
-        { cache: 'no-store' }
-      )
+      fetch(`/api/arena/identity?${qs.toString()}`, { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
           if (d?.available === false) {
             setAvailability('taken');
-            setSaveError('That username is already taken');
+            setSaveError(d?.error || 'That username is already taken');
           } else {
             setAvailability('available');
             setSaveError('');
           }
         })
-        .catch(() => setAvailability('available'));
-    }, 280);
+        .catch(() => setAvailability('idle'));
+    }, 260);
 
     return () => clearTimeout(timer);
   }, [draftName, isEditing, playerName, userId]);

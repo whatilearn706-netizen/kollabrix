@@ -117,10 +117,93 @@ async function resolveAuthenticatedUserId(request: NextRequest, claimedUserId?: 
   return null;
 }
 
+async function checkCallsignAvailability(
+  rawCallsign: string,
+  userId?: string | null
+): Promise<{ available: boolean; error?: string }> {
+  const trimmed = rawCallsign.trim();
+  if (trimmed.length < 3 || trimmed.length > 25) {
+    return { available: false, error: 'Username must be between 3 and 25 characters.' };
+  }
+  if (!/^[a-zA-Z0-9_.-]+$/.test(trimmed)) {
+    return {
+      available: false,
+      error: 'Only letters, numbers, underscores, hyphens and dots allowed.',
+    };
+  }
+
+  const lower = trimmed.toLowerCase();
+  if (RESERVED_CALLSIGNS.has(lower)) {
+    return { available: false, error: 'This name is reserved by system administration.' };
+  }
+
+  const currentUid = !isGuestUserId(userId) ? userId!.trim() : '';
+
+  // 1. Check uniqueness across claimed Arena identities
+  const allIdentities = await getMasterControlSubkey<Record<string, StoredArenaIdentity>>(
+    'arena_user_identities',
+    {},
+    true
+  );
+
+  const conflictingOwner = Object.entries(allIdentities).find(
+    ([ownerId, entry]) =>
+      ownerId !== currentUid && entry?.callsign && entry.callsign.toLowerCase() === lower
+  );
+
+  if (conflictingOwner) {
+    return {
+      available: false,
+      error: 'This username is already taken by another user.',
+    };
+  }
+
+  // 2. Check uniqueness across Kollabrix profiles table
+  if (isSupabaseConfigured()) {
+    const supabase = getAdminClient();
+    let userQuery = supabase.from('profiles').select('user_id').ilike('username', trimmed).limit(1);
+    if (currentUid) userQuery = userQuery.neq('user_id', currentUid);
+    const { data: conflictUser } = await userQuery.maybeSingle();
+
+    if (conflictUser) {
+      return {
+        available: false,
+        error: 'This username is already taken by another user.',
+      };
+    }
+
+    let displayQuery = supabase
+      .from('profiles')
+      .select('user_id')
+      .ilike('display_name', trimmed)
+      .limit(1);
+    if (currentUid) displayQuery = displayQuery.neq('user_id', currentUid);
+    const { data: conflictDisplay } = await displayQuery.maybeSingle();
+
+    if (conflictDisplay) {
+      return {
+        available: false,
+        error: 'This username is already taken by another user.',
+      };
+    }
+  }
+
+  return { available: true };
+}
+
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get('userId')?.trim();
+    const callsign = searchParams.get('callsign')?.trim();
+
+    if (callsign !== undefined && callsign !== '') {
+      const check = await checkCallsignAvailability(callsign, userId);
+      return NextResponse.json(
+        { success: true, available: check.available, error: check.error || null },
+        { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0' } }
+      );
+    }
 
     if (isGuestUserId(userId)) {
       return NextResponse.json({ success: true, identity: null, binaryUid: '', guest: true });
@@ -176,92 +259,25 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (rawCallsign.length < 3 || rawCallsign.length > 25) {
+    const check = await checkCallsignAvailability(rawCallsign, userId);
+    if (!check.available) {
+      const isFormatErr =
+        check.error?.includes('between 3 and 25') || check.error?.includes('Only letters');
       return NextResponse.json(
-        { success: false, error: 'Callsign must be between 3 and 25 characters.' },
-        { status: 400 }
+        {
+          success: false,
+          code: isFormatErr ? 'INVALID_CALLSIGN' : 'CALLSIGN_TAKEN',
+          error: check.error || 'This name is already taken by another user.',
+        },
+        { status: isFormatErr ? 400 : 409 }
       );
     }
 
-    if (!/^[a-zA-Z0-9_.-]+$/.test(rawCallsign)) {
-      return NextResponse.json(
-        { success: false, error: 'Only letters, numbers, underscores, hyphens and dots allowed.' },
-        { status: 400 }
-      );
-    }
-
-    const lower = rawCallsign.toLowerCase();
-    if (RESERVED_CALLSIGNS.has(lower)) {
-      return NextResponse.json(
-        { success: false, code: 'CALLSIGN_TAKEN', error: 'This name is reserved by system administration.' },
-        { status: 409 }
-      );
-    }
-
-    // 1. Check uniqueness across claimed Arena identities
     const allIdentities = await getMasterControlSubkey<Record<string, StoredArenaIdentity>>(
       'arena_user_identities',
       {},
       true
     );
-
-    const conflictingOwner = Object.entries(allIdentities).find(
-      ([ownerId, entry]) =>
-        ownerId !== userId && entry?.callsign && entry.callsign.toLowerCase() === lower
-    );
-
-    if (conflictingOwner) {
-      return NextResponse.json(
-        {
-          success: false,
-          code: 'CALLSIGN_TAKEN',
-          error: 'This name is already taken by another user. Only one user can hold each Arena name.',
-        },
-        { status: 409 }
-      );
-    }
-
-    // 2. Check uniqueness across Kollabrix profiles table
-    if (isSupabaseConfigured()) {
-      const supabase = getAdminClient();
-      const { data: conflictUser } = await supabase
-        .from('profiles')
-        .select('user_id')
-        .ilike('username', rawCallsign)
-        .neq('user_id', userId)
-        .limit(1)
-        .maybeSingle();
-
-      if (conflictUser) {
-        return NextResponse.json(
-          {
-            success: false,
-            code: 'CALLSIGN_TAKEN',
-            error: 'This name is already taken by another user. Only one user can hold each Arena name.',
-          },
-          { status: 409 }
-        );
-      }
-
-      const { data: conflictDisplay } = await supabase
-        .from('profiles')
-        .select('user_id')
-        .ilike('display_name', rawCallsign)
-        .neq('user_id', userId)
-        .limit(1)
-        .maybeSingle();
-
-      if (conflictDisplay) {
-        return NextResponse.json(
-          {
-            success: false,
-            code: 'CALLSIGN_TAKEN',
-            error: 'This name is already taken by another user. Only one user can hold each Arena name.',
-          },
-          { status: 409 }
-        );
-      }
-    }
 
     const existingBinaryUid =
       allIdentities[userId]?.binaryUid || (await ensureBinaryUidForUser(userId));
