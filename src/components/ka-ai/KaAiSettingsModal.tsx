@@ -295,7 +295,11 @@ export function KaAiSettingsModal({
                     onClose();
                     onOpenUpgrade();
                   }}
-                  className="px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-500 hover:bg-rose-600 text-white inline-flex items-center gap-1 cursor-pointer transition-colors"
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-all ${
+                    isLight
+                      ? 'bg-gradient-to-r from-zinc-800 to-zinc-950 hover:opacity-95 text-white border border-zinc-700/60 shadow-xs'
+                      : 'bg-gradient-to-r from-zinc-200 via-zinc-100 to-zinc-300 hover:brightness-95 text-zinc-950 border border-white/40 shadow-xs'
+                  }`}
                 >
                   <Sparkles className="w-3 h-3" />
                   <span>Upgrade</span>

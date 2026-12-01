@@ -29,7 +29,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { KaBrandEmblem } from '@/components/brands/KaBrandSuite';
+import { KaiBrandEmblem } from '@/components/ka-ai/KaiBrandLogo';
 import { useAuth } from '@/components/auth/AuthProvider';
 import type { EverydayMode } from '@/app/api/kai-ai/chat/route';
 import type { KaiPlanId } from '@/lib/kai-ai/supabaseAdmin';
@@ -828,7 +828,7 @@ export default function KaiAiPage() {
                 sendMessage();
               }
             }}
-            placeholder={imageMode ? 'Describe the image to create...' : 'Ask KΛI AI'}
+            placeholder={imageMode ? 'Describe the image to create...' : 'Ask KΛI'}
             className={`flex-1 bg-transparent py-2 text-[15.5px] focus:outline-none resize-none max-h-36 leading-relaxed ${
               isLight ? 'text-zinc-900 placeholder:text-zinc-500' : 'text-zinc-100 placeholder:text-zinc-400'
             }`}
@@ -924,7 +924,7 @@ export default function KaiAiPage() {
         }`}
       >
         <div className="inline-flex items-center gap-2.5">
-          <span className="text-[28px] font-semibold tracking-tight">KΛI AI</span>
+          <span className="text-[28px] font-semibold tracking-tight">KΛI</span>
           <span
             aria-hidden="true"
             className={`inline-block w-5 h-5 rounded-full animate-pulse ${
@@ -1050,15 +1050,25 @@ export default function KaiAiPage() {
               </span>
             </button>
 
-            <Link href="/ka-ai" className="inline-flex items-center px-1">
-              <span className="font-semibold text-[15px] tracking-tight">KΛI AI</span>
+            <Link
+              href="/ka-ai"
+              className={`${sidebarOpen ? 'md:hidden' : ''} inline-flex items-center gap-2 px-1`}
+            >
+              <span className={`inline-flex items-center justify-center rounded-xl px-1.5 py-1 ${isLight ? 'bg-zinc-900' : 'bg-white/[0.06] border border-white/10'}`}>
+                <KaiBrandEmblem size="sm" />
+              </span>
+              <span className="font-semibold text-[15px] tracking-tight">KΛI</span>
             </Link>
 
             {activePlan === 'free' ? (
               <button
                 type="button"
                 onClick={() => setQuotaModalOpen(true)}
-                className="px-2.5 py-1 rounded-full text-[11.5px] font-semibold bg-rose-500 hover:bg-rose-600 text-white shadow-xs inline-flex items-center gap-1 cursor-pointer transition-colors"
+                className={`px-3 py-1 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-all ${
+                  isLight
+                    ? 'bg-gradient-to-b from-zinc-800 to-zinc-950 hover:opacity-95 text-white border border-zinc-700/60 shadow-xs'
+                    : 'bg-gradient-to-b from-zinc-200 via-zinc-100 to-zinc-300 hover:brightness-95 text-zinc-950 border border-white/50 shadow-xs'
+                }`}
               >
                 <Sparkles className="w-3 h-3" />
                 <span>Upgrade</span>
@@ -1067,7 +1077,11 @@ export default function KaiAiPage() {
               <button
                 type="button"
                 onClick={() => setQuotaModalOpen(true)}
-                className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-500 border border-sky-500/30 uppercase tracking-wide cursor-pointer"
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wide cursor-pointer border ${
+                  isLight
+                    ? 'bg-zinc-100 text-zinc-900 border-zinc-300'
+                    : 'bg-white/[0.08] text-zinc-100 border-white/20'
+                }`}
               >
                 {activePlan}
               </button>
@@ -1263,11 +1277,11 @@ export default function KaiAiPage() {
                     ) : (
                       <div className="w-full flex items-start gap-3">
                         <div
-                          className={`w-7 h-7 rounded-full border flex items-center justify-center shrink-0 mt-0.5 ${
-                            isLight ? 'bg-zinc-900 border-zinc-900' : 'bg-zinc-900 border-white/10'
+                          className={`w-7 h-7 rounded-full border flex items-center justify-center shrink-0 mt-0.5 overflow-hidden px-0.5 ${
+                            isLight ? 'bg-zinc-900 border-zinc-900' : 'bg-zinc-900 border-white/15'
                           }`}
                         >
-                          <KaBrandEmblem size="sm" />
+                          <KaiBrandEmblem size="sm" className="w-6 h-3.5" />
                         </div>
 
                         <div className="flex-1 min-w-0 space-y-2.5">
@@ -1275,7 +1289,7 @@ export default function KaiAiPage() {
                             <div className="space-y-2">
                               <img
                                 src={msg.imageDataUrl}
-                                alt="Generated by KAI AI"
+                                alt="Generated by KΛI"
                                 className={`max-w-full sm:max-w-[380px] rounded-2xl border ${
                                   isLight ? 'border-zinc-200' : 'border-white/10'
                                 }`}
@@ -1301,8 +1315,8 @@ export default function KaiAiPage() {
                             <div
                               className={`rounded-2xl border p-4 space-y-3 ${
                                 isLight
-                                  ? 'bg-rose-50/70 border-rose-200 text-zinc-800'
-                                  : 'bg-rose-500/10 border-rose-500/25 text-zinc-200'
+                                  ? 'bg-zinc-50 border-zinc-200 text-zinc-800'
+                                  : 'bg-white/[0.04] border-white/15 text-zinc-200'
                               }`}
                             >
                               <p className="text-[14.5px] leading-relaxed font-medium">
@@ -1312,13 +1326,17 @@ export default function KaiAiPage() {
                                 <button
                                   type="button"
                                   onClick={() => setQuotaModalOpen(true)}
-                                  className="px-4 py-2 rounded-full text-[13px] font-semibold bg-rose-500 hover:bg-rose-600 text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs"
+                                  className={`px-4 py-2 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all shadow-xs ${
+                                    isLight
+                                      ? 'bg-gradient-to-b from-zinc-800 to-zinc-950 hover:opacity-95 text-white border border-zinc-700/60'
+                                      : 'bg-gradient-to-b from-zinc-200 via-zinc-100 to-zinc-300 hover:brightness-95 text-zinc-950 border border-white/50'
+                                  }`}
                                 >
                                   <Sparkles className="w-3.5 h-3.5" />
                                   <span>Upgrade</span>
                                 </button>
                                 <a
-                                  href={`https://wa.me/?text=${encodeURIComponent('Try KΛI AI — fast answers in English, Hindi & Hinglish + bill/homework reader: https://www.kollabrix.in/kai-ai')}`}
+                                  href={`https://wa.me/?text=${encodeURIComponent('Try KΛI — fast answers in English, Hindi & Hinglish + bill/homework reader: https://www.kollabrix.in/kai-ai')}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className={`px-3.5 py-2 rounded-full text-[12.5px] font-medium border inline-flex items-center gap-1.5 transition-colors ${
@@ -1535,7 +1553,11 @@ export default function KaiAiPage() {
                       <button
                         type="button"
                         onClick={() => setQuotaModalOpen(true)}
-                        className="px-3.5 py-2 rounded-full text-xs font-semibold bg-rose-500 hover:bg-rose-600 text-white inline-flex items-center gap-1 cursor-pointer transition-colors"
+                        className={`px-3.5 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-all ${
+                          isLight
+                            ? 'bg-gradient-to-b from-zinc-800 to-zinc-950 hover:opacity-95 text-white border border-zinc-700/60'
+                            : 'bg-gradient-to-b from-zinc-200 via-zinc-100 to-zinc-300 hover:brightness-95 text-zinc-950 border border-white/50'
+                        }`}
                       >
                         <Sparkles className="w-3 h-3" />
                         <span>Upgrade</span>

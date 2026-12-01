@@ -19,7 +19,7 @@ import {
   SquarePen,
   Trash2,
 } from 'lucide-react';
-import { KaBrandEmblem } from '@/components/brands/KaBrandSuite';
+import { KaiBrandEmblem } from '@/components/ka-ai/KaiBrandLogo';
 import type { EverydayLang, EverydayMode } from '@/app/api/kai-ai/chat/route';
 
 export interface EverydayThread {
@@ -140,11 +140,11 @@ export function KaAiEverydaySidebar({
       >
         <div className="p-3.5 space-y-3">
           <div className="flex items-center justify-between px-1">
-            <Link href="/ka-ai" className="inline-flex items-center gap-2" title="KΛI AI Home">
-              <span className={`inline-flex items-center justify-center rounded-lg px-1.5 py-1 ${isLight ? 'bg-zinc-900' : ''}`}>
-                <KaBrandEmblem size="sm" />
+            <Link href="/ka-ai" className="inline-flex items-center gap-2.5" title="KΛI Home">
+              <span className={`inline-flex items-center justify-center rounded-xl px-2 py-1 ${isLight ? 'bg-zinc-900' : 'bg-white/[0.06] border border-white/10'}`}>
+                <KaiBrandEmblem size="sm" />
               </span>
-              <span className="text-[16px] font-semibold tracking-tight">KΛI AI</span>
+              <span className="text-[16px] font-semibold tracking-tight">KΛI</span>
             </Link>
             <div className="flex items-center gap-1">
               <button
@@ -326,8 +326,10 @@ export function KaAiEverydaySidebar({
               onNewChat();
               closeOnMobile();
             }}
-            className={`w-full px-4 py-2.5 rounded-full text-[14px] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-              isLight ? 'bg-zinc-900 hover:bg-zinc-800 text-white' : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white'
+            className={`w-full px-4 py-2.5 rounded-full text-[14px] font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer ${
+              isLight
+                ? 'bg-gradient-to-b from-zinc-800 to-zinc-950 hover:opacity-95 text-white border border-zinc-700/60 shadow-xs'
+                : 'bg-gradient-to-b from-zinc-200 via-zinc-300 to-zinc-400 hover:brightness-95 text-zinc-950 border border-white/40 shadow-sm'
             }`}
           >
             <SquarePen className="w-4 h-4" />
@@ -390,7 +392,7 @@ export function KaAiEverydaySidebar({
               <ArrowLeft className="w-3 h-3" />
               <span>Back to Overview</span>
             </Link>
-            <span className={`text-[11px] ${isLight ? 'text-zinc-400' : 'text-zinc-500'}`}>KΛI AI</span>
+            <span className={`text-[11px] font-medium ${isLight ? 'text-zinc-400' : 'text-zinc-500'}`}>KΛI</span>
           </div>
         </div>
       </aside>

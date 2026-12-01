@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Check, Loader2, Sparkles, X } from 'lucide-react';
+import { Check, Loader2, X } from 'lucide-react';
 import type { KaiPlanId } from '@/lib/kai-ai/supabaseAdmin';
+import { KaiBrandEmblem } from '@/components/ka-ai/KaiBrandLogo';
 
 interface KaAiQuotaModalProps {
   open: boolean;
@@ -15,18 +16,18 @@ interface KaAiQuotaModalProps {
 
 const GO_FEATURES = [
   { label: 'Core AI model & Bold answers', free: true, paid: true },
-  { label: 'Longer uninterrupted chats', free: false, paid: true },
-  { label: '30 photo, PDF & Office uploads/day', free: false, paid: true },
-  { label: '20 AI images every month', free: false, paid: true },
-  { label: 'Daily live search & longer memory', free: false, paid: true },
+  { label: 'More everyday messages', free: false, paid: true },
+  { label: 'More photo, PDF & Office uploads', free: false, paid: true },
+  { label: 'More image creation', free: false, paid: true },
+  { label: 'Longer personal memory', free: false, paid: true },
 ];
 
 const PRO_FEATURES = [
   { label: 'Core AI model & Bold answers', free: true, paid: true },
   { label: 'Stronger reasoning AI model', free: false, paid: true },
-  { label: '100 multi-file uploads/day', free: false, paid: true },
-  { label: '80 AI images + 200 searches/mo', free: false, paid: true },
-  { label: 'Expanded memory & priority speed', free: false, paid: true },
+  { label: 'Expanded multi-file uploads', free: false, paid: true },
+  { label: 'Pro image creation & live web search', free: false, paid: true },
+  { label: 'Maximum memory & priority speed', free: false, paid: true },
 ];
 
 function loadRazorpayCheckoutScript(): Promise<boolean> {
@@ -175,8 +176,12 @@ export function KaAiQuotaModal({
 
         {/* Centered Top Emblem & Heading */}
         <div className="text-center space-y-2 pt-1">
-          <div className="mx-auto w-11 h-11 rounded-2xl bg-sky-500/15 flex items-center justify-center text-sky-400">
-            <Sparkles className="w-5 h-5" />
+          <div
+            className={`mx-auto w-14 h-11 rounded-2xl flex items-center justify-center border ${
+              isLight ? 'bg-zinc-900 border-zinc-800' : 'bg-zinc-900 border-white/15'
+            }`}
+          >
+            <KaiBrandEmblem size="md" />
           </div>
           <h2 className="text-[24px] font-bold tracking-tight">
             {isPro ? 'Get KΛI Pro' : 'Get KΛI Go'}
