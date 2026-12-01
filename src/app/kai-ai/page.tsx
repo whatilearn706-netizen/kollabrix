@@ -1037,46 +1037,8 @@ export default function KaiAiPage() {
             : 'bg-[#1E1E22] border-white/[0.1] focus-within:border-white/25'
         }`}
       >
-        {(attachments.length > 0 || imageMode || listening || transcribing) && (
-          <div className="flex flex-wrap items-center gap-1.5 px-2.5 pt-1.5 pb-1">
-            {(listening || transcribing) && (
-              <div
-                className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium border ${
-                  isLight
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                    : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300 shadow-[0_0_16px_rgba(16,185,129,0.25)]'
-                }`}
-              >
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
-                </span>
-                <span>{transcribing ? 'Catching words...' : 'Listening — speak now'}</span>
-                {listening && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => toggleVoiceInput(voiceLang === 'en-IN' ? 'hi-IN' : 'en-IN')}
-                      title="Switch voice language"
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border cursor-pointer ${
-                        isLight
-                          ? 'bg-white border-emerald-300 text-emerald-800 hover:bg-emerald-100'
-                          : 'bg-white/10 border-emerald-400/30 text-emerald-200 hover:bg-white/20'
-                      }`}
-                    >
-                      {voiceLang === 'hi-IN' ? 'HI' : 'EN'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={stopVoiceInput}
-                      className="underline underline-offset-2 text-[11px] font-semibold cursor-pointer hover:opacity-80"
-                    >
-                      Done
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
+        {(attachments.length > 0 || imageMode) && (
+          <div className="flex flex-wrap gap-1.5 px-2.5 pt-1.5 pb-1">
             {imageMode && (
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${

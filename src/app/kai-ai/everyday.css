@@ -2,7 +2,10 @@
 .site-theme-dark [data-ka-chat-root="true"] *,
 [data-ka-chat-root="true"],
 [data-ka-chat-root="true"] * {
-  font-family: var(--ka-everyday-sans, var(--font-jakarta), var(--font-devanagari), ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif) !important;
+  font-family: var(--ka-everyday-sans, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", var(--font-inter-everyday), Roboto, var(--font-devanagari), sans-serif) !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
 .site-theme-dark [data-ka-chat-root="true"] pre,
@@ -22,9 +25,9 @@
 [data-ka-chat-root="true"] h2,
 [data-ka-chat-root="true"] h3,
 [data-ka-chat-root="true"] h4 {
-  font-family: var(--ka-everyday-sans, var(--font-jakarta), var(--font-devanagari), ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif) !important;
+  font-family: var(--ka-everyday-sans, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", var(--font-inter-everyday), Roboto, var(--font-devanagari), sans-serif) !important;
   font-weight: 600 !important;
-  letter-spacing: -0.02em !important;
+  letter-spacing: -0.015em !important;
 }
 
 .site-theme-dark [data-ka-chat-root="true"]:not([data-ka-light="true"]) h1,

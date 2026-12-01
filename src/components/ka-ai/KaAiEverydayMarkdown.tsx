@@ -118,7 +118,7 @@ function renderInline(text: string, isLight: boolean): React.ReactNode[] {
       return (
         <strong
           key={i}
-          className={isLight ? 'font-bold text-black tracking-[-0.01em]' : 'font-bold text-white'}
+          className={isLight ? 'font-semibold text-zinc-950' : 'font-semibold text-white'}
         >
           {tok.slice(2, -2)}
         </strong>
@@ -195,22 +195,16 @@ function renderLinesWithTables(text: string, isLight: boolean) {
         i++;
       }
       nodes.push(
-        <div
-          key={`tbl-${i}`}
-          className={`my-2.5 overflow-x-auto rounded-xl border ${
-            isLight ? 'border-slate-200' : 'border-white/10'
-          }`}
-        >
-          <table className="w-full text-left text-xs border-collapse">
+        <div key={`tbl-${i}`} className="my-3 overflow-x-auto">
+          <table className="w-full text-left text-[14.5px] leading-relaxed border-collapse">
             <thead>
-              <tr className={isLight ? 'bg-slate-100 text-slate-900' : 'bg-white/[0.06] text-white'}>
+              <tr
+                className={`border-b ${
+                  isLight ? 'border-zinc-200 text-zinc-950' : 'border-white/15 text-white'
+                }`}
+              >
                 {headers.map((h, hIdx) => (
-                  <th
-                    key={hIdx}
-                    className={`px-3 py-2 font-bold border-b ${
-                      isLight ? 'border-slate-200' : 'border-white/10'
-                    }`}
-                  >
+                  <th key={hIdx} className="py-2 pr-4 pl-0 font-semibold">
                     {renderInline(h, isLight)}
                   </th>
                 ))}
@@ -220,10 +214,10 @@ function renderLinesWithTables(text: string, isLight: boolean) {
               {rows.map((row, rIdx) => (
                 <tr
                   key={rIdx}
-                  className={isLight ? 'border-b border-slate-100' : 'border-b border-white/[0.06]'}
+                  className={isLight ? 'border-b border-zinc-100' : 'border-b border-white/[0.08]'}
                 >
                   {row.map((cell, cIdx) => (
-                    <td key={cIdx} className="px-3 py-2">
+                    <td key={cIdx} className="py-2.5 pr-4 pl-0 align-top">
                       {renderInline(cell, isLight)}
                     </td>
                   ))}
@@ -313,8 +307,8 @@ export function KaAiEverydayMarkdown({
   const parts = content.split(/(```[\w+-]*\n[\s\S]*?```)/g);
   return (
     <div
-      className={`text-[15.5px] leading-[1.7] space-y-1.5 ${
-        isLight ? 'text-zinc-600' : 'text-zinc-300'
+      className={`text-[15.5px] leading-[1.72] tracking-[-0.004em] space-y-2.5 ${
+        isLight ? 'text-[#1F2328]' : 'text-[#ECECEC]'
       }`}
     >
       {parts.map((part, idx) => {
@@ -325,7 +319,7 @@ export function KaAiEverydayMarkdown({
           return <CopyableBlock key={idx} lang={lang} code={code} isLight={isLight} />;
         }
         return (
-          <div key={idx} className="space-y-1">
+          <div key={idx} className="space-y-2">
             {renderLinesWithTables(part, isLight)}
           </div>
         );
