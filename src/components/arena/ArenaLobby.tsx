@@ -47,10 +47,10 @@ const MODE_CARDS: Array<{
 }> = [
   {
     id: 'blitz',
-    title: 'CODE STRIKE',
-    subtitle: '100 HP Laser Duel · Pass tests to fire bolts',
+    title: '1V1 CODE DUEL',
+    subtitle: 'Head-to-Head 1v1 Coding · Fastest AC wins',
     tag: '1v1 RANKED',
-    cta: 'Play Code Strike',
+    cta: 'Play 1v1 Duel',
     accent: 'from-cyan-500/20 via-slate-900 to-[#0b0e14] border-cyan-400/25',
     codeSnippet: [
       'def strike(nums, target):',
@@ -118,7 +118,7 @@ const LANG_OPTIONS = [
 export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
   const [activeModal, setActiveModal] = useState<WarRoomModalType>(null);
   const [showIdentityModal, setShowIdentityModal] = useState(false);
-  const [showCodeStrikeBoard, setShowCodeStrikeBoard] = useState(false);
+  const [activeBoardMode, setActiveBoardMode] = useState<CombatModeId | null>(null);
   const [invitedFriend, setInvitedFriend] = useState<InvitedFriendStage | null>(null);
   const [mounted, setMounted] = useState(false);
 
@@ -134,20 +134,17 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
 
   const launchMode = (modeId: CombatModeId) => {
     engine.setCombatMode(modeId);
-    if (modeId === 'blitz') {
-      setShowCodeStrikeBoard(true);
+    if (engine.teamSize === '1v1' || modeId === 'blitz' || modeId === 'bug_hunt' || modeId === 'web_clash') {
+      setActiveBoardMode(modeId);
       return;
     }
-    if (engine.teamSize === '1v1') {
-      engine.launchInstantMatch(false);
-    } else {
-      engine.createCustomRoom();
-    }
+    engine.createCustomRoom();
   };
 
-  if (showCodeStrikeBoard) {
+  if (activeBoardMode) {
     return (
       <CodeStrikeInteractiveBoard
+        combatMode={activeBoardMode}
         playerName={ownName}
         avatarUrl={avatarUrl}
         elo={engine.stats.elo}
@@ -161,7 +158,7 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
         onChangeTime={(secs) => engine.setTimeLimit(secs)}
         onChangeDifficulty={(diff) => engine.selectDifficulty(diff)}
         onChangeLanguage={(lang) => engine.selectStackLanguage(lang)}
-        onBack={() => setShowCodeStrikeBoard(false)}
+        onBack={() => setActiveBoardMode(null)}
         onLaunchLiveDuel={() => engine.launchInstantMatch(false, true)}
         onCancelSearch={() => engine.cancelInlineMatchmaking()}
       />
@@ -343,7 +340,7 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
                 {/* Primary CTA: Tactile Glowing Start Duel */}
                 <button
                   type="button"
-                  onClick={() => engine.launchInstantMatch(false)}
+                  onClick={() => launchMode(engine.combatMode || 'blitz')}
                   style={{ fontFamily: 'var(--font-arena-display), sans-serif' }}
                   className="w-full py-3.5 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-500 hover:from-emerald-300 hover:to-emerald-400 text-slate-950 text-lg font-extrabold tracking-tight transition-all cursor-pointer shadow-[0_4px_0_#047857,0_10px_28px_rgba(16,185,129,0.42)] active:translate-y-[2px] active:shadow-[0_2px_0_#047857]"
                 >
@@ -355,7 +352,7 @@ export function ArenaLobby({ engine, onOpenJoinModal }: ArenaLobbyProps) {
               <div className="space-y-2 pt-1">
                 <button
                   type="button"
-                  onClick={() => engine.launchInstantMatch(false)}
+                  onClick={() => launchMode(engine.combatMode || 'blitz')}
                   className="w-full py-3 px-3 rounded-xl bg-[#151922] hover:bg-[#1b202b] border border-white/10 text-sm font-bold text-zinc-100 flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <Swords className="w-4 h-4 text-cyan-400" />

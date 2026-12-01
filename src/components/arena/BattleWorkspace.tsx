@@ -27,7 +27,6 @@ import { EditorHintItem, getEditorHints } from './editorSnippets';
 import { useArenaEngine } from './useArenaEngine';
 import { useArenaCombat } from './useArenaCombat';
 import { useResizableSplit } from './useResizableSplit';
-import { ArenaBattle3DCanvas } from './ArenaBattle3DCanvas';
 import { SparkExplainErrorButton } from '@/components/spark/SparkExplainErrorButton';
 
 interface BattleWorkspaceProps {
@@ -803,67 +802,14 @@ export function BattleWorkspace({ engine }: BattleWorkspaceProps) {
           </div>
         </div>
 
-        {/* RIGHT PANE: Live 3D Arena Core (Blender PBR) + Protocol Objectives + Rival Monitor */}
+        {/* RIGHT PANE: Protocol Objectives + Rival Monitor */}
         <section
           style={{ '--pane-w': `${split.widths.rightPct}%` } as React.CSSProperties}
           className="w-full lg:w-[var(--pane-w)] shrink-0 min-h-[260px] lg:min-h-0 rounded-2xl bg-[#0A0E17] border border-white/10 flex flex-col overflow-hidden"
         >
           <div className="px-3.5 py-2 border-b border-white/10 text-[10px] font-mono font-black uppercase tracking-wider flex items-center justify-between">
-            <span className="text-fuchsia-300">KΛ ARENA · 3D COMBAT</span>
+            <span className="text-cyan-300">RIVAL MONITOR</span>
             <span className="text-slate-400">YOU {yourPct}% vs {rivalPct}%</span>
-          </div>
-
-          {/* Live Interactive 3D Code-to-Combat Viewport */}
-          <div className="relative border-b border-white/10 shrink-0">
-            <ArenaBattle3DCanvas
-              protocol={engine.gameProtocol}
-              combatMode={engine.combatMode}
-              yourPct={yourPct}
-              rivalPct={rivalPct}
-              yourHp={combat.yourHp}
-              rivalHp={combat.rivalHp}
-              beamBalance={combat.beamBalance}
-              stormRadiusPct={combat.stormRadiusPct}
-              firewallActive={combat.firewallActive}
-              empActive={combat.empActive}
-              freezeActive={combat.freezeActive}
-              burstSignal={combat.burstSignal}
-              koWinner={combat.koWinner}
-            />
-          </div>
-
-          {/* Combat Feed + Attack Spells (EMP / Freeze / Firewall) */}
-          <div className="px-3 py-2 border-b border-white/10 bg-[#060910] space-y-2">
-            <div className="flex items-center justify-between gap-2 text-[9.5px] font-mono">
-              <span className="text-cyan-300 truncate">{combat.combatLog}</span>
-              <span className="text-amber-300 font-black shrink-0">⚡ {combat.spellCharge}%</span>
-            </div>
-            <div className="grid grid-cols-3 gap-1.5">
-              <button
-                type="button"
-                disabled={combat.spellCharge < 35}
-                onClick={() => combat.castSpell('emp')}
-                className="px-1.5 py-1.5 rounded border border-amber-400/40 bg-amber-500/15 hover:bg-amber-500/25 disabled:opacity-35 font-mono text-[9px] font-black text-amber-200 cursor-pointer disabled:cursor-not-allowed"
-              >
-                ⚡ EMP (35)
-              </button>
-              <button
-                type="button"
-                disabled={combat.spellCharge < 35}
-                onClick={() => combat.castSpell('freeze')}
-                className="px-1.5 py-1.5 rounded border border-sky-400/40 bg-sky-500/15 hover:bg-sky-500/25 disabled:opacity-35 font-mono text-[9px] font-black text-sky-200 cursor-pointer disabled:cursor-not-allowed"
-              >
-                ❄️ FREEZE (35)
-              </button>
-              <button
-                type="button"
-                disabled={combat.spellCharge < 35 || combat.firewallActive}
-                onClick={() => combat.castSpell('firewall')}
-                className="px-1.5 py-1.5 rounded border border-emerald-400/40 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-35 font-mono text-[9px] font-black text-emerald-200 cursor-pointer disabled:cursor-not-allowed"
-              >
-                {combat.firewallActive ? '🛡️ ARMED' : '🛡️ SHIELD (35)'}
-              </button>
-            </div>
           </div>
 
           {/* Protocol Interactive HUD Strip */}

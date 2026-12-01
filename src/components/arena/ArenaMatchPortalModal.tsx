@@ -43,9 +43,9 @@ interface RadialModeItem {
 const RADIAL_MODES: RadialModeItem[] = [
   {
     id: 'blitz',
-    title: 'CODE STRIKE',
-    tag: '100 HP LASER DUEL',
-    subtitle: 'PASSED TESTS FIRE 3D PLASMA BOLTS (-30 HP) & CRIT BEAMS TO KO RIVAL',
+    title: '1V1 CODE DUEL',
+    tag: '1V1 HEAD-TO-HEAD',
+    subtitle: 'SOLVE CLEANER & FASTER THAN YOUR RIVAL IN REAL-TIME 1V1 CODING',
     cardBg: 'bg-gradient-to-br from-[#1C120B] via-[#120D0A] to-[#090B10]',
     borderClass: 'border border-amber-500/45 shadow-[0_24px_70px_rgba(234,88,12,0.22)]',
     arcAngle: -16,

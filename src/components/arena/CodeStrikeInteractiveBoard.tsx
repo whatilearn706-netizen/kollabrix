@@ -12,11 +12,12 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import type { BotProfile, StackLanguage } from './arenaTypes';
+import type { BotProfile, CombatModeId, StackLanguage } from './arenaTypes';
 
 type ArenaDifficulty = 'easy' | 'medium' | 'hard';
 
 interface CodeStrikeInteractiveBoardProps {
+  combatMode?: CombatModeId;
   playerName: string;
   avatarUrl: string;
   elo: number;
@@ -35,7 +36,25 @@ interface CodeStrikeInteractiveBoardProps {
   onCancelSearch: () => void;
 }
 
-const DEMO_PART_1 = `# ⚔️ CODE STRIKE // KΛ ARENA
+interface ModeDemoConfig {
+  title: string;
+  fileName: string;
+  boringToken: string;
+  duelToken: string;
+  part1: string;
+  errorTitle: string;
+  passBanner: string;
+  passCases: [string, string, string];
+  badgeClass: string;
+}
+
+const MODE_DEMO_CONFIG: Record<string, ModeDemoConfig> = {
+  blitz: {
+    title: '1V1 CODE DUEL',
+    fileName: 'duel_check.py',
+    boringToken: '"boring_leetcode"',
+    duelToken: '"1v1_code_duel"',
+    part1: `# ⚔️ 1V1 CODE DUEL // KΛ ARENA
 # 2:00 AM. Still grinding boring LeetCode alone?
 
 mode = "boring_leetcode"
@@ -43,11 +62,69 @@ mode = "boring_leetcode"
 def enter_arena(mode):
     if mode == "boring_leetcode":
         raise Exception("Zero adrenaline. Grinding alone is boring.")
-    return "3/3 Test Cases Passed — Enjoying with friends!"
+    return "3/3 Test Cases Passed — Enjoying 1v1 with friends!"
 
-print(enter_arena(mode))`;
+print(enter_arena(mode))`,
+    errorTitle: 'RuntimeError: ❌ BORING_LEETCODE_ERR — Zero adrenaline. Grinding alone is boring!',
+    passBanner: '✅ 3/3 TEST CASES PASSED — Welcome to 1v1 Code Duel!',
+    passCases: [
+      '  ✓ Case 1: Live 1v1 Sync ................... PASS (12ms)',
+      '  ✓ Case 2: Rival Pressure ................. PASS (18ms)',
+      '  ✓ Case 3: Enjoying With Friends .......... PASS (9ms)',
+    ],
+    badgeClass: 'bg-cyan-500/10 border-cyan-400/30 text-cyan-300',
+  },
+  bug_hunt: {
+    title: 'CYBER SABOTAGE',
+    fileName: 'sabotage_check.py',
+    boringToken: '"boring_solo"',
+    duelToken: '"cyber_sabotage"',
+    part1: `# 🛡️ CYBER SABOTAGE // KΛ ARENA
+# Tired of silent solo practice with zero stakes?
 
-const DEMO_PART_2 = DEMO_PART_1.replace('"boring_leetcode"', '"kollabrix_duel"');
+mode = "boring_solo"
+
+def deploy_sabotage(mode):
+    if mode == "boring_solo":
+        raise Exception("No rival to outsmart. Solo practice is flat.")
+    return "3/3 Test Cases Passed — Tactical Sabotage Live!"
+
+print(deploy_sabotage(mode))`,
+    errorTitle: 'RuntimeError: ❌ SOLO_PRACTICE_ERR — No rival to outsmart. Solo practice is flat!',
+    passBanner: '✅ 3/3 TEST CASES PASSED — Cyber Sabotage Ready!',
+    passCases: [
+      '  ✓ Case 1: Tactical Pressure .............. PASS (11ms)',
+      '  ✓ Case 2: Stealth Code Sync .............. PASS (16ms)',
+      '  ✓ Case 3: Live Rival Duel ................ PASS (8ms)',
+    ],
+    badgeClass: 'bg-rose-500/10 border-rose-400/30 text-rose-300',
+  },
+  web_clash: {
+    title: 'ENERGY CLASH',
+    fileName: 'clash_check.py',
+    boringToken: '"boring_solo"',
+    duelToken: '"energy_clash"',
+    part1: `# ⚡ ENERGY CLASH // KΛ ARENA
+# Why solve static sheets when you can race live?
+
+mode = "boring_solo"
+
+def ignite_clash(mode):
+    if mode == "boring_solo":
+        raise Exception("Static sheets have zero momentum.")
+    return "3/3 Test Cases Passed — Overdrive Core Charged!"
+
+print(ignite_clash(mode))`,
+    errorTitle: 'RuntimeError: ❌ STATIC_SHEET_ERR — Static sheets have zero momentum!',
+    passBanner: '✅ 3/3 TEST CASES PASSED — Energy Clash Ready!',
+    passCases: [
+      '  ✓ Case 1: Core Momentum .................. PASS (10ms)',
+      '  ✓ Case 2: Speed Multiplier ............... PASS (14ms)',
+      '  ✓ Case 3: Live Arena Clash ............... PASS (7ms)',
+    ],
+    badgeClass: 'bg-amber-500/10 border-amber-400/30 text-amber-300',
+  },
+};
 
 const CRYSTAL_META: Record<
   string,
@@ -106,6 +183,7 @@ type RunState = 'idle' | 'error' | 'passed';
  * - Right: Synced User + Time/Level/Language controls + Inline PY/J/C/JS crystal matchmaking
  */
 export function CodeStrikeInteractiveBoard({
+  combatMode = 'blitz',
   playerName,
   avatarUrl,
   elo,
@@ -123,40 +201,43 @@ export function CodeStrikeInteractiveBoard({
   onLaunchLiveDuel,
   onCancelSearch,
 }: CodeStrikeInteractiveBoardProps) {
+  const modeMeta = MODE_DEMO_CONFIG[combatMode] || MODE_DEMO_CONFIG.blitz;
+  const part1 = modeMeta.part1;
+  const part2 = part1.replace(modeMeta.boringToken, modeMeta.duelToken);
+
   const [code, setCode] = useState('');
   const [autoPlaying, setAutoPlaying] = useState(true);
   const [demoCycle, setDemoCycle] = useState(0);
   const [runState, setRunState] = useState<RunState>('idle');
   const [outputLines, setOutputLines] = useState<string[]>([
-    '$ python3 strike_check.py',
+    `$ python3 ${modeMeta.fileName}`,
     'Typing live demo...',
   ]);
 
   const executeCode = (src: string) => {
     const normalized = src.replace(/\s+/g, ' ');
-    const hasBoring = /mode\s*=\s*["']boring_leetcode["']/.test(normalized);
+    const boringRegex = new RegExp(`mode\\s*=\\s*["']${modeMeta.boringToken.slice(1, -1)}["']`);
+    const hasBoring = boringRegex.test(normalized);
     const hasDuel = /mode\s*=\s*["'][^"']+["']/.test(normalized) && !hasBoring;
 
     if (hasBoring || !hasDuel) {
       setRunState('error');
       setOutputLines([
-        '$ python3 strike_check.py',
+        `$ python3 ${modeMeta.fileName}`,
         'Traceback (most recent call last):',
-        '  File "strike_check.py", line 11, in <module>',
-        '    print(enter_arena(mode))',
-        'RuntimeError: ❌ BORING_LEETCODE_ERR — Zero adrenaline. Grinding alone is boring!',
+        `  File "${modeMeta.fileName}", line 11, in <module>`,
+        '    print(mode_check)',
+        modeMeta.errorTitle,
       ]);
       return;
     }
 
     setRunState('passed');
     setOutputLines([
-      '$ python3 strike_check.py',
+      `$ python3 ${modeMeta.fileName}`,
       '⚡ Compiling & running 3 live test cases...',
-      '  ✓ Case 1: Squad Sync ..................... PASS (12ms)',
-      '  ✓ Case 2: Rival Pressure ................. PASS (18ms)',
-      '  ✓ Case 3: Enjoying With Friends .......... PASS (9ms)',
-      '✅ 3/3 TEST CASES PASSED — Welcome to KΛ ARENA!',
+      ...modeMeta.passCases,
+      modeMeta.passBanner,
     ]);
   };
 
@@ -174,34 +255,34 @@ export function CodeStrikeInteractiveBoard({
 
     (async () => {
       setRunState('idle');
-      setOutputLines(['$ python3 strike_check.py', 'Writing code...']);
+      setOutputLines([`$ python3 ${modeMeta.fileName}`, 'Writing code...']);
       setCode('');
 
-      // 1. Type "boring_leetcode" version fast & smoothly
-      for (let i = 4; i <= DEMO_PART_1.length; i += 4) {
+      // 1. Type boring solo version fast & smoothly
+      for (let i = 4; i <= part1.length; i += 4) {
         if (cancelled) return;
-        setCode(DEMO_PART_1.slice(0, i));
+        setCode(part1.slice(0, i));
         await sleep(16);
       }
       if (cancelled) return;
-      setCode(DEMO_PART_1);
+      setCode(part1);
       await sleep(350);
       if (cancelled) return;
 
       // 2. Auto-Run -> Show relatable error
-      executeCode(DEMO_PART_1);
+      executeCode(part1);
       await sleep(1500);
       if (cancelled) return;
 
-      // 3. Auto-rewrite mode to "kollabrix_duel"
-      const idxStart = DEMO_PART_1.indexOf('"boring_leetcode"');
-      const prefix = DEMO_PART_1.slice(0, idxStart);
-      const suffix = DEMO_PART_1.slice(idxStart + '"boring_leetcode"'.length);
-      const targetWord = '"kollabrix_duel"';
+      // 3. Auto-rewrite mode to active Arena mode
+      const idxStart = part1.indexOf(modeMeta.boringToken);
+      const prefix = part1.slice(0, idxStart);
+      const suffix = part1.slice(idxStart + modeMeta.boringToken.length);
+      const targetWord = modeMeta.duelToken;
 
-      for (let len = '"boring_leetcode"'.length; len >= 1; len -= 2) {
+      for (let len = modeMeta.boringToken.length; len >= 1; len -= 2) {
         if (cancelled) return;
-        setCode(prefix + '"boring_leetcode"'.slice(0, len) + suffix);
+        setCode(prefix + modeMeta.boringToken.slice(0, len) + suffix);
         await sleep(28);
       }
       for (let len = 1; len <= targetWord.length; len += 2) {
@@ -210,12 +291,12 @@ export function CodeStrikeInteractiveBoard({
         await sleep(30);
       }
       if (cancelled) return;
-      setCode(DEMO_PART_2);
+      setCode(part2);
       await sleep(350);
       if (cancelled) return;
 
       // 4. Auto-Run -> Pass all 3/3 test cases!
-      executeCode(DEMO_PART_2);
+      executeCode(part2);
       await sleep(3600);
       if (cancelled) return;
 
@@ -226,7 +307,7 @@ export function CodeStrikeInteractiveBoard({
       cancelled = true;
       timers.forEach(clearTimeout);
     };
-  }, [autoPlaying, demoCycle]);
+  }, [autoPlaying, demoCycle, combatMode]);
 
   const crystal = CRYSTAL_META[algoLanguage] || CRYSTAL_META.python;
   const selectedMins = Math.round((timeLimit || 300) / 60);
@@ -248,8 +329,8 @@ export function CodeStrikeInteractiveBoard({
             <span>Back to Arena</span>
           </button>
 
-          <span className="px-3 py-1 rounded-md bg-cyan-500/10 border border-cyan-400/30 font-mono text-xs font-bold text-cyan-300">
-            {crystal.label.toUpperCase()} · LIVE SANDBOX
+          <span className={`px-3 py-1 rounded-md border font-mono text-xs font-bold ${modeMeta.badgeClass}`}>
+            {modeMeta.title} · {crystal.label.toUpperCase()}
           </span>
         </div>
 
@@ -269,7 +350,7 @@ export function CodeStrikeInteractiveBoard({
               <span className="w-2.5 h-2.5 rounded-full bg-rose-400/80" />
               <span className="w-2.5 h-2.5 rounded-full bg-amber-400/80" />
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-400/80" />
-              <span className="ml-2 font-mono text-xs text-zinc-300">strike_check.py</span>
+              <span className="ml-2 font-mono text-xs text-zinc-300">{modeMeta.fileName}</span>
               {autoPlaying && (
                 <span className="ml-2 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-bold text-emerald-300">
                   AUTO DEMO
@@ -439,7 +520,7 @@ export function CodeStrikeInteractiveBoard({
                     {playerName}
                   </h2>
                   <p className="text-xs font-semibold text-zinc-400">
-                    {elo} ELO · CODE STRIKE
+                    {elo} ELO · {modeMeta.title}
                   </p>
                 </div>
               </div>
