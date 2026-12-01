@@ -70,12 +70,10 @@ export const COLLEGIATE_BOT_PROFILES: BotProfile[] = [
   { name: 'Ananya_Deshmukh', college: 'VJTI Mumbai', branch: 'Information Tech', tag: 'VJTI MUMBAI', avatarIdx: 3, avatarEmoji: '✨', baseWpm: 60, elo: 1355 },
 ];
 
+export const KA_SIGNATURE_AVATAR = '/arena-ui/ka-signature-avatar.svg';
+
 export const PROVING_GROUNDS_AVATARS = [
-  { id: 'walker', name: 'Phantom', image: '/models/avatars/phantom-v2.png' },
-  { id: 'ronin', name: 'Eclipse', image: '/models/avatars/eclipse-v2.png' },
-  { id: 'sentinel', name: 'Vanguard', image: '/models/avatars/vanguard-v2.png' },
-  { id: 'coder', name: 'Cipher', image: '/models/avatars/cipher-v2.png' },
-  { id: 'architect', name: 'Pulse', image: '/models/avatars/pulse-v2.png' },
+  { id: 'walker', name: 'KΛ Sentinel', image: KA_SIGNATURE_AVATAR },
 ] as const;
 
 export const RANDOM_CALLSIGNS = [

@@ -433,10 +433,14 @@ export function CodeStrikeInteractiveBoard({
           <button
             type="button"
             onClick={onOpenIdentity}
-            title="Gamer Identity"
-            className="relative w-8 h-8 rounded-full bg-[#141D2F] border border-white/15 flex items-center justify-center text-xs font-extrabold text-white cursor-pointer hover:border-[#38BDF8]/60 transition-colors"
+            title="Open Arena Profile"
+            className="relative w-8 h-8 rounded-full bg-[#141D2F] border border-white/15 flex items-center justify-center cursor-pointer hover:border-[#38BDF8]/60 transition-colors"
           >
-            {initialLetter}
+            <img
+              src={avatarUrl}
+              alt={playerName}
+              className="w-full h-full rounded-full object-cover"
+            />
             <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#070B14]" />
           </button>
         </div>

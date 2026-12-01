@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <defs>
+    <!-- Studio Slate-Indigo Radial Backdrop (High contrast at both 32px and 160px) -->
+    <radialGradient id="ka-av-bg" cx="50%" cy="38%" r="68%">
+      <stop offset="0%" stop-color="#223456" />
+      <stop offset="58%" stop-color="#131E35" />
+      <stop offset="100%" stop-color="#0B1120" />
+    </radialGradient>
+
+    <!-- Subtle Electric-Cyan Rim Halo Behind Bust -->
+    <radialGradient id="ka-av-halo" cx="50%" cy="44%" r="42%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.32" />
+      <stop offset="65%" stop-color="#2563EB" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Sunlit Left Brushed-Platinum Armor -->
+    <linearGradient id="ka-metal-light" x1="76" y1="54" x2="132" y2="236" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="38%" stop-color="#CBD5E1" />
+      <stop offset="78%" stop-color="#64748B" />
+      <stop offset="100%" stop-color="#334155" />
+    </linearGradient>
+
+    <!-- Shadowed Right Brushed-Titanium Armor -->
+    <linearGradient id="ka-metal-dark" x1="128" y1="54" x2="192" y2="236" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#94A3B8" />
+      <stop offset="45%" stop-color="#475569" />
+      <stop offset="100%" stop-color="#1E293B" />
+    </linearGradient>
+
+    <!-- Shoulder Armor Gradient -->
+    <linearGradient id="ka-shoulder-l" x1="36" y1="184" x2="128" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#CBD5E1" />
+      <stop offset="55%" stop-color="#475569" />
+      <stop offset="100%" stop-color="#1E293B" />
+    </linearGradient>
+
+    <linearGradient id="ka-shoulder-r" x1="128" y1="184" x2="220" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#64748B" />
+      <stop offset="55%" stop-color="#334155" />
+      <stop offset="100%" stop-color="#0F172A" />
+    </linearGradient>
+
+    <!-- Recessed Dark Obsidian Visor -->
+    <linearGradient id="ka-visor" x1="84" y1="100" x2="172" y2="146" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#091122" />
+      <stop offset="50%" stop-color="#050914" />
+      <stop offset="100%" stop-color="#0F1D36" />
+    </linearGradient>
+
+    <!-- Luminous Cyan Code Emblem Glow -->
+    <linearGradient id="ka-cyan-glow" x1="96" y1="108" x2="160" y2="138" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#67E8F9" />
+      <stop offset="50%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#3B82F6" />
+    </linearGradient>
+
+    <filter id="ka-DropShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#030712" flood-opacity="0.55" />
+    </filter>
+
+    <filter id="ka-CyanBloom" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="3.2" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Studio Square Canvas -->
+  <rect width="256" height="256" fill="url(#ka-av-bg)" />
+  <circle cx="128" cy="116" r="106" fill="url(#ka-av-halo)" />
+
+  <!-- Subtle Arena Grid Horizon Lines -->
+  <path d="M0 214H256M0 236H256" stroke="#38BDF8" stroke-opacity="0.08" stroke-width="1" />
+
+  <!-- 3D Sculpted KΛ Cyber-Sentinel Bust -->
+  <g filter="url(#ka-DropShadow)">
+    <!-- Neck Core -->
+    <polygon points="104,166 152,166 160,198 96,198" fill="#0F172A" />
+    <polygon points="108,168 128,168 128,198 100,198" fill="#1E293B" />
+
+    <!-- Left Sculpted Shoulder Pauldron -->
+    <path
+      d="M128 190L92 184L34 210L22 256H128V190Z"
+      fill="url(#ka-shoulder-l)"
+    />
+    <!-- Right Sculpted Shoulder Pauldron -->
+    <path
+      d="M128 190L164 184L222 210L234 256H128V190Z"
+      fill="url(#ka-shoulder-r)"
+    />
+
+    <!-- Shoulder Bevel Trim & Center Chest Lambda Plate -->
+    <path d="M92 184L128 206L164 184" stroke="#E2E8F0" stroke-opacity="0.55" stroke-width="2.2" stroke-linejoin="round" />
+    <polygon points="128,204 108,256 148,256" fill="#0B1324" stroke="#38BDF8" stroke-opacity="0.4" stroke-width="1.5" />
+    <!-- Glowing Chest Core Node -->
+    <polygon points="128,212 135,224 128,236 121,224" fill="url(#ka-cyan-glow)" filter="url(#ka-CyanBloom)" />
+
+    <!-- Faceted Cyber-Helm Left Half (Light-facing) -->
+    <path
+      d="M128 48L84 68L72 112L82 156L108 178L128 182V48Z"
+      fill="url(#ka-metal-light)"
+    />
+    <!-- Faceted Cyber-Helm Right Half (Shadow-facing) -->
+    <path
+      d="M128 48L172 68L184 112L174 156L148 178L128 182V48Z"
+      fill="url(#ka-metal-dark)"
+    />
+
+    <!--Lower Jaw / Chin Facet Planes -->
+    <polygon points="82,156 128,166 128,182 108,178" fill="#94A3B8" />
+    <polygon points="174,156 128,166 128,182 148,178" fill="#334155" />
+
+    <!-- Recessed Dark Obsidian Visor -->
+    <polygon
+      points="80,104 128,96 176,104 168,142 128,148 88,142"
+      fill="url(#ka-visor)"
+      stroke="#64748B"
+      stroke-width="2"
+      stroke-linejoin="round"
+    />
+    <!-- Subtle Glass Specular Sheen on Visor -->
+    <polygon points="84,106 116,100 104,142 89,140" fill="#FFFFFF" fill-opacity="0.07" />
+
+    <!-- Iconic Luminous </> Code Emblem Inside Visor -->
+    <g filter="url(#ka-CyanBloom)">
+      <!-- Left '<' Chevron -->
+      <path
+        d="M113 114L102 123L113 132"
+        stroke="url(#ka-cyan-glow)"
+        stroke-width="4"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <!-- Center '/' Slash -->
+      <path
+        d="M132 111L124 135"
+        stroke="#E0F2FE"
+        stroke-width="3.6"
+        stroke-linecap="round"
+      />
+      <!-- Right '>' Chevron -->
+      <path
+        d="M143 114L154 123L143 132"
+        stroke="url(#ka-cyan-glow)"
+        stroke-width="4"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </g>
+
+    <!-- Signature KΛ Crown Crest Spark on Forehead -->
+    <polygon points="128,32 134,68 128,88 122,68" fill="#FFFFFF" filter="url(#ka-CyanBloom)" />
+    <polygon points="118,52 104,82 114,84 121,64" fill="#E2E8F0" />
+    <polygon points="138,52 152,82 142,84 135,64" fill="#94A3B8" />
+  </g>
+</svg>

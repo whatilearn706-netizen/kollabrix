@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Check, Dices, Loader2, Lock, Plus, Shield, Sparkles, Terminal, X } from 'lucide-react';
 import {
+  KA_SIGNATURE_AVATAR,
   PROVING_GROUNDS_AVATARS,
   RANDOM_CALLSIGNS,
   generateGuestCallsign,
@@ -10,15 +11,14 @@ import {
 } from './arenaTypes';
 
 export const MODEL_AVATAR_IMAGES: Record<string, string> = {
-  walker: '/models/avatars/phantom-v2.png',
-  ronin: '/models/avatars/eclipse-v2.png',
-  sentinel: '/models/avatars/vanguard-v2.png',
-  coder: '/models/avatars/cipher-v2.png',
-  architect: '/models/avatars/pulse-v2.png',
+  walker: KA_SIGNATURE_AVATAR,
+  ronin: KA_SIGNATURE_AVATAR,
+  sentinel: KA_SIGNATURE_AVATAR,
+  coder: KA_SIGNATURE_AVATAR,
+  architect: KA_SIGNATURE_AVATAR,
 };
 
 export function ModelAvatar({
-  avatarId,
   customUrl,
   alt = 'Fighter Avatar',
   className = 'w-full h-full object-cover',
@@ -29,10 +29,9 @@ export function ModelAvatar({
   className?: string;
 }) {
   const safeCustom = customUrl?.trim() || '';
-  const key = avatarId && MODEL_AVATAR_IMAGES[avatarId] ? avatarId : 'walker';
   return (
     <img
-      src={safeCustom || MODEL_AVATAR_IMAGES[key]}
+      src={safeCustom || KA_SIGNATURE_AVATAR}
       alt={alt}
       className={className}
       loading="eager"
@@ -45,7 +44,7 @@ export function ModelAvatar({
  * Center-crops and compresses an uploaded avatar file into a 256x256 JPEG data URL
  * so custom Battle Arena avatars persist cleanly across storage and reloads.
  */
-async function compressAvatarFile(file: File): Promise<string> {
+export async function compressAvatarFile(file: File): Promise<string> {
   const objectUrl = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {

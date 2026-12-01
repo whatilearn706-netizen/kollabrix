@@ -19,22 +19,21 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { useArenaEngine } from './useArenaEngine';
-import { ArenaIdentitySetupModal } from './ArenaIdentitySetupModal';
 import { ArenaFirstTimeOnboarding } from './ArenaFirstTimeOnboarding';
+import { ArenaProfileView } from './ArenaProfileView';
 import { ArenaWarRoomModals, type WarRoomModalType } from './ArenaWarRoomModals';
 import { CodeStrikeInteractiveBoard } from './CodeStrikeInteractiveBoard';
 import { type InvitedFriendStage } from './ArenaRightFriendsWing';
-import { PROVING_GROUNDS_AVATARS, type CombatModeId } from './arenaTypes';
+import { KA_SIGNATURE_AVATAR, type CombatModeId } from './arenaTypes';
 
 interface ArenaLobbyProps {
   engine: ReturnType<typeof useArenaEngine>;
   onOpenJoinModal?: () => void;
 }
 
-function getAvatarImageUrl(avatarId?: string, customUrl?: string): string {
-  if (customUrl) return customUrl;
-  const match = PROVING_GROUNDS_AVATARS.find((a) => a.id === avatarId);
-  return match?.image || PROVING_GROUNDS_AVATARS[0].image;
+function getAvatarImageUrl(_avatarId?: string, customUrl?: string): string {
+  if (customUrl && customUrl.trim()) return customUrl.trim();
+  return KA_SIGNATURE_AVATAR;
 }
 
 function formatRelativeDuelTime(isoDate: string): string {
@@ -65,7 +64,7 @@ function formatArenaLabel(arena?: string): string {
  */
 export function ArenaLobby({ engine }: ArenaLobbyProps) {
   const [activeModal, setActiveModal] = useState<WarRoomModalType>(null);
-  const [showIdentityModal, setShowIdentityModal] = useState(false);
+  const [showProfileView, setShowProfileView] = useState(false);
   const [activeBoardMode, setActiveBoardMode] = useState<CombatModeId | null>(null);
   const [invitedFriend, setInvitedFriend] = useState<InvitedFriendStage | null>(null);
   const [mounted, setMounted] = useState(false);
@@ -168,7 +167,7 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
         }}
         onOpenIdentity={() => {
           setActiveBoardMode(null);
-          setShowIdentityModal(true);
+          setShowProfileView(true);
         }}
       />
     );
@@ -193,17 +192,20 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
           <nav className="flex lg:flex-col gap-1 px-2 lg:px-0 py-1 overflow-x-auto w-full">
             <button
               type="button"
-              onClick={() => setActiveModal(null)}
+              onClick={() => {
+                setShowProfileView(false);
+                setActiveModal(null);
+              }}
               className={`relative flex items-center gap-3 px-4 lg:px-5 py-3 text-[13.5px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                activeModal === null
+                activeModal === null && !showProfileView
                   ? 'bg-gradient-to-r from-[#2563EB]/30 via-[#1D4ED8]/15 to-transparent text-white'
                   : 'text-slate-400 hover:text-white hover:bg-white/[0.03]'
               }`}
             >
-              {activeModal === null && (
+              {activeModal === null && !showProfileView && (
                 <span className="hidden lg:block absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[#38BDF8] shadow-[0_0_12px_#38BDF8]" />
               )}
-              <Home className={`w-4 h-4 shrink-0 ${activeModal === null ? 'text-[#38BDF8]' : 'text-slate-400'}`} />
+              <Home className={`w-4 h-4 shrink-0 ${activeModal === null && !showProfileView ? 'text-[#38BDF8]' : 'text-slate-400'}`} />
               <span>Home</span>
             </button>
 
@@ -249,13 +251,17 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
           <div className="relative z-10 px-3 pb-3 pt-1">
             <button
               type="button"
-              onClick={() => setShowIdentityModal(true)}
-              className="w-full flex items-center gap-2.5 p-2.5 rounded-xl bg-[#0D1322]/95 hover:bg-[#131C30] border border-white/10 transition-colors cursor-pointer text-left shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+              onClick={() => setShowProfileView(true)}
+              className={`w-full flex items-center gap-2.5 p-2.5 rounded-xl border transition-colors cursor-pointer text-left shadow-[0_8px_24px_rgba(0,0,0,0.45)] ${
+                showProfileView
+                  ? 'bg-[#131D33] border-[#38BDF8]/50'
+                  : 'bg-[#0D1322]/95 hover:bg-[#131C30] border-white/10'
+              }`}
             >
               <img
                 src={avatarUrl}
                 alt={ownName}
-                className="w-8 h-8 rounded-full object-cover border border-white/15 shrink-0"
+                className="w-8 h-8 rounded-lg object-cover border border-white/15 shrink-0"
               />
               <div className="min-w-0 flex-1">
                 <div className="text-[12px] font-bold text-white truncate">{ownName}</div>
@@ -269,7 +275,7 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
         </div>
       </aside>
 
-      {/* RIGHT COLUMN: TOP HEADER + HERO + PLAY MODES + BOTTOM CONTENT */}
+      {/* RIGHT COLUMN: TOP HEADER + (PROFILE VIEW OR LOBBY CONTENT) */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* B. TOP HEADER (Clean right-aligned controls, search bar removed) */}
         <header className="h-[52px] px-4 sm:px-7 border-b border-white/[0.07] bg-[#070B14]/90 backdrop-blur-md flex items-center justify-end gap-3 shrink-0">
@@ -283,16 +289,42 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
           </button>
           <button
             type="button"
-            onClick={() => setShowIdentityModal(true)}
-            title="Edit Gamer Identity"
-            className="relative w-8 h-8 rounded-full bg-[#141D2F] border border-white/15 flex items-center justify-center text-xs font-extrabold text-white cursor-pointer hover:border-[#38BDF8]/60 transition-colors"
+            onClick={() => setShowProfileView(true)}
+            title="Open Arena Profile"
+            className="relative w-8 h-8 rounded-full bg-[#141D2F] border border-white/15 flex items-center justify-center cursor-pointer hover:border-[#38BDF8]/60 transition-colors"
           >
-            {initialLetter}
+            <img
+              src={avatarUrl}
+              alt={ownName}
+              className="w-full h-full rounded-full object-cover"
+            />
             <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#070B14]" />
           </button>
         </header>
 
-        {/* MAIN CONTENT AREA */}
+        {showProfileView ? (
+          <ArenaProfileView
+            playerName={ownName}
+            binaryUid={engine.binaryUid || '110001'}
+            userId={engine.userId}
+            selectedAvatarId={engine.selectedAvatarId}
+            customAvatarUrl={engine.customAvatarUrl}
+            elo={engine.stats.elo}
+            tier={engine.stats.tier}
+            wins={engine.stats.wins}
+            losses={engine.stats.losses}
+            winStreak={engine.stats.winStreak}
+            matchHistory={engine.matchHistory}
+            onSaveIdentity={(name, avId, custom) => engine.saveGamerIdentity(name, avId, custom)}
+            onPlayDuel={() => {
+              setShowProfileView(false);
+              launchMode(engine.combatMode || 'blitz');
+            }}
+            onOpenInvite={() => setActiveModal('invite')}
+            onBackToHome={() => setShowProfileView(false)}
+          />
+        ) : (
+        /* MAIN CONTENT AREA */
         <main className="flex-1 px-4 sm:px-7 py-4 space-y-4 max-w-[1340px] w-full mx-auto">
           {/* C. HERO SECTION */}
           <section className="relative rounded-2xl overflow-hidden border border-white/[0.07] bg-[#070B14] min-h-[205px] px-5 sm:px-7 py-5 flex flex-col justify-between">
@@ -308,11 +340,15 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
             <div className="relative z-10 flex flex-wrap items-start justify-between gap-3">
               <button
                 type="button"
-                onClick={() => setShowIdentityModal(true)}
+                onClick={() => setShowProfileView(true)}
                 className="flex items-center gap-3 text-left group cursor-pointer"
               >
-                <div className="w-11 h-11 rounded-xl bg-[#131A2B] border border-amber-400/50 flex items-center justify-center shadow-[0_0_18px_rgba(251,191,36,0.2)]">
-                  <Code2 className="w-5 h-5 text-amber-400" />
+                <div className="w-11 h-11 rounded-xl overflow-hidden bg-[#131A2B] border border-blue-400/45 group-hover:border-[#38BDF8] transition-colors shadow-[0_0_18px_rgba(56,189,248,0.2)] shrink-0">
+                  <img
+                    src={avatarUrl}
+                    alt={ownName}
+                    className="w-full h-full object-cover"
+                  />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
@@ -775,6 +811,7 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
             </div>
           </section>
         </main>
+        )}
       </div>
 
       {/* Existing Modals Preserved */}
@@ -788,24 +825,6 @@ export function ArenaLobby({ engine }: ArenaLobbyProps) {
         onInviteFriend={setInvitedFriend}
         onStartDuelNow={() => launchMode(engine.combatMode || 'blitz')}
       />
-      {showIdentityModal && (
-        <ArenaIdentitySetupModal
-          initialCallsign={engine.playerName}
-          initialAvatarId={engine.selectedAvatarId}
-          initialCustomUrl={engine.customAvatarUrl}
-          binaryUid={engine.binaryUid}
-          isFirstEntry={false}
-          isGuest={engine.isGuest}
-          userId={engine.userId}
-          onOpenAuth={engine.openAuthForArena}
-          onConfirm={async (name, avId, custom) => {
-            const res = await engine.saveGamerIdentity(name, avId, custom);
-            if (!res || res.ok) setShowIdentityModal(false);
-            return res;
-          }}
-          onCancel={() => setShowIdentityModal(false)}
-        />
-      )}
     </div>
   );
 }
