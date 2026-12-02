@@ -5,25 +5,23 @@ import QRCode from 'qrcode';
 import {
   Store,
   QrCode,
-  Printer,
   Plus,
   RefreshCw,
   CheckCircle2,
   Trash2,
   Power,
   Sparkles,
-  Download,
   Users,
   ArrowLeft,
   ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { KaiBrandEmblem } from '@/components/ka-ai/KaiBrandLogo';
 import {
-  buildPrintablePamphletHtml,
   type PamphletLayout,
   type PamphletTheme,
+  type PrintableQrCard,
 } from '@/components/admin/kaiPamphletTemplates';
+import { AdminKaiPrintStudio } from '@/components/admin/AdminKaiPrintStudio';
 
 interface ShopRow {
   id: string;
@@ -245,25 +243,7 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
     setStatusMsg(`Loaded ${cards.length} unused clean QRs ready to print or download.`);
   };
 
-  // Print professional New Year 2027 / Titanium pamphlets with zero raw code text visible under QR
-  const handlePrintCleanPamphlets = () => {
-    if (previewCards.length === 0 || typeof window === 'undefined') return;
-    const win = window.open('', '_blank', 'width=1024,height=820');
-    if (!win) {
-      setStatusMsg('Pop-up blocked — allow pop-ups in your browser to print.');
-      return;
-    }
-    const html = buildPrintablePamphletHtml({
-      cards: previewCards,
-      theme: pamphletTheme,
-      layout: pamphletLayout,
-      origin: baseOrigin,
-    });
-    win.document.write(html);
-    win.document.close();
-  };
-
-  const handleDownloadCleanQrPng = (card: QrPreviewCard) => {
+  const handleDownloadCleanQrPng = (card: PrintableQrCard) => {
     const a = document.createElement('a');
     a.href = card.qrDataUrl;
     a.download = `kai-qr-${card.shop_name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${card.code.toLowerCase()}.png`;
@@ -459,6 +439,21 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
               )}
             </div>
           </div>
+
+          <AdminKaiPrintStudio
+            key="overview-print-studio"
+            defaultShopName={
+              shops.find((s) => /kanhaiya/i.test(s.name))?.name || 'KanhaiyaLal RadhaKishan Store'
+            }
+            baseOrigin={baseOrigin}
+            pamphletTheme={pamphletTheme}
+            onThemeChange={setPamphletTheme}
+            pamphletLayout={pamphletLayout}
+            onLayoutChange={setPamphletLayout}
+            previewCards={[]}
+            onDownloadCleanQrPng={handleDownloadCleanQrPng}
+            onStatusMsg={setStatusMsg}
+          />
         </>
       ) : (
         /* Individual Shop Workspace */
@@ -546,212 +541,19 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
             </div>
           </div>
 
-          {/* Clean Printable QR Preview (Professional New Year 2027 / Titanium Templates!) */}
-          {previewCards.length > 0 && (
-            <div className="rounded-2xl border border-amber-400/35 bg-charcoal-900/85 p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-sm font-bold text-white">
-                    Pamphlet Designer &amp; Print Studio ({previewCards.length} Unique 1-Time QRs)
-                  </h3>
-                  <p className="text-xs text-zinc-400">
-                    Pick a New Year 2027 Gift style and page size — includes your website link and zero ugly codes under the QR.
-                  </p>
-                </div>
-                <Button size="sm" onClick={handlePrintCleanPamphlets}>
-                  <Printer className="w-4 h-4 mr-1.5" />
-                  Print / Save Pamphlet PDF
-                </Button>
-              </div>
-
-              {/* Theme & Size Selectors */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                    Pamphlet Theme
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {[
-                      { id: 'new_year_gold' as const, label: '✨ New Year 2027 Royal Gold' },
-                      { id: 'new_year_ivory' as const, label: '🥂 New Year 2027 Ivory Print' },
-                      { id: 'classic_titanium' as const, label: '⚡ Classic Titanium' },
-                    ].map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setPamphletTheme(opt.id)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer transition-all ${
-                          pamphletTheme === opt.id
-                            ? 'bg-amber-400 text-zinc-950 border-amber-300'
-                            : 'bg-charcoal-950 text-zinc-300 border-charcoal-800 hover:border-zinc-600'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                    A4 Paper Size
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {[
-                      { id: '4x2' as const, label: '8 Handout Pamphlets / A4' },
-                      { id: '2x2' as const, label: '4 Large Bag Flyers / A4' },
-                      { id: '5x4' as const, label: '20 Mini Slips / A4' },
-                    ].map((sz) => (
-                      <button
-                        key={sz.id}
-                        type="button"
-                        onClick={() => setPamphletLayout(sz.id)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer transition-all ${
-                          pamphletLayout === sz.id
-                            ? 'bg-white text-zinc-950 border-white'
-                            : 'bg-charcoal-950 text-zinc-300 border-charcoal-800 hover:border-zinc-600'
-                        }`}
-                      >
-                        {sz.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Live Styled Pamphlet Sample Preview (Card #1) + Quick PNG Grid */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start pt-1">
-                {(() => {
-                  const sample = previewCards[0];
-                  const isRoyal = pamphletTheme === 'new_year_gold';
-                  const isIvory = pamphletTheme === 'new_year_ivory';
-                  const cleanSite = baseOrigin
-                    .replace(/^https?:\/\//i, '')
-                    .replace(/^www\./i, '')
-                    .replace(/\/+$/, '');
-                  return (
-                    <div className="lg:col-span-5">
-                      <div className="text-[11px] font-semibold text-zinc-400 mb-2">
-                        Live Pamphlet Design Preview (1 of {previewCards.length})
-                      </div>
-                      <div
-                        className={`rounded-2xl p-4 border space-y-3 shadow-xl ${
-                          isRoyal
-                            ? 'bg-gradient-to-b from-[#171d33] to-[#080b13] border-amber-400/45 text-white'
-                            : isIvory
-                              ? 'bg-[#FFFDF7] border-amber-600/45 text-zinc-900'
-                              : 'bg-[#0D0E12] border-white/20 text-white'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <KaiBrandEmblem size="sm" isLight={isIvory} />
-                            <span className="font-extrabold text-base tracking-tight">Tellver</span>
-                            <span
-                              className={`text-[9px] font-bold tracking-wider px-2 py-0.5 rounded-full border ${
-                                isIvory
-                                  ? 'bg-amber-500/10 text-amber-800 border-amber-600/35'
-                                  : isRoyal
-                                    ? 'bg-amber-400/15 text-amber-300 border-amber-400/40'
-                                    : 'bg-white/10 text-zinc-200 border-white/20'
-                              }`}
-                            >
-                              {sample.pass_tier === 'pro'
-                                ? 'T1 PRO · ₹1,099'
-                                : isRoyal || isIvory
-                                  ? 'NEW YEAR 2027'
-                                  : 'T1 GO · STUDY AI'}
-                            </span>
-                          </div>
-                          <span
-                            className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${
-                              isRoyal || isIvory
-                                ? 'bg-gradient-to-r from-amber-300 to-amber-500 text-zinc-950'
-                                : 'bg-zinc-200 text-zinc-950'
-                            }`}
-                          >
-                            {sample.pass_days} DAYS {sample.pass_tier === 'pro' ? 'PRO' : 'FREE'}
-                          </span>
-                        </div>
-                        <div className="text-center space-y-0.5">
-                          <div className="text-sm font-extrabold tracking-tight">
-                            {isRoyal || isIvory
-                              ? "A Smart New Year 2027 Gift for Your Family"
-                              : 'Your Personal Study & Daily AI Helper'}
-                          </div>
-                          <div className={`text-[11px] ${isIvory ? 'text-zinc-600' : 'text-zinc-300'}`}>
-                            Homework, exam prep, photo solving &amp; Hindi/English help
-                          </div>
-                        </div>
-                        <div className="text-center">
-                          <div
-                            className={`inline-block bg-white p-2 rounded-xl border-2 ${
-                              isRoyal || isIvory ? 'border-amber-400/60' : 'border-zinc-300'
-                            }`}
-                          >
-                            <img src={sample.qrDataUrl} alt="Sample Shop QR" className="w-28 h-28" />
-                          </div>
-                          <div
-                            className={`text-[9.5px] font-extrabold tracking-widest mt-1.5 ${
-                              isIvory ? 'text-amber-700' : isRoyal ? 'text-amber-300' : 'text-zinc-200'
-                            }`}
-                          >
-                            SCAN WITH PHONE CAMERA
-                          </div>
-                        </div>
-                        <div className={`space-y-1 text-[11px] ${isIvory ? 'text-zinc-700' : 'text-zinc-300'}`}>
-                          <div>✦ Click photo of any Math/Science question → step-by-step solve</div>
-                          <div>✦ Easy answers in English, Hindi &amp; Hinglish</div>
-                          <div>✦ 1-Time Special Gift · 100% Free, No Card Needed</div>
-                        </div>
-                        <div
-                          className={`pt-2 border-t flex items-center justify-between text-[10.5px] ${
-                            isIvory ? 'border-amber-600/25' : isRoyal ? 'border-amber-400/25' : 'border-white/15'
-                          }`}
-                        >
-                          <span>
-                            Gift from <strong>{sample.shop_name}</strong>
-                          </span>
-                          <span className={`font-bold ${isIvory ? 'text-amber-800' : isRoyal ? 'text-amber-300' : 'text-zinc-200'}`}>
-                            {cleanSite || 'kollabrix.in'}/kai-ai
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })()}
-
-                <div className="lg:col-span-7 space-y-2">
-                  <div className="text-[11px] font-semibold text-zinc-400">
-                    All {previewCards.length} Clean QRs (Or Download Individual PNGs for Custom Designs)
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 max-h-[340px] overflow-y-auto pr-1">
-                    {previewCards.map((c) => (
-                      <div
-                        key={c.code}
-                        className="rounded-xl bg-white text-zinc-950 p-2 text-center border border-dashed border-zinc-400 space-y-1"
-                      >
-                        <div className="flex items-center justify-between text-[9.5px] font-bold">
-                          <span>Tellver {c.pass_tier === 'pro' ? 'PRO' : '2027'}</span>
-                          <span className="px-1.5 py-0.5 rounded-full bg-zinc-950 text-white text-[8.5px]">
-                            {c.pass_days}D {c.pass_tier === 'pro' ? 'PRO' : 'GO'}
-                          </span>
-                        </div>
-                        <img src={c.qrDataUrl} alt="Shop QR" className="w-20 h-20 mx-auto" />
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadCleanQrPng(c)}
-                          className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-zinc-700 hover:text-zinc-950 cursor-pointer"
-                        >
-                          <Download className="w-3 h-3" />
-                          <span>PNG</span>
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
+          {/* Bilingual New Year 2027 Print Studio (Counter Poster + Blank-Box Flyers + Unique QR Cards/Stickers) */}
+          <AdminKaiPrintStudio
+            key={activeShop.id}
+            defaultShopName={activeShop.name}
+            baseOrigin={baseOrigin}
+            pamphletTheme={pamphletTheme}
+            onThemeChange={setPamphletTheme}
+            pamphletLayout={pamphletLayout}
+            onLayoutChange={setPamphletLayout}
+            previewCards={previewCards}
+            onDownloadCleanQrPng={handleDownloadCleanQrPng}
+            onStatusMsg={setStatusMsg}
+          />
 
           {/* Shop's Customers & QR Codes Table (Profile Name + Gmail + Remove) */}
           <div className="rounded-2xl border border-charcoal-800 bg-charcoal-900/60 overflow-hidden">
