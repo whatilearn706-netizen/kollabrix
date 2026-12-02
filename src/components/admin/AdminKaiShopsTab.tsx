@@ -18,6 +18,11 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import {
+  buildPrintablePamphletHtml,
+  type PamphletLayout,
+  type PamphletTheme,
+} from '@/components/admin/kaiPamphletTemplates';
 
 interface ShopRow {
   id: string;
@@ -80,6 +85,8 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
   const [baseOrigin, setBaseOrigin] = useState('https://www.kollabrix.in');
   const [generatingQrs, setGeneratingQrs] = useState(false);
   const [previewCards, setPreviewCards] = useState<QrPreviewCard[]>([]);
+  const [pamphletTheme, setPamphletTheme] = useState<PamphletTheme>('new_year_gold');
+  const [pamphletLayout, setPamphletLayout] = useState<PamphletLayout>('4x2');
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.location.origin) {
@@ -227,68 +234,21 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
     setStatusMsg(`Loaded ${cards.length} unused clean QRs ready to print or download.`);
   };
 
-  // Print clean QR pamphlet cards with ZERO raw code text visible under the QR
+  // Print professional New Year 2027 / Titanium pamphlets with zero raw code text visible under QR
   const handlePrintCleanPamphlets = () => {
     if (previewCards.length === 0 || typeof window === 'undefined') return;
-    const win = window.open('', '_blank', 'width=960,height=780');
+    const win = window.open('', '_blank', 'width=1024,height=820');
     if (!win) {
       setStatusMsg('Pop-up blocked — allow pop-ups in your browser to print.');
       return;
     }
-    const cardsHtml = previewCards
-      .map(
-        (c) => `
-      <div class="slip">
-        <div class="top">
-          <span class="brand">KΛI</span>
-          <span class="pill">${c.pass_days} DAYS FREE</span>
-        </div>
-        <div class="shop">Gift from <strong>${c.shop_name.replace(/</g, '&lt;')}</strong></div>
-        <div class="qr-wrap">
-          <img src="${c.qrDataUrl}" alt="Scan QR" />
-        </div>
-        <div class="scan-cta">Scan with Phone Camera</div>
-        <ul class="pts">
-          <li>Homework &amp; exam doubts step-by-step</li>
-          <li>Snap photo of book page or PDF</li>
-          <li>Hindi, Hinglish &amp; English study help</li>
-        </ul>
-      </div>`
-      )
-      .join('');
-
-    win.document.write(`<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <title>KΛI Clean QR Pamphlets (${previewCards.length})</title>
-  <style>
-    @page { size: A4; margin: 8mm; }
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; background: #fff; color: #09090b; }
-    .toolbar { padding: 10px 14px; background: #18181b; color: #fff; display: flex; justify-content: space-between; align-items: center; }
-    .toolbar button { background: #fff; color: #09090b; border: none; border-radius: 999px; padding: 8px 16px; font-weight: 700; cursor: pointer; }
-    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 8px; }
-    .slip { border: 1.5px dashed #71717a; border-radius: 12px; padding: 9px; text-align: center; page-break-inside: avoid; break-inside: avoid; background: #fff; }
-    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
-    .brand { font-weight: 800; font-size: 13px; letter-spacing: -0.02em; }
-    .pill { background: #09090b; color: #fff; font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 999px; }
-    .shop { font-size: 10px; color: #3f3f46; margin-bottom: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .qr-wrap img { width: 112px; height: 112px; display: block; margin: 0 auto; }
-    .scan-cta { font-size: 9.5px; font-weight: 700; color: #09090b; margin: 4px 0 5px; }
-    .pts { list-style: none; padding: 0; margin: 0; font-size: 8.5px; line-height: 1.35; color: #27272a; text-align: left; }
-    .pts li::before { content: "✓ "; font-weight: 700; }
-    @media print { .toolbar { display: none; } .grid { padding: 0; } }
-  </style>
-</head>
-<body>
-  <div class="toolbar">
-    <span><strong>${previewCards.length} Clean Single-Use QR Pamphlets</strong> — No code text below QR</span>
-    <button onclick="window.print()">Print / Save PDF</button>
-  </div>
-  <div class="grid">${cardsHtml}</div>
-</body>
-</html>`);
+    const html = buildPrintablePamphletHtml({
+      cards: previewCards,
+      theme: pamphletTheme,
+      layout: pamphletLayout,
+      origin: baseOrigin,
+    });
+    win.document.write(html);
     win.document.close();
   };
 
@@ -547,46 +507,204 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
             </div>
           </div>
 
-          {/* Clean Printable QR Preview (NO code text under QR!) */}
+          {/* Clean Printable QR Preview (Professional New Year 2027 / Titanium Templates!) */}
           {previewCards.length > 0 && (
-            <div className="rounded-2xl border border-emerald-500/30 bg-charcoal-900/80 p-5 space-y-4">
+            <div className="rounded-2xl border border-amber-400/35 bg-charcoal-900/85 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-bold text-white">
-                    Clean QRs Ready for Pamphlet ({previewCards.length} Unique 1-Time QRs)
+                    Pamphlet Designer &amp; Print Studio ({previewCards.length} Unique 1-Time QRs)
                   </h3>
                   <p className="text-xs text-zinc-400">
-                    No raw code printed under the QR. Print the A4 sheet or click Download PNG to put onto your own pamphlet design.
+                    Pick a New Year 2027 Gift style and page size — includes your website link and zero ugly codes under the QR.
                   </p>
                 </div>
                 <Button size="sm" onClick={handlePrintCleanPamphlets}>
                   <Printer className="w-4 h-4 mr-1.5" />
-                  Print A4 Pamphlets
+                  Print / Save Pamphlet PDF
                 </Button>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3 max-h-[380px] overflow-y-auto pr-1">
-                {previewCards.map((c) => (
-                  <div
-                    key={c.code}
-                    className="rounded-xl bg-white text-zinc-950 p-2.5 text-center border border-dashed border-zinc-400 space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between text-[10px] font-bold">
-                      <span>KΛI</span>
-                      <span className="px-1.5 py-0.5 rounded-full bg-zinc-950 text-white text-[9px]">
-                        {c.pass_days}D FREE
-                      </span>
-                    </div>
-                    <img src={c.qrDataUrl} alt="Shop QR" className="w-28 h-28 mx-auto" />
-                    <button
-                      type="button"
-                      onClick={() => handleDownloadCleanQrPng(c)}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-700 hover:text-zinc-950 cursor-pointer"
-                    >
-                      <Download className="w-3 h-3" />
-                      <span>Download PNG</span>
-                    </button>
+
+              {/* Theme & Size Selectors */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Pamphlet Theme
                   </div>
-                ))}
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      { id: 'new_year_gold' as const, label: '✨ New Year 2027 Royal Gold' },
+                      { id: 'new_year_ivory' as const, label: '🥂 New Year 2027 Ivory Print' },
+                      { id: 'classic_titanium' as const, label: '⚡ Classic Titanium' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setPamphletTheme(opt.id)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer transition-all ${
+                          pamphletTheme === opt.id
+                            ? 'bg-amber-400 text-zinc-950 border-amber-300'
+                            : 'bg-charcoal-950 text-zinc-300 border-charcoal-800 hover:border-zinc-600'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    A4 Paper Size
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      { id: '4x2' as const, label: '8 Handout Pamphlets / A4' },
+                      { id: '2x2' as const, label: '4 Large Bag Flyers / A4' },
+                      { id: '5x4' as const, label: '20 Mini Slips / A4' },
+                    ].map((sz) => (
+                      <button
+                        key={sz.id}
+                        type="button"
+                        onClick={() => setPamphletLayout(sz.id)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer transition-all ${
+                          pamphletLayout === sz.id
+                            ? 'bg-white text-zinc-950 border-white'
+                            : 'bg-charcoal-950 text-zinc-300 border-charcoal-800 hover:border-zinc-600'
+                        }`}
+                      >
+                        {sz.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Live Styled Pamphlet Sample Preview (Card #1) + Quick PNG Grid */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start pt-1">
+                {(() => {
+                  const sample = previewCards[0];
+                  const isRoyal = pamphletTheme === 'new_year_gold';
+                  const isIvory = pamphletTheme === 'new_year_ivory';
+                  const cleanSite = baseOrigin
+                    .replace(/^https?:\/\//i, '')
+                    .replace(/^www\./i, '')
+                    .replace(/\/+$/, '');
+                  return (
+                    <div className="lg:col-span-5">
+                      <div className="text-[11px] font-semibold text-zinc-400 mb-2">
+                        Live Pamphlet Design Preview (1 of {previewCards.length})
+                      </div>
+                      <div
+                        className={`rounded-2xl p-4 border space-y-3 shadow-xl ${
+                          isRoyal
+                            ? 'bg-gradient-to-b from-[#171d33] to-[#080b13] border-amber-400/45 text-white'
+                            : isIvory
+                              ? 'bg-[#FFFDF7] border-amber-600/45 text-zinc-900'
+                              : 'bg-[#0D0E12] border-white/20 text-white'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="font-extrabold text-base tracking-tight">KΛI</span>
+                            <span
+                              className={`text-[9px] font-bold tracking-wider px-2 py-0.5 rounded-full border ${
+                                isIvory
+                                  ? 'bg-amber-500/10 text-amber-800 border-amber-600/35'
+                                  : isRoyal
+                                    ? 'bg-amber-400/15 text-amber-300 border-amber-400/40'
+                                    : 'bg-white/10 text-zinc-200 border-white/20'
+                              }`}
+                            >
+                              {isRoyal || isIvory ? 'NEW YEAR 2027' : 'STUDY AI'}
+                            </span>
+                          </div>
+                          <span
+                            className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${
+                              isRoyal || isIvory
+                                ? 'bg-gradient-to-r from-amber-300 to-amber-500 text-zinc-950'
+                                : 'bg-zinc-200 text-zinc-950'
+                            }`}
+                          >
+                            {sample.pass_days} DAYS FREE
+                          </span>
+                        </div>
+                        <div className="text-center space-y-0.5">
+                          <div className="text-sm font-extrabold tracking-tight">
+                            {isRoyal || isIvory
+                              ? "A Smart New Year 2027 Gift for Your Family"
+                              : 'Your Personal Study & Daily AI Helper'}
+                          </div>
+                          <div className={`text-[11px] ${isIvory ? 'text-zinc-600' : 'text-zinc-300'}`}>
+                            Homework, exam prep, photo solving &amp; Hindi/English help
+                          </div>
+                        </div>
+                        <div className="text-center">
+                          <div
+                            className={`inline-block bg-white p-2 rounded-xl border-2 ${
+                              isRoyal || isIvory ? 'border-amber-400/60' : 'border-zinc-300'
+                            }`}
+                          >
+                            <img src={sample.qrDataUrl} alt="Sample Shop QR" className="w-28 h-28" />
+                          </div>
+                          <div
+                            className={`text-[9.5px] font-extrabold tracking-widest mt-1.5 ${
+                              isIvory ? 'text-amber-700' : isRoyal ? 'text-amber-300' : 'text-zinc-200'
+                            }`}
+                          >
+                            SCAN WITH PHONE CAMERA
+                          </div>
+                        </div>
+                        <div className={`space-y-1 text-[11px] ${isIvory ? 'text-zinc-700' : 'text-zinc-300'}`}>
+                          <div>✦ Click photo of any Math/Science question → step-by-step solve</div>
+                          <div>✦ Easy answers in English, Hindi &amp; Hinglish</div>
+                          <div>✦ 1-Time Special Gift · 100% Free, No Card Needed</div>
+                        </div>
+                        <div
+                          className={`pt-2 border-t flex items-center justify-between text-[10.5px] ${
+                            isIvory ? 'border-amber-600/25' : isRoyal ? 'border-amber-400/25' : 'border-white/15'
+                          }`}
+                        >
+                          <span>
+                            Gift from <strong>{sample.shop_name}</strong>
+                          </span>
+                          <span className={`font-bold ${isIvory ? 'text-amber-800' : isRoyal ? 'text-amber-300' : 'text-zinc-200'}`}>
+                            {cleanSite || 'kollabrix.in'}/kai-ai
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                <div className="lg:col-span-7 space-y-2">
+                  <div className="text-[11px] font-semibold text-zinc-400">
+                    All {previewCards.length} Clean QRs (Or Download Individual PNGs for Custom Designs)
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 max-h-[340px] overflow-y-auto pr-1">
+                    {previewCards.map((c) => (
+                      <div
+                        key={c.code}
+                        className="rounded-xl bg-white text-zinc-950 p-2 text-center border border-dashed border-zinc-400 space-y-1"
+                      >
+                        <div className="flex items-center justify-between text-[9.5px] font-bold">
+                          <span>KΛI 2027</span>
+                          <span className="px-1.5 py-0.5 rounded-full bg-zinc-950 text-white text-[8.5px]">
+                            {c.pass_days}D
+                          </span>
+                        </div>
+                        <img src={c.qrDataUrl} alt="Shop QR" className="w-20 h-20 mx-auto" />
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadCleanQrPng(c)}
+                          className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-zinc-700 hover:text-zinc-950 cursor-pointer"
+                        >
+                          <Download className="w-3 h-3" />
+                          <span>PNG</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
           )}
