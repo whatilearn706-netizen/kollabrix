@@ -160,8 +160,8 @@ export async function GET(request: Request) {
         response.cookies.set('linkora_admin_session', '', { path: '/', maxAge: 0 });
 
         const targetUrl = `${redirectBase}${next}`;
-        const brandTitle = isKaiAiFlow ? 'KAI AI' : 'Kollabrix';
-        const authHeadline = isKaiAiFlow ? 'Signing in to KAI AI...' : 'Authenticating Kollabrix Account...';
+        const brandTitle = isKaiAiFlow ? 'Tellver' : 'Kollabrix';
+        const authHeadline = isKaiAiFlow ? 'Signing in to Tellver...' : 'Authenticating Kollabrix Account...';
 
         // Return instant HTML hydration script to guarantee localStorage is synchronously populated
         const html = `<!DOCTYPE html>

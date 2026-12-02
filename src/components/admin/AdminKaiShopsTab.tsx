@@ -18,6 +18,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { KaiBrandEmblem } from '@/components/ka-ai/KaiBrandLogo';
 import {
   buildPrintablePamphletHtml,
   type PamphletLayout,
@@ -113,10 +114,10 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
         setAllPasses(data.passes || []);
         if (data.summary) setSummary(data.summary);
       } else {
-        setStatusMsg(data?.error || 'Could not load KΛI shops.');
+        setStatusMsg(data?.error || 'Could not load Tellver shops.');
       }
     } catch {
-      setStatusMsg('Network error loading KΛI shops.');
+      setStatusMsg('Network error loading Tellver shops.');
     } finally {
       setLoading(false);
     }
@@ -287,7 +288,7 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
         <div>
           <h2 className="text-xl font-bold text-white flex items-center gap-2">
             <Store className="w-5 h-5 text-emerald-400" />
-            <span>{activeShop ? `${activeShop.name} — Shop QRs & Claims` : 'KΛI Partner Shops & 1-Time QRs'}</span>
+            <span>{activeShop ? `${activeShop.name} — Shop QRs & Claims` : 'Tellver Partner Shops & 1-Time QRs'}</span>
           </h2>
           <p className="text-xs text-zinc-400 mt-0.5">
             {activeShop
@@ -605,7 +606,8 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <span className="font-extrabold text-base tracking-tight">KΛI</span>
+                            <KaiBrandEmblem size="sm" isLight={isIvory} />
+                            <span className="font-extrabold text-base tracking-tight">Tellver</span>
                             <span
                               className={`text-[9px] font-bold tracking-wider px-2 py-0.5 rounded-full border ${
                                 isIvory
@@ -687,7 +689,7 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
                         className="rounded-xl bg-white text-zinc-950 p-2 text-center border border-dashed border-zinc-400 space-y-1"
                       >
                         <div className="flex items-center justify-between text-[9.5px] font-bold">
-                          <span>KΛI 2027</span>
+                          <span>Tellver 2027</span>
                           <span className="px-1.5 py-0.5 rounded-full bg-zinc-950 text-white text-[8.5px]">
                             {c.pass_days}D
                           </span>

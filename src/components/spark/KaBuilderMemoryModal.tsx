@@ -91,7 +91,7 @@ export function KaBuilderMemoryModal({ open, onClose, user, onSaved }: BuilderMe
             <div>
               <h3 className="text-sm font-black text-white">Personal Builder Memory</h3>
               <p className="text-[11px] text-zinc-400">
-                KΛ ΛI adapts code examples, DSA coaching &amp; stack automatically to you.
+                T1 ΛI adapts code examples, DSA coaching &amp; stack automatically to you.
               </p>
             </div>
           </div>
@@ -106,7 +106,7 @@ export function KaBuilderMemoryModal({ open, onClose, user, onSaved }: BuilderMe
 
         {!user?.id ? (
           <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 text-xs text-zinc-300 text-center space-y-2">
-            <p>Sign in to save your tech stack, weak DSA topics, and sync live KΛ ARENA ELO with KΛ ΛI.</p>
+            <p>Sign in to save your tech stack, weak DSA topics, and sync live KΛ ARENA ELO with T1 ΛI.</p>
           </div>
         ) : loading ? (
           <div className="py-10 flex items-center justify-center gap-2 text-xs text-zinc-400">

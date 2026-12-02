@@ -8,13 +8,13 @@ interface KaAiCinematicIntroProps {
 }
 
 /**
- * Choreographed Cinematic Opener (KOLLΛBRIX -> KΛ -> KΛ ΛI):
+ * Choreographed Cinematic Opener (KOLLΛBRIX -> KΛ -> T1 ΛI):
  * 0 (0.0s): KOLLΛBRIX appears
  * 1 (0.55s): K and Λ elevate smoothly upward
  * 2 (1.35s): OLL & BRIX slowly drift & fade away
- * 3 (2.35s): Λ whips fast into K -> K shakes on impact + shockwave ring
- * 4 (3.05s): KΛ settles; ΛI glides smoothly in -> KΛ ΛI
- * 5 (4.25s -> 4.85s): Smooth dissolve into the main KΛ ΛI hero
+ * 3 (2.35s): Λ whips fast into K -> KΛ pulses
+ * 4 (3.05s): KΛ morphs to T1 as ΛI glides smoothly in -> T1 ΛI
+ * 5 (4.25s -> 4.85s): Smooth dissolve into the main T1 ΛI hero
  */
 export function KaAiCinematicIntro({ onComplete }: KaAiCinematicIntroProps) {
   const [phase, setPhase] = useState<0 | 1 | 2 | 3 | 4 | 5>(0);
@@ -92,19 +92,20 @@ export function KaAiCinematicIntro({ onComplete }: KaAiCinematicIntroProps) {
 
       {/* Morphing Typography Lockup */}
       <div className="relative z-10 flex items-center justify-center min-h-[130px] font-sans font-semibold tracking-tight text-5xl sm:text-7xl md:text-8xl">
-        {/* K: rises upward smoothly, stays completely upright and still while Λ meets it */}
+        {/* K rises smoothly upward, then morphs cleanly into T for T1 ΛI */}
         <motion.span
-          initial={{ opacity: 0, y: 14, filter: 'blur(6px)' }}
+          key={isFinal ? 't-char' : 'k-char'}
+          initial={{ opacity: 0, y: isFinal ? 0 : 14, scale: isFinal ? 0.9 : 1, filter: 'blur(6px)' }}
           animate={{
             opacity: 1,
             y: isElevated ? -30 : 0,
             scale: isElevated ? 1.06 : 1,
             filter: 'blur(0px)',
           }}
-          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: isFinal ? 0.45 : 0.7, ease: [0.22, 1, 0.36, 1] }}
           className="inline-block bg-gradient-to-b from-white via-sky-100 to-blue-300 bg-clip-text text-transparent drop-shadow-[0_0_28px_rgba(96,165,250,0.5)]"
         >
-          K
+          {isFinal ? 'T' : 'K'}
         </motion.span>
 
         {/* OLL: slowly fades & drifts away, then smoothly closes the gap so K and Λ meet */}
@@ -138,9 +139,10 @@ export function KaAiCinematicIntro({ onComplete }: KaAiCinematicIntroProps) {
           ))}
         </motion.span>
 
-        {/* Λ: rises smoothly upward, then glides cleanly to meet K */}
+        {/* Λ rises smoothly upward, meets K, then morphs into 1 for T1 ΛI */}
         <motion.span
-          initial={{ opacity: 0, y: 14, x: 0, filter: 'blur(6px)' }}
+          key={isFinal ? 'one-char' : 'lambda-char'}
+          initial={{ opacity: 0, y: isFinal ? 0 : 14, scale: isFinal ? 0.9 : 1, x: 0, filter: 'blur(6px)' }}
           animate={{
             opacity: 1,
             y: isElevated ? -30 : 0,
@@ -148,10 +150,10 @@ export function KaAiCinematicIntro({ onComplete }: KaAiCinematicIntroProps) {
             scale: isElevated ? 1.06 : 1,
             filter: 'blur(0px)',
           }}
-          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: isFinal ? 0.45 : 0.7, ease: [0.22, 1, 0.36, 1] }}
           className="inline-block ml-[0.02em] bg-gradient-to-b from-white via-sky-100 to-blue-300 bg-clip-text text-transparent drop-shadow-[0_0_28px_rgba(96,165,250,0.5)]"
         >
-          Λ
+          {isFinal ? '1' : 'Λ'}
         </motion.span>
 
         {/* BRIX: slowly fades & drifts away */}

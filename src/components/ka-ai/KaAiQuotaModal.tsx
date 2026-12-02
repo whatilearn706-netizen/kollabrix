@@ -44,7 +44,7 @@ function loadRazorpayCheckoutScript(): Promise<boolean> {
 }
 
 /**
- * Clean ChatGPT-style Get KAI Go / Get KAI Pro Subscription Upgrade Sheet.
+ * Clean ChatGPT-style Get T1 Go / Get T1 Pro Subscription Upgrade Sheet for Tellver.
  */
 export function KaAiQuotaModal({
   open,
@@ -104,8 +104,8 @@ export function KaAiQuotaModal({
           key: data.keyId,
           amount: data.amountPaise,
           currency: data.currency || 'INR',
-          name: 'KAI AI',
-          description: `${isPro ? 'KAI Pro' : 'KAI Go'} Monthly Subscription`,
+          name: 'Tellver',
+          description: `${isPro ? 'T1 Pro' : 'T1 Go'} Monthly Subscription`,
           order_id: data.orderId,
           theme: { color: '#0ea5e9' },
           handler: async (resp: any) => {
@@ -136,7 +136,7 @@ export function KaAiQuotaModal({
       // Payment gateway keys not enabled yet — saved cleanly in DB for activation
       setRequestedOk(true);
       setStatusMsg(
-        `Saved! UPI / Razorpay activation for ${isPro ? 'KAI Pro' : 'KAI Go'} (₹${priceInr}/mo) is queued for your account.`
+        `Saved! UPI / Razorpay activation for ${isPro ? 'T1 Pro' : 'T1 Go'} (₹${priceInr}/mo) is queued for your account.`
       );
     } catch {
       setStatusMsg('Network error. Please try again.');
@@ -177,14 +177,14 @@ export function KaAiQuotaModal({
         {/* Centered Top Emblem & Heading */}
         <div className="text-center space-y-2 pt-1">
           <div
-            className={`mx-auto w-14 h-11 rounded-2xl flex items-center justify-center border ${
+            className={`mx-auto w-12 h-12 rounded-2xl flex items-center justify-center border ${
               isLight ? 'bg-zinc-900 border-zinc-800' : 'bg-zinc-900 border-white/15'
             }`}
           >
             <KaiBrandEmblem size="md" />
           </div>
           <h2 className="text-[24px] font-bold tracking-tight">
-            {isPro ? 'Get KΛI Pro' : 'Get KΛI Go'}
+            {isPro ? 'Get T1 Pro' : 'Get T1 Go'}
           </h2>
           <p className={`text-[13.5px] ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
             {isPro ? 'Do more with advanced intelligence' : 'Keep chatting with expanded access'}

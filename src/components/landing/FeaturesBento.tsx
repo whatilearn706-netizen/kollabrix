@@ -61,9 +61,9 @@ const features = [
     href: '/icpc',
   },
   {
-    title: 'KΛ ΛI',
+    title: 'T1 ΛI',
     priority: 'PRIORITY 05',
-    priorityBadge: 'KΛ-1 · KΛ-PRO',
+    priorityBadge: 'T1 GO · T1 PRO',
     priorityTheme: 'border-violet-500/50 bg-violet-500/15 text-violet-300 shadow-violet-500/20',
     glowColor: 'rgba(139, 92, 246, 0.35)',
     description:

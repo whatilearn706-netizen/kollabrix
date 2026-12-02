@@ -21,7 +21,7 @@ function getServiceClient() {
   return createSupabaseClient(url, key, { auth: { persistSession: false } });
 }
 
-const KOLLABRIX_PLATFORM_MAP = `UNIFIED 3-WEBSITE ECOSYSTEM MAP (Kollabrix + KΛ AI + KΛ FOLIO — All 3 Sites Share One Live Database):
+const KOLLABRIX_PLATFORM_MAP = `UNIFIED 3-WEBSITE ECOSYSTEM MAP (Kollabrix + T1 ΛI + KΛ FOLIO — All 3 Sites Share One Live Database):
 1. **KOLLABRIX (Main Collegiate Network — \`https://www.kollabrix.in\`)**:
    - **Explore Projects** ([Explore](/explore)) & **Create Project** ([Create Project](/projects/new)): Discover open student engineering projects by stack/category/role, view open team slots, apply to squads, or publish your own project.
    - **My Projects & Squad Workspaces** ([My Projects](/my-projects)) & **Applications** ([My Applications](/my-applications)): Manage active projects, track join applications (Pending/Accepted/Rejected), sync GitHub commits, coordinate tasks/milestones, receive mentoring notes, and claim verified project certificates.
@@ -33,8 +33,8 @@ const KOLLABRIX_PLATFORM_MAP = `UNIFIED 3-WEBSITE ECOSYSTEM MAP (Kollabrix + KΛ
    - **Faculty Problem Bank** ([Problem Bank](/problems)), **Post Problem** ([Post Problem](/problems/new)) & **Faculty Portal** ([Faculty Dashboard](/teacher/dashboard)): Real-world engineering challenges posted by professors & mentors where squads submit solutions and receive faculty feedback.
    - **Deadlines Countdown** ([Deadlines](/deadlines)), **Builder Passport** ([Passport](/passport)), **AI Project Planner** ([Planner](/planner)), **College Analytics** ([Analytics](/analytics)), **Starter Kits** ([Starter Kits](/starter-kits)), & **Student Perks** ([Perks](/perks)).
 
-2. **KΛ ΛI (Autonomous Engineering AI — \`https://ai.kollabrix.in\` / [KΛ ΛI](/ka-ai))**:
-   - **KΛ-1 & KΛ-Pro Chat**: Live ecosystem-aware AI copilot with **Personal Builder Memory** (remembers user's stack, weak DSA patterns, Arena ELO) and **Sketch/Screenshot-to-Working-App** (Architecture Diagram + SQL + React/API code).
+2. **T1 ΛI (Autonomous Engineering AI — \`https://ai.kollabrix.in\` / [T1 ΛI](/ka-ai))**:
+   - **T1 Go & T1 Pro Chat**: Live ecosystem-aware AI copilot with **Personal Builder Memory** (remembers user's stack, weak DSA patterns, Arena ELO) and **Sketch/Screenshot-to-Working-App** (Architecture Diagram + SQL + React/API code).
    - **Code Sandbox**: Write, run, and auto-verify/auto-heal code against Judge0 testcases.
    - **DSA & Placements Coach**: Pattern-based OA & interview prep linked directly to Practice IDE & KΛ ARENA.
    - **Hackathon Studio (Hackathon Pass)**: Bespoke 7-Slide \`.pptx\` Deck Generator (with Repeat / New Design), **AI Jury Roast & Live Q&A Simulator**, **1-Click Working Starter Repo Blueprint**, Cut-List, 2-Min Demo Timer, and Squad Match.
@@ -53,11 +53,11 @@ const KOLLABRIX_PLATFORM_MAP = `UNIFIED 3-WEBSITE ECOSYSTEM MAP (Kollabrix + KΛ
    - **Problem-Solving & OA Playbooks**: Sliding Window, Two Pointers, Dynamic Programming, Graphs, Binary Search, etc.`;
 
 const RESPONSE_BEHAVIOR_RULES = `UNIFIED 3-WEBSITE INTELLIGENCE & LIVE SYNC RULES:
-1. **Always-Current Shared Brain (Kollabrix + KΛ AI + KΛ FOLIO)**:
+1. **Always-Current Shared Brain (Kollabrix + T1 ΛI + KΛ FOLIO)**:
    - Every section of LIVE DATA below was queried **fresh from the shared production database right now** for this exact message.
    - Any new user who signs up, any new project/hackathon/problem posted, or any new curriculum/topic/video added to KΛ FOLIO is automatically reflected in the live data below.
-   - When the user asks about ANY of the 3 websites (e.g., asking about KΛ FOLIO books/tracks while on KΛ AI, or asking about Kollabrix teammates/hackathons while on KΛ FOLIO, or asking "who joined recently?" / "what's live?"), answer accurately using the live data for that website and include clickable Markdown links (e.g. [Open DDIA in KΛ FOLIO](/resources?section=books&book=ddia), [Browse Hackathons](/hackathons), [Open KΛ ΛI](/ka-ai)).
-   - Never suggest third-party competitors (Devpost, Unstop, LeetCode, Discord, Udemy/Coursera) when Kollabrix, KΛ AI, or KΛ FOLIO already provides that exact resource or workflow.
+   - When the user asks about ANY of the 3 websites (e.g., asking about KΛ FOLIO books/tracks while on T1 ΛI, or asking about Kollabrix teammates/hackathons while on KΛ FOLIO, or asking "who joined recently?" / "what's live?"), answer accurately using the live data for that website and include clickable Markdown links (e.g. [Open DDIA in KΛ FOLIO](/resources?section=books&book=ddia), [Browse Hackathons](/hackathons), [Open T1 ΛI](/ka-ai)).
+   - Never suggest third-party competitors (Devpost, Unstop, LeetCode, Discord, Udemy/Coursera) when Kollabrix, T1 ΛI, or KΛ FOLIO already provides that exact resource or workflow.
    - Never invent fake projects, fake deadlines, fake usernames, or non-existent routes.
 2. **Coding, DSA, Architecture & General Questions**:
    - Always give a **complete, accurate, direct answer** to the user's actual question FIRST.
@@ -136,12 +136,12 @@ export async function buildKollabrixLiveContext(
     `LIVE SYNC TIMESTAMP: ${new Date().toISOString()}`,
   ];
   if (wantsAiOrGemini) {
-    sections.push(`KΛ ΛI PROPRIETARY NEURAL ARCHITECTURE KNOWLEDGE BASE ([Open KΛ ΛI](/ka-ai) · \`https://ai.kollabrix.in\`):
+    sections.push(`T1 ΛI PROPRIETARY NEURAL ARCHITECTURE KNOWLEDGE BASE ([Open T1 ΛI](/ka-ai) · \`https://ai.kollabrix.in\`):
 - **Dual Engine Architecture**:
-  - **KΛ-1 (Fast Tier)**: Ultra-low-latency neural model optimized for instant coding help, DSA explanations, KΛ FOLIO lookups, and live Kollabrix telemetry.
-  - **KΛ-Pro (Deep Reasoning Tier)**: High-capacity multi-step reasoning engine used for complex system architecture, deep multi-file code debugging, Sketch-to-Working-App vision parsing, Jury Roast simulations, and bespoke 7-slide \`.pptx\` pitch deck generation. Never say you are Gemini or OpenAI—you are KΛ AI proprietary intelligence.
-- **KΛ AI Exclusive Ecosystem Weapons (What ChatGPT/Claude Cannot Do)**:
-  1. **Judge0 Auto-Verify & Auto-Heal Loop**: Silently compiles and tests code in Kollabrix's Judge0 sandbox; if tests fail or TLE, KΛ AI reads the real stderr/compile error and patches the code automatically.
+  - **T1 Go (Fast Tier)**: Ultra-low-latency neural model optimized for instant coding help, DSA explanations, KΛ FOLIO lookups, and live Kollabrix telemetry.
+  - **T1 Pro (Deep Reasoning Tier)**: High-capacity multi-step reasoning engine used for complex system architecture, deep multi-file code debugging, Sketch-to-Working-App vision parsing, Jury Roast simulations, and bespoke 7-slide \`.pptx\` pitch deck generation. Never say you are Gemini or OpenAI—you are T1 ΛI proprietary intelligence.
+- **T1 ΛI Exclusive Ecosystem Weapons (What ChatGPT/Claude Cannot Do)**:
+  1. **Judge0 Auto-Verify & Auto-Heal Loop**: Silently compiles and tests code in Kollabrix's Judge0 sandbox; if tests fail or TLE, T1 ΛI reads the real stderr/compile error and patches the code automatically.
   2. **Personal Builder Memory**: Persists user's preferred stack (e.g., Next.js + Java + Postgres), weak DSA patterns, and real KΛ ARENA ELO/loss history so every response adapts automatically.
   3. **Sketch / Screenshot-to-Working-App**: Upload a whiteboard photo, Figma mockup, or assignment PDF → outputs Mermaid architecture diagram + PostgreSQL SQL schema + React/API code.
   4. **Hackathon Studio & Hackathon Pass (₹49 / 7 days)**:
@@ -149,7 +149,7 @@ export async function buildKollabrixLiveContext(
      - **AI Jury Roast & Live Q&A Simulator**: Acts as 3 strict judges (Technical Architect, Product Lead, Business Judge), firing cross-questions and grading answers.
      - **1-Click Working Starter Repo Blueprint**: Generates folder structure, \`.env.example\`, database SQL, and boilerplate API/UI.
      - **Cut-List, 2-Min Demo Timer, & Squad Match**: Live teammate matching on Kollabrix.
-  5. **Unified 3-Website Live Sync**: Shares one live Supabase database across Kollabrix (\`kollabrix.in\`), KΛ AI (\`ai.kollabrix.in\`), and KΛ FOLIO (\`folio.kollabrix.in\`).`);
+  5. **Unified 3-Website Live Sync**: Shares one live Supabase database across Kollabrix (\`kollabrix.in\`), T1 ΛI (\`ai.kollabrix.in\`), and KΛ FOLIO (\`folio.kollabrix.in\`).`);
   }
   const tasks: Promise<void>[] = [];
 

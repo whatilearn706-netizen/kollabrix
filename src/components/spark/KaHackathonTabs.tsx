@@ -88,7 +88,7 @@ export function ScreeningDeckView({
             )}
             {tokensUsed && (
               <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[10px] font-mono text-amber-300">
-                {tokensUsed} KΛ-Pro Token{tokensUsed > 1 ? 's' : ''}
+                {tokensUsed} T1-Pro Token{tokensUsed > 1 ? 's' : ''}
               </span>
             )}
           </div>

@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
     if (!quota.allowed) {
       return NextResponse.json(
         {
-          error: quota.error || 'Daily KΛ ΛI quota reached.',
+          error: quota.error || 'Daily T1 ΛI quota reached.',
           requireAuth: Boolean(quota.requireAuth),
           upgradeRequired: Boolean(quota.upgradeRequired),
           entitlements: quota.entitlements,

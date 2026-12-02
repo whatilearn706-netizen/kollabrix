@@ -27,23 +27,23 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: new URL(origin),
     title: {
-      absolute: 'KΛ ΛI (KA AI) — Engineering Copilot & Code Studio | Built by Kollabrix',
-      template: '%s | KΛ ΛI',
+      absolute: 'T1 ΛI (T1 AI) — Engineering Copilot & Code Studio | Built by Kollabrix',
+      template: '%s | T1 ΛI',
     },
     description:
-      'Build smarter, faster, better with KΛ ΛI (KA AI). Code sandbox, DSA & placement coach, repo audits, and hackathon MVP blueprints—built by Kollabrix.',
+      'Build smarter, faster, better with T1 ΛI (T1 AI). Code sandbox, DSA & placement coach, repo audits, and hackathon MVP blueprints—built by Kollabrix.',
     keywords: [
-      'KΛ ΛI',
-      'KA AI',
-      'KA',
-      'KA Studio',
-      'KA by Kollabrix',
+      'T1 ΛI',
+      'T1 AI',
+      'T1',
+      'T1 Studio',
+      'T1 by Kollabrix',
       'AI coding copilot',
       'DSA coach',
       'hackathon MVP architect',
       'Kollabrix',
     ],
-    applicationName: 'KΛ ΛI',
+    applicationName: 'T1 ΛI',
     authors: [{ name: 'Kollabrix Technologies', url: KOLLABRIX_ORIGIN }],
     creator: 'Kollabrix',
     publisher: 'Kollabrix Technologies',
@@ -54,8 +54,8 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       type: 'website',
       url: canonicalUrl,
-      siteName: 'KΛ ΛI',
-      title: 'KΛ ΛI (KA AI) — Build Smarter, Faster, Better',
+      siteName: 'T1 ΛI',
+      title: 'T1 ΛI (T1 AI) — Build Smarter, Faster, Better',
       description:
         'Autonomous AI engineering copilot, sandbox code runner, and DSA placement coach by Kollabrix.',
       images: [
@@ -63,13 +63,13 @@ export async function generateMetadata(): Promise<Metadata> {
           url: `${origin}/ka-icon-512.png`,
           width: 512,
           height: 512,
-          alt: 'KΛ ΛI Official Brand Mark',
+          alt: 'T1 ΛI Official Brand Mark',
         },
       ],
     },
     twitter: {
       card: 'summary',
-      title: 'KΛ ΛI (KA AI) — Built by Kollabrix',
+      title: 'T1 ΛI (T1 AI) — Built by Kollabrix',
       description:
         'AI code sandbox, DSA & placement coach, and repo audits by Kollabrix.',
       images: [`${origin}/ka-icon-512.png`],
@@ -87,8 +87,8 @@ export default function KaAiLayout({ children }: { children: React.ReactNode }) 
       {
         '@type': 'WebSite',
         '@id': `${KA_AI_ORIGIN}/#website`,
-        name: 'KΛ ΛI',
-        alternateName: ['KA AI', 'KA', 'KΛ Studio'],
+        name: 'T1 ΛI',
+        alternateName: ['T1 AI', 'T1 Go', 'T1 Pro', 'T1 Studio'],
         url: pageUrl,
         publisher: {
           '@type': 'Organization',
@@ -99,15 +99,15 @@ export default function KaAiLayout({ children }: { children: React.ReactNode }) 
       {
         '@type': 'SoftwareApplication',
         '@id': `${KA_AI_ORIGIN}/#app`,
-        name: 'KΛ ΛI',
-        alternateName: ['KA AI', 'KA Copilot'],
+        name: 'T1 ΛI',
+        alternateName: ['T1 AI', 'T1 Copilot'],
         applicationCategory: 'DeveloperApplication',
         operatingSystem: 'Web',
         url: pageUrl,
         image: `${origin}/ka-icon-512.png`,
         logo: `${origin}/ka-icon-512.png`,
         description:
-          'Build smarter, faster, better with KΛ ΛI (KA AI) — live Python/C++/JS code sandbox, DSA coach, and hackathon blueprints built by Kollabrix.',
+          'Build smarter, faster, better with T1 ΛI (T1 AI) — live Python/C++/JS code sandbox, DSA coach, and hackathon blueprints powered by T1 Go & T1 Pro.',
         creator: {
           '@type': 'Organization',
           name: 'Kollabrix',

@@ -397,14 +397,14 @@ export function CodexReaderModal({
                     </div>
                   )}
 
-                  {/* Bridges to KΛ AI and KΛ ARENA */}
+                  {/* Bridges to T1 ΛI and KΛ ARENA */}
                   <div className="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
                     <Link
                       href={`/ka-ai?prompt=${encodeURIComponent(`Explain the core architectural rules from "${volume.title}" Chapter "${chapter.title}" and show how to implement them in a production Next.js/Postgres hackathon project.`)}`}
                       className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-violet-600/20 hover:bg-violet-600/35 border border-violet-500/40 text-violet-200 text-xs font-mono font-medium transition-colors"
                     >
                       <Sparkles className="w-3.5 h-3.5 text-violet-400" />
-                      <span>Ask KΛ AI About This Volume</span>
+                      <span>Ask T1 ΛI About This Volume</span>
                     </Link>
                     <Link
                       href="/arena"

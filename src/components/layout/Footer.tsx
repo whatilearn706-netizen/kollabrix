@@ -258,7 +258,7 @@ export function Footer() {
                 </li>
                 <li>
                   <Link href="/spark" target="_blank" rel="noopener noreferrer" className={linkClass}>
-                    KΛ ΛI
+                    T1 ΛI
                   </Link>
                 </li>
                 <li>

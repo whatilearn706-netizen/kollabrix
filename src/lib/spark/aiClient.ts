@@ -75,7 +75,7 @@ export function checkAndConsumeSparkQuota(
         effectiveTier: 'fast',
         deepRemaining: 0,
         fastRemaining: maxFast - current.fast,
-        note: 'Daily KΛ-Pro quota reached — routed automatically to KΛ-1.',
+        note: 'Daily T1-Pro quota reached — routed automatically to T1-Go.',
       };
     }
     return { allowed: false, effectiveTier: 'fast', deepRemaining: 0, fastRemaining: 0 };
@@ -204,7 +204,7 @@ export async function callSparkLLM(opts: CallSparkLLMOptions): Promise<{ text: s
             const data = await res.json();
             const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
             if (text && text.trim()) {
-              const label = tier === 'deep' ? 'KΛ-Pro' : 'KΛ-1';
+              const label = tier === 'deep' ? 'T1-Pro' : 'T1-Go';
               return { text: text.trim(), engine: label };
             }
           } else if (res.status === 400) {
@@ -361,7 +361,7 @@ export async function streamSparkLLM(opts: CallSparkLLMOptions): Promise<{
           continue;
         }
 
-        const engineLabel = tier === 'deep' ? 'KΛ-Pro' : 'KΛ-1';
+        const engineLabel = tier === 'deep' ? 'T1-Pro' : 'T1-Go';
 
         const reader = res.body.getReader();
         const decoder = new TextDecoder();

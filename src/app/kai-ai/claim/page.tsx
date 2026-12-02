@@ -269,8 +269,8 @@ function ClaimPassContent() {
       >
         <div className="flex items-center justify-between">
           <Link href="/kai-ai" className="inline-flex items-center gap-2.5">
-            <KaiBrandEmblem size="md" />
-            <span className="text-[17px] font-semibold tracking-tight">KΛI</span>
+            <KaiBrandEmblem size="md" isLight={isLight} />
+            <span className="text-[17px] font-semibold tracking-tight">Tellver</span>
           </Link>
           <span
             className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
@@ -338,7 +338,7 @@ function ClaimPassContent() {
             </div>
             <h1 className="text-xl font-bold">Shop Offer Already Used on This Phone</h1>
             <p className={`text-sm leading-relaxed ${isLight ? 'text-zinc-600' : 'text-zinc-400'}`}>
-              Each phone can claim this free shop gift only once. Open KΛI below to continue with your account.
+              Each phone can claim this free shop gift only once. Open Tellver below to continue with your account.
             </p>
             <Link
               href="/kai-ai"
@@ -346,7 +346,7 @@ function ClaimPassContent() {
                 isLight ? 'bg-zinc-950 text-white' : 'bg-white text-zinc-950'
               }`}
             >
-              <span>Open KΛI</span>
+              <span>Open Tellver</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
@@ -443,7 +443,7 @@ function ClaimPassContent() {
                   : checkState.status === 'account_claimed'
                     ? 'Your account has already activated a free 15-day Shop Pass before.'
                     : checkState.status === 'paid_plan'
-                      ? 'You already enjoy full KΛI Go / Pro benefits.'
+                      ? 'You already enjoy full Tellver T1 Go / T1 Pro benefits.'
                       : 'Type the code printed under the QR on your shop pamphlet (e.g. KAI-8F2K9P).'}
               </p>
             </div>
@@ -483,7 +483,7 @@ function ClaimPassContent() {
                   : 'border-white/15 hover:bg-white/[0.06] text-zinc-200'
               }`}
             >
-              <span>Open KΛI</span>
+              <span>Open Tellver</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>

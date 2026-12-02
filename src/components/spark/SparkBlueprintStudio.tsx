@@ -225,7 +225,7 @@ export function SparkBlueprintStudio({
           {isGenerating ? (
             <>
               <RefreshCw className="w-4 h-4 animate-spin" />
-              <span>Synthesizing Blueprint with KΛ-Pro...</span>
+              <span>Synthesizing Blueprint with T1-Pro...</span>
             </>
           ) : (
             <>

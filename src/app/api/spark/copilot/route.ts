@@ -63,7 +63,7 @@ Milestones: ${(blueprint.milestones || []).map((m: any) => `${m.title} (${m.dura
 
     const liveEcosystemCtx = await buildKollabrixLiveContext(userMessage.trim(), currentUserId);
 
-    const systemPrompt = `You are KΛ Copilot, an elite hackathon architect and full-stack mentor connected to all 3 Kollabrix platforms (Kollabrix, KΛ AI, and KΛ FOLIO).
+    const systemPrompt = `You are T1 Copilot, an elite hackathon architect and full-stack mentor connected to all 3 Kollabrix platforms (Kollabrix, T1 ΛI, and KΛ FOLIO).
 You are helping a student team actively build the following project:
 
 ${contextSummary}
@@ -72,7 +72,7 @@ ${liveEcosystemCtx}
 
 Guidelines:
 - Give concrete, immediately usable technical answers (SQL schemas, API routes, pitch scripts, 24-hour MVP cuts, debugging steps).
-- Use live data from Kollabrix, KΛ AI, and KΛ FOLIO whenever relevant with clickable Markdown links.
+- Use live data from Kollabrix, T1 ΛI, and KΛ FOLIO whenever relevant with clickable Markdown links.
 - Use crisp Markdown with code blocks and bullet points. Keep answers focused and practical.`;
 
     const llmRes = await callSparkLLM({

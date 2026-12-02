@@ -36,7 +36,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const user = await getAuthenticatedKaiUser();
   if (!user?.id) {
-    return NextResponse.json({ error: 'Please log in to upgrade KAI AI.' }, { status: 401 });
+    return NextResponse.json({ error: 'Please log in to upgrade Tellver.' }, { status: 401 });
   }
 
   const body = await request.json().catch(() => null);
@@ -90,7 +90,7 @@ export async function POST(request: NextRequest) {
             userId: user.id,
             planId,
             userEmail: user.email || '',
-            platform: 'KAI AI Standalone',
+            platform: 'Tellver Standalone',
           },
         }),
       });

@@ -474,7 +474,7 @@ export async function POST(request: NextRequest) {
     if (!quota.allowed) {
       return NextResponse.json(
         {
-          error: quota.error || 'Daily KΛ ΛI quota reached.',
+          error: quota.error || 'Daily T1 ΛI quota reached.',
           requireAuth: Boolean(quota.requireAuth),
           upgradeRequired: Boolean(quota.upgradeRequired),
           entitlements: quota.entitlements,
@@ -515,7 +515,7 @@ export async function POST(request: NextRequest) {
     const openaiKey = sparkSettings.openaiApiKey || process.env.OPENAI_API_KEY;
     const preferredEngine = sparkSettings.engine || 'auto';
     const isProTier = quota.effectiveTier === 'deep';
-    const activeModelLabel = isProTier ? 'KΛ-Pro' : 'KΛ-1';
+    const activeModelLabel = isProTier ? 'T1-Pro' : 'T1-Go';
     const selectedModels = isProTier ? DEEP_GEMINI_MODELS : FAST_GEMINI_MODELS;
 
     // Admin-configured scoring weights

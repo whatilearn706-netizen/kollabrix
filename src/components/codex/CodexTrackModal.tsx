@@ -75,7 +75,7 @@ export function CodexTrackModal({
   const handleRunSnippet = async () => {
     if (!activeLesson) return;
     if (activeLesson.codeSnippet.language === 'typescript') {
-      setRunOutput('TypeScript / Next.js snippets run inside Practice IDE or KΛ ΛI Workspace.');
+      setRunOutput('TypeScript / Next.js snippets run inside Practice IDE or T1 ΛI Workspace.');
       return;
     }
     setRunning(true);

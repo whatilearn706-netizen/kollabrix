@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { RotateCcw, Sparkles } from 'lucide-react';
 import { KaAiCinematicIntro } from '@/components/brands/KaAiCinematicIntro';
 import { KaAiParticleOrb } from '@/components/brands/KaAiParticleOrb';
-import { KaBrandEmblem } from '@/components/brands/KaBrandSuite';
+import { T1BrandEmblem } from '@/components/brands/KaBrandSuite';
 import { getKaAiHomePath, getKollabrixHomeUrl } from '@/lib/kaBrandDomains';
 
 export default function KaAiBrandPage() {
@@ -49,7 +49,7 @@ export default function KaAiBrandPage() {
           category: 'general',
           role: 'student',
           rating: 5,
-          message: `[KΛ AI Lead] Mobile: ${contactPhone.trim()}${contactMessage.trim() ? ` | Query: ${contactMessage.trim()}` : ''}`,
+          message: `[T1 ΛI Lead] Mobile: ${contactPhone.trim()}${contactMessage.trim() ? ` | Query: ${contactMessage.trim()}` : ''}`,
         }),
       });
 
@@ -111,12 +111,12 @@ export default function KaAiBrandPage() {
 
           {/* Centered Floating Pill Navbar */}
           <nav
-            aria-label="KΛ ΛI navigation"
+            aria-label="T1 ΛI navigation"
             className="relative z-20 w-full max-w-[460px] rounded-2xl bg-[#091229]/70 border border-white/[0.1] backdrop-blur-2xl px-4 py-2 flex items-center justify-between gap-2.5 shadow-[0_14px_40px_rgba(0,0,0,0.65)]"
           >
             <Link href={getKaAiHomePath()} className="inline-flex items-center gap-2 group">
-              <KaBrandEmblem />
-              <span className="font-semibold text-sm tracking-tight text-white">KΛ ΛI</span>
+              <T1BrandEmblem />
+              <span className="font-semibold text-sm tracking-tight text-white">T1 ΛI</span>
             </Link>
 
             <div className="flex items-center gap-2">
@@ -147,7 +147,7 @@ export default function KaAiBrandPage() {
             </Link>
             <h1 className="text-3xl sm:text-5xl md:text-[54px] font-medium tracking-[-0.03em] leading-[1.14]">
               <span className="bg-gradient-to-r from-slate-500 via-white to-slate-500 bg-clip-text text-transparent">
-                Build with KΛ ΛI – Smarter,
+                Build with T1 ΛI – Smarter,
               </span>
               <br />
               <span className="bg-gradient-to-r from-slate-400 via-white to-slate-400 bg-clip-text text-transparent">
@@ -172,7 +172,7 @@ export default function KaAiBrandPage() {
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-b from-[#3B82F6] to-[#2563EB] hover:brightness-110 text-white text-xs sm:text-sm font-medium shadow-[0_0_36px_rgba(37,99,235,0.9),0_8px_28px_rgba(29,78,216,0.55)] transition-all hover:scale-[1.03]"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Speak with KAI AI</span>
+              <span>Speak with Tellver</span>
             </Link>
 
             <button
@@ -197,7 +197,7 @@ export default function KaAiBrandPage() {
               DIRECT AUDIO SYNTHESIS
             </div>
             <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
-              Command <span className="bg-gradient-to-r from-sky-400 via-blue-400 to-indigo-400 bg-clip-text text-transparent">KΛ AI</span>
+              Command <span className="bg-gradient-to-r from-sky-400 via-blue-400 to-indigo-400 bg-clip-text text-transparent">T1 ΛI</span>
             </h2>
             <p className="text-xs sm:text-sm text-zinc-400 mt-2 max-w-md mx-auto">
               Select a pre-tuned neural copilot mode. Click to synthesize the voice query.
@@ -344,7 +344,7 @@ export default function KaAiBrandPage() {
             Get in touch
           </h2>
           <p className="relative z-10 mt-3 max-w-md text-xs sm:text-sm text-slate-400 leading-relaxed">
-            Got questions for hackathons or need technical AI assistance? KΛ AI is here to help. Reach out and we&apos;ll get back to you as soon as possible.
+            Got questions for hackathons or need technical AI assistance? T1 ΛI is here to help. Reach out and we&apos;ll get back to you as soon as possible.
           </p>
 
           {/* Original Ultra-Clean Glass Bar with Mobile Number added in the row */}
@@ -387,7 +387,7 @@ export default function KaAiBrandPage() {
 
           {contactSent && (
             <p className="relative z-10 mt-3 text-xs font-mono text-sky-300">
-              ✓ Thanks! Your details and mobile number have been queued for the KΛ AI team.
+              ✓ Thanks! Your details and mobile number have been queued for the T1 ΛI team.
             </p>
           )}
         </section>
@@ -409,13 +409,13 @@ export default function KaAiBrandPage() {
             {/* Footer Content Grid: Left Brand + Blurb + 3 Social Pills | Right 4 Inline Links */}
             <div className="relative z-10 max-w-6xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-10">
               <div className="max-w-sm space-y-4">
-                {/* Official KΛ Brand Emblem */}
+                {/* Official T1 Brand Emblem */}
                 <Link
                   href="/"
-                  title="KΛ · Built by Kollabrix"
+                  title="T1 ΛI · Built by Kollabrix"
                   className="inline-flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 transition-all"
                 >
-                  <KaBrandEmblem size="md" />
+                  <T1BrandEmblem size="md" />
                 </Link>
 
                 <p className="text-xs sm:text-[13px] text-white/80 leading-relaxed font-normal">
@@ -426,11 +426,11 @@ export default function KaAiBrandPage() {
                 <div className="flex items-center gap-2.5 pt-1">
                   <Link
                     href="/kai-ai"
-                    aria-label="KAI AI Chat"
-                    title="Open KAI AI"
-                    className="w-14 h-8 rounded-full border border-white/35 bg-white/[0.06] hover:bg-white/[0.14] flex items-center justify-center text-white text-xs font-bold transition-all"
+                    aria-label="Tellver Chat"
+                    title="Open Tellver"
+                    className="px-3.5 h-8 rounded-full border border-white/35 bg-white/[0.06] hover:bg-white/[0.14] flex items-center justify-center text-white text-xs font-bold transition-all"
                   >
-                    KAI
+                    Tellver
                   </Link>
                   <Link
                     href="/"
@@ -503,7 +503,7 @@ export default function KaAiBrandPage() {
           {/* Pitch-Black Lower Legal Bar Bounded by Crisp Hairlines */}
           <div className="bg-[#000000] px-6 sm:px-14 pb-8 pt-2">
             <div className="max-w-6xl mx-auto border-y border-white/15 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] sm:text-xs text-white/55">
-              <span>&copy; 2026 KΛ ΛI &bull; Built by Kollabrix. All rights reserved.</span>
+              <span>&copy; 2026 T1 ΛI &bull; Built by Kollabrix. All rights reserved.</span>
               <div className="flex items-center gap-6">
                 <Link href="/terms" className="hover:text-white/90 transition-colors">
                   Terms of Service

@@ -44,13 +44,13 @@ export async function POST(request: NextRequest) {
     if (!usage.allowed) {
       const msg =
         usage.denialReason === 'GLOBAL_CAP'
-          ? 'Daily image capacity is full right now — upgrade to KΛI Go to continue creating anytime.'
+          ? 'Daily image capacity is full right now — upgrade to T1 Go to continue creating anytime.'
           : usage.activePlan === 'free'
-            ? 'AI image creation is available on KΛI Go & Pro. Upgrade your plan to unlock image generation.'
+            ? 'AI image creation is available on T1 Go & T1 Pro. Upgrade your plan to unlock image generation.'
             : usage.activePlan === 'shop_pass' && usage.denialReason === 'IMAGE_LIMIT'
-              ? 'You used both complimentary images on your 15-day Shop Pass. Upgrade to KΛI Go to unlock 20 monthly images.'
+              ? 'You used both complimentary images on your 15-day Shop Pass. Upgrade to T1 Go to unlock 20 monthly images.'
               : usage.denialReason === 'IMAGE_LIMIT'
-                ? 'Monthly image creation limit reached for your plan. Upgrade to KΛI Pro for more monthly images.'
+                ? 'Monthly image creation limit reached for your plan. Upgrade to T1 Pro for more monthly images.'
               : "You've reached today's usage limit. Resets at midnight IST, or upgrade for higher limits.";
       return NextResponse.json(
         {

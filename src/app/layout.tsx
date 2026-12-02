@@ -44,16 +44,16 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: 'Kollabrix — Home of KA AI & KA FOLIO | Collegiate Hackathons & KΛ ARENA',
+    default: 'Kollabrix — Home of T1 ΛI & KA FOLIO | Collegiate Hackathons & KΛ ARENA',
     template: '%s | Kollabrix',
   },
   description:
-    'Kollabrix is the official home of KA AI (Autonomous Engineering Copilot) and KA FOLIO (12 Coding Classics & Tracks) — assemble collegiate hackathon dream teams and compete in proctored battle arenas.',
+    'Kollabrix is the official home of T1 ΛI (Autonomous Engineering Copilot) and KA FOLIO (12 Coding Classics & Tracks) — assemble collegiate hackathon dream teams and compete in proctored battle arenas.',
   keywords: [
-    'KA',
+    'T1',
     'KΛ',
-    'KA AI',
-    'KΛ AI',
+    'T1 ΛI',
+    'T1 AI',
     'KA FOLIO',
     'KΛ FOLIO',
     'KA Studio',
@@ -160,7 +160,7 @@ const jsonLd = {
       url: `${siteUrl}/`,
       name: 'Kollabrix',
       alternateName: ['KOLLABRIX', 'KOLLΛBRIX', 'KA', 'KA Suite', 'KΛ'],
-      description: 'Kollabrix — Home of KA AI & KA FOLIO, Collegiate Hackathon Teams, and KΛ ARENA',
+      description: 'Kollabrix — Home of T1 ΛI & KA FOLIO, Collegiate Hackathon Teams, and KΛ ARENA',
       inLanguage: 'en-US',
       potentialAction: {
         '@type': 'SearchAction',
@@ -183,7 +183,7 @@ const jsonLd = {
         {
           '@type': 'ListItem',
           position: 1,
-          name: 'KA AI (KΛ AI) — Autonomous Engineering Copilot & Code Studio',
+          name: 'T1 ΛI (T1 AI) — Autonomous Engineering Copilot & Code Studio',
           url: 'https://ai.kollabrix.in/',
           description: 'AI code sandbox, DSA placement coach, and hackathon MVP architect by Kollabrix.',
         },

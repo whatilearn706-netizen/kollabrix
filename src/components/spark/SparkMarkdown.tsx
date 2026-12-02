@@ -132,7 +132,7 @@ function CodeBlockCard({ lang, code }: { lang: string; code: string }) {
                 type="button"
                 onClick={handleAutoHeal}
                 disabled={healing || running}
-                title="Run in Judge0 & auto-fix any errors with KΛ AI"
+                title="Run in Judge0 & auto-fix any errors with T1 ΛI"
                 className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all disabled:opacity-50"
               >
                 {healing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Wand2 className="w-3 h-3" />}

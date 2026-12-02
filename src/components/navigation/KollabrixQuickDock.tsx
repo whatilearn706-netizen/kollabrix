@@ -97,8 +97,8 @@ const APPS_LIST: AppItem[] = [
   },
   {
     id: 'spark',
-    name: 'KΛ ΛI',
-    sub: 'KΛ-1 & KΛ-Pro',
+    name: 'T1 ΛI',
+    sub: 'T1 Go & T1 Pro',
     category: 'build',
     href: '/spark',
     icon: Sparkles,

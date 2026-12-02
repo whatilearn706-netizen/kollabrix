@@ -274,7 +274,7 @@ export function KaHackathonWarRoom({
       <div>
         <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-cyan-300">
           <Trophy className="w-3.5 h-3.5" />
-          <span>Hackathon Sprint Pass Toolkit · KΛ-Pro</span>
+          <span>Hackathon Sprint Pass Toolkit · T1-Pro</span>
         </div>
         <h3 className="text-lg font-black text-white">Submission-Ready Assets &amp; Repo War-Room</h3>
       </div>
@@ -373,7 +373,7 @@ export function KaHackathonWarRoom({
                 type="url"
                 value={liveDemoUrl}
                 onChange={(e) => setLiveDemoUrl(e.target.value)}
-                placeholder="https://your-project-demo.vercel.app (KΛ-Pro inspects live routes & UI)"
+                placeholder="https://your-project-demo.vercel.app (T1-Pro inspects live routes & UI)"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-black/60 border border-emerald-500/25 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-emerald-400"
               />
             </div>
@@ -443,7 +443,7 @@ export function KaHackathonWarRoom({
             onChange={(e) => setNotesInput(e.target.value)}
             placeholder={
               activeTab === 'ppt_deck'
-                ? 'Paste your problem statement or question (KΛ-Pro inspects linked Hackathon + GitHub repo to craft a unique bespoke deck)...'
+                ? 'Paste your problem statement or question (T1-Pro inspects linked Hackathon + GitHub repo to craft a unique bespoke deck)...'
                 : activeTab === 'starter_repo'
                 ? 'Describe your hackathon problem statement / MVP features to skip 4 hours of boilerplate setup...'
                 : activeTab === 'jury_roast'
@@ -458,7 +458,7 @@ export function KaHackathonWarRoom({
               type="text"
               value={stackPreference}
               onChange={(e) => setStackPreference(e.target.value)}
-              placeholder="Preferred Stack (Optional — e.g. Next.js 14 + Supabase + Tailwind + KΛ AI API)"
+              placeholder="Preferred Stack (Optional — e.g. Next.js 14 + Supabase + Tailwind + T1 ΛI API)"
               className="w-full px-3.5 py-2.5 rounded-xl bg-black/60 border border-white/15 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-emerald-400"
             />
           )}
@@ -523,8 +523,8 @@ export function KaHackathonWarRoom({
               <Zap className="w-3 h-3" />
               <span>
                 {estimatedTokenCost === 2
-                  ? '2 KΛ-Pro Tokens (Deep Link Inspection)'
-                  : '1 KΛ-Pro Token (Standard)'}
+                  ? '2 T1-Pro Tokens (Deep Link Inspection)'
+                  : '1 T1-Pro Token (Standard)'}
               </span>
             </span>
           </div>

@@ -569,8 +569,8 @@ export async function consumeKaChatQuota(
   const resetText = formatResetMessage(nextResetAt);
 
   // 1. Hackathon Pass (₹149 / 7 days) Isolation:
-  //    - KΛ-Pro & 12 quota are focused in Hackathon Studio (`contextMode === 'hackathon'`)
-  //    - Outside Hackathon Studio (General, Code Sandbox, DSA), KΛ-Pro is blocked and KΛ-1 is capped at 4/day!
+  //    - T1-Pro & 12 quota are focused in Hackathon Studio (`contextMode === 'hackathon'`)
+  //    - Outside Hackathon Studio (General, Code Sandbox, DSA), T1-Pro is blocked and T1-Go is capped at 4/day!
   if (def.hackathonOnly && contextMode !== 'hackathon') {
     if (requestedTier === 'deep') {
       return {
@@ -579,7 +579,7 @@ export async function consumeKaChatQuota(
         upgradeRequired: true,
         recommendedPlan: 'pro_monthly',
         error:
-          '₹149 Hackathon Sprint Pass unlocks KΛ-Pro inside Hackathon Studio. Switch to KΛ-1 (4/day) here or upgrade to KΛ Pro Builder (₹350/mo) for 40 Pro Audits everywhere!',
+          '₹149 Hackathon Sprint Pass unlocks T1-Pro inside Hackathon Studio. Switch to T1-Go (4/day) here or upgrade to T1 Pro Builder (₹350/mo) for 40 Pro Audits everywhere!',
         entitlements: await getKaEntitlements(actorKey, userId, usageState),
       };
     }
@@ -592,7 +592,7 @@ export async function consumeKaChatQuota(
         effectiveTier: 'fast',
         upgradeRequired: true,
         recommendedPlan: 'pro_monthly',
-        error: `Daily KΛ-1 general limit reached (${generalFastLimit}/${generalFastLimit}). ${resetText} — or upgrade to KΛ Pro Builder (₹249/mo) for 30 KΛ-1 + 10 KΛ-Pro/day everywhere!`,
+        error: `Daily T1-Go general limit reached (${generalFastLimit}/${generalFastLimit}). ${resetText} — or upgrade to T1 Pro Builder (₹249/mo) for 30 T1-Go + 10 T1-Pro/day everywhere!`,
         entitlements: await getKaEntitlements(actorKey, userId, usageState),
       };
     }
@@ -609,14 +609,14 @@ export async function consumeKaChatQuota(
   const fastLimit = isAuth ? def.fastPerDay : 1;
   const deepLimit = (isAuth ? def.deepPerDay : 0) + (planRec.extraProTokens || 0);
 
-  // 2. KΛ-Pro (`deep`) — Strict Hard Stop when 0 left (NEVER silently downgrade to KΛ-1!)
+  // 2. T1-Pro (`deep`) — Strict Hard Stop when 0 left (NEVER silently downgrade to T1-Go!)
   if (requestedTier === 'deep') {
     if (!isAuth) {
       return {
         allowed: false,
         effectiveTier: 'deep',
         requireAuth: true,
-        error: 'Sign in free for 4 daily KΛ-1 messages, or unlock KΛ-Pro with Hackathon Pass (₹149 / 7 days).',
+        error: 'Sign in free for 4 daily T1-Go messages, or unlock T1-Pro with Hackathon Pass (₹149 / 7 days).',
         entitlements: await getKaEntitlements(actorKey, userId, usageState),
       };
     }
@@ -629,8 +629,8 @@ export async function consumeKaChatQuota(
         recommendedPlan: contextMode === 'hackathon' ? 'hackathon_pass' : 'pro_monthly',
         error:
           contextMode === 'hackathon'
-            ? 'KΛ-Pro Hackathon Studio is unlocked with Hackathon Pass (₹149 / 7 days) or KΛ Pro Builder (₹350/mo).'
-            : 'KΛ-Pro in Code Sandbox, DSA & General Chat requires KΛ Pro Builder (₹350/mo).',
+            ? 'T1-Pro Hackathon Studio is unlocked with Hackathon Pass (₹149 / 7 days) or T1 Pro Builder (₹350/mo).'
+            : 'T1-Pro in Code Sandbox, DSA & General Chat requires T1 Pro Builder (₹350/mo).',
         entitlements: await getKaEntitlements(actorKey, userId, usageState),
       };
     }
@@ -653,12 +653,12 @@ export async function consumeKaChatQuota(
         effectiveTier: 'deep',
         upgradeRequired: def.id === 'hackathon_pass',
         recommendedPlan: def.id === 'hackathon_pass' ? 'pro_monthly' : undefined,
-        error: `This deep multi-link scan requires ${safeCost} KΛ-Pro tokens, and you have ${remainingDeep} remaining today. ${resetText} — remove external links for a 1-token run or upgrade to KΛ Pro Builder.`,
+        error: `This deep multi-link scan requires ${safeCost} T1-Pro tokens, and you have ${remainingDeep} remaining today. ${resetText} — remove external links for a 1-token run or upgrade to T1 Pro Builder.`,
         entitlements: await getKaEntitlements(actorKey, userId, usageState),
       };
     }
 
-    // 0 KΛ-Pro left -> strictly return error with exact 24h reset countdown (+ Upgrade button if on Hackathon Pass)
+    // 0 T1-Pro left -> strictly return error with exact 24h reset countdown (+ Upgrade button if on Hackathon Pass)
     return {
       allowed: false,
       effectiveTier: 'deep',
@@ -666,20 +666,20 @@ export async function consumeKaChatQuota(
       recommendedPlan: def.id === 'hackathon_pass' ? 'pro_monthly' : undefined,
       error:
         def.id === 'hackathon_pass'
-          ? `Daily KΛ-Pro limit reached (${deepLimit}/${deepLimit} used). ${resetText} — or upgrade to KΛ Pro Builder (₹249/mo) for fresh Pro access everywhere!`
-          : `Daily KΛ-Pro limit reached (${deepLimit}/${deepLimit} used). ${resetText}. Switch to KΛ-1 if you still have fast messages remaining.`,
+          ? `Daily T1-Pro limit reached (${deepLimit}/${deepLimit} used). ${resetText} — or upgrade to T1 Pro Builder (₹249/mo) for fresh Pro access everywhere!`
+          : `Daily T1-Pro limit reached (${deepLimit}/${deepLimit} used). ${resetText}. Switch to T1-Go if you still have fast messages remaining.`,
       entitlements: await getKaEntitlements(actorKey, userId, usageState),
     };
   }
 
-  // 3. KΛ-1 (`fast`)
+  // 3. T1-Go (`fast`)
   if (usage.fast >= fastLimit) {
     if (!isAuth) {
       return {
         allowed: false,
         effectiveTier: 'fast',
         requireAuth: true,
-        error: 'Free guest preview used (1/1). Sign in free for 4 daily KΛ-1 messages!',
+        error: 'Free guest preview used (1/1). Sign in free for 4 daily T1-Go messages!',
         entitlements: await getKaEntitlements(actorKey, userId, usageState),
       };
     }
@@ -690,8 +690,8 @@ export async function consumeKaChatQuota(
       recommendedPlan: contextMode === 'hackathon' && def.id === 'free' ? 'hackathon_pass' : 'pro_monthly',
       error:
         def.id === 'free'
-          ? `Daily Free KΛ-1 limit reached (4/4). ${resetText} — or upgrade to Hackathon Pass (₹149) / KΛ Pro Builder (₹350/mo).`
-          : `Daily KΛ-1 limit reached (${fastLimit}/${fastLimit}). ${resetText}.`,
+          ? `Daily Free T1-Go limit reached (4/4). ${resetText} — or upgrade to Hackathon Pass (₹149) / T1 Pro Builder (₹350/mo).`
+          : `Daily T1-Go limit reached (${fastLimit}/${fastLimit}). ${resetText}.`,
       entitlements: await getKaEntitlements(actorKey, userId, usageState),
     };
   }
@@ -706,8 +706,8 @@ export async function consumeKaChatQuota(
 }
 
 /**
- * Unified 100% Neural Energy deduction for ALL KΛ AI & Hackathon Studio features.
- *  - Instant AI Chat (KΛ-1): 0% energy on paid plans (silent 60/day fair-use cap)
+ * Unified 100% Neural Energy deduction for ALL T1 ΛI & Hackathon Studio features.
+ *  - Instant AI Chat (T1-Go): 0% energy on paid plans (silent 60/day fair-use cap)
  *  - Deep Code Audit / Sketch-to-App: -4%
  *  - Live Web Search Chat / 7-Slide .pptx / 3-Judge Roast: -5%
  *  - Heavy Starter Repo / Deep Web Research / Multi-Link Scan: -9%
@@ -751,7 +751,7 @@ export async function consumeKaEnergyQuota(
         effectiveTier: tier,
         energyCost: 0,
         requireAuth: true,
-        error: 'Guest preview used. Sign in free for daily KΛ AI access!',
+        error: 'Guest preview used. Sign in free for daily T1 ΛI access!',
         entitlements: await getKaEntitlements(actorKey, userId, usageState),
       };
     }

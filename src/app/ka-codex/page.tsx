@@ -74,7 +74,7 @@ export default function KaCodexBrandPage() {
                   href="/ka-ai"
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/[0.05] hover:bg-white/[0.11] border border-white/12 text-[#E5E0D7] font-mono text-xs transition-all"
                 >
-                  <span>Open KΛ ΛI</span>
+                  <span>Open T1 ΛI</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
@@ -134,7 +134,7 @@ export default function KaCodexBrandPage() {
                     href="/ka-ai"
                     className="inline-flex items-center gap-1.5 text-[#B8B1A6] hover:text-white transition-colors"
                   >
-                    <span>KΛ ΛI Engineering Copilot</span>
+                    <span>T1 ΛI Engineering Copilot</span>
                     <ArrowUpRight className="w-3 h-3" />
                   </Link>
                 </li>

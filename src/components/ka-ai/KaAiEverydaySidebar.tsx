@@ -95,13 +95,13 @@ export function KaAiEverydaySidebar({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
 
-  const displayLabel = userName || userEmail?.split('@')[0] || 'KAI User';
+  const displayLabel = userName || userEmail?.split('@')[0] || 'Tellver User';
   const initials =
     displayLabel
       .split(/\s+/)
       .slice(0, 2)
       .map((p) => p[0]?.toUpperCase() || '')
-      .join('') || 'K';
+      .join('') || 'T';
 
   const sorted = [...threads].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
   const filtered = query.trim()
@@ -140,11 +140,11 @@ export function KaAiEverydaySidebar({
       >
         <div className="p-3.5 space-y-3">
           <div className="flex items-center justify-between px-1">
-            <Link href="/ka-ai" className="inline-flex items-center gap-2.5" title="KΛI Home">
-              <span className={`inline-flex items-center justify-center rounded-xl px-2 py-1 ${isLight ? 'bg-zinc-900' : 'bg-white/[0.06] border border-white/10'}`}>
+            <Link href="/ka-ai" className="inline-flex items-center gap-2.5" title="Tellver Home">
+              <span className={`inline-flex items-center justify-center rounded-xl p-1.5 ${isLight ? 'bg-zinc-900' : 'bg-white/[0.06] border border-white/10'}`}>
                 <KaiBrandEmblem size="sm" />
               </span>
-              <span className="text-[16px] font-semibold tracking-tight">KΛI</span>
+              <span className="text-[16px] font-semibold tracking-tight">Tellver</span>
             </Link>
             <div className="flex items-center gap-1">
               <button
@@ -392,7 +392,7 @@ export function KaAiEverydaySidebar({
               <ArrowLeft className="w-3 h-3" />
               <span>Back to Overview</span>
             </Link>
-            <span className={`text-[11px] font-medium ${isLight ? 'text-zinc-400' : 'text-zinc-500'}`}>KΛI</span>
+            <span className={`text-[11px] font-medium ${isLight ? 'text-zinc-400' : 'text-zinc-500'}`}>Tellver</span>
           </div>
         </div>
       </aside>

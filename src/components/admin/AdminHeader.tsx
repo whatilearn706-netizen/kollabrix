@@ -89,7 +89,7 @@ export function AdminHeader({
   const tabs: { id: AdminTab; label: string; icon: any; category: TabCategory }[] = [
     { id: 'master', label: '👑 ALL 6 MASTER CONTROLS', icon: Crown, category: 'master' },
     { id: 'subscriptions', label: '💳 Subscriptions & Razorpay', icon: CreditCard, category: 'master' },
-    { id: 'kai_shops', label: '🏪 KΛI Shop QRs (15d Pass)', icon: Store, category: 'master' },
+    { id: 'kai_shops', label: '🏪 Tellver Shop QRs (15d Pass)', icon: Store, category: 'master' },
     { id: 'integrations', label: '⚡ Live Integrations & Email Test', icon: Zap, category: 'master' },
     { id: 'arena', label: '⚔️ 2v2 Battleground Arena', icon: Zap, category: 'code' },
     { id: 'arena_bounty', label: '🎯 Arena Bounty (100)', icon: Zap, category: 'code' },
@@ -98,7 +98,7 @@ export function AdminHeader({
     { id: 'id_verifications', label: '🎓 Student ID Verifications', icon: GraduationCap, category: 'campus' },
     { id: 'resources', label: '📚 Learning Resources Hub', icon: BookOpen, category: 'campus' },
     { id: 'hotpatch', label: '🤖 AI Hot-Patch & Code Desk', icon: Code2, category: 'code' },
-    { id: 'spark', label: '✨ KΛ ΛI Templates', icon: Sparkles, category: 'code' },
+    { id: 'spark', label: '✨ T1 ΛI Templates', icon: Sparkles, category: 'code' },
     { id: 'deadlines', label: '⏳ Deadlines Radar', icon: Clock, category: 'campus' },
     { id: 'icpc', label: '⚡ Competitive Practice', icon: Terminal, category: 'campus' },
     { id: 'security', label: '🛡️ WhatsApp Watchdog & Security', icon: ShieldAlert, category: 'security' },

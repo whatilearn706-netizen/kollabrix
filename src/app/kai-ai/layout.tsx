@@ -18,7 +18,7 @@ const notoSansDevanagari = Noto_Sans_Devanagari({
 
 export const metadata: Metadata = {
   title: {
-    absolute: 'KΛI — Everyday Assistant',
+    absolute: 'Tellver — Everyday Assistant',
   },
   description:
     'Simple, fast everyday assistant in English, Hindi, and Hinglish — ask doubts, understand photos or bills, and write clearly.',

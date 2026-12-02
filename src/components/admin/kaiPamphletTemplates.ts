@@ -23,7 +23,7 @@ function formatDisplaySite(origin: string): string {
 }
 
 /**
- * Generates an A4 print-ready HTML sheet of professional New Year 2027 / Classic KΛI QR pamphlets
+ * Generates an A4 print-ready HTML sheet of professional New Year 2027 / Classic Tellver QR pamphlets
  * with zero raw voucher codes printed below the QR.
  */
 export function buildPrintablePamphletHtml(params: {
@@ -74,16 +74,37 @@ export function buildPrintablePamphletHtml(params: {
        </svg>`
     : '';
 
+  const wingPrimary = isNewYearIvory ? '#09090B' : '#FFFFFF';
+  const wingSecondary = isNewYearIvory ? '#475569' : '#94A3B8';
+  const prismWingPath =
+    'M -65.970 2.000 A 66 66 0 1 1 65.894 -3.736 A 13 13 0 0 1 52.915 10.000 L 21.5 10.000 A 10.5 10.5 0 0 1 11.0 -0.5 L 11.0 -4.5 A 10.5 10.5 0 0 1 21.5 -15.0 L 37.081 -15.0 A 40 40 0 0 0 -39.950 2.000 Z';
+
   const cardsHtml = cards
-    .map((c) => {
+    .map((c, idx) => {
       const safeShop = escapeHtml(c.shop_name);
+      const prismSvg = `<svg width="${isLarge ? 20 : isCompact ? 13 : 16}" height="${isLarge ? 20 : isCompact ? 13 : 16}" viewBox="26 26 148 148" fill="none" aria-hidden="true" style="display:inline-block;flex-shrink:0;">
+        <defs>
+          <clipPath id="tvClip${idx}"><rect x="0" y="-80" width="85" height="160"/></clipPath>
+          <mask id="tvM0_${idx}" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200">
+            <rect x="0" y="0" width="200" height="200" fill="white"/>
+            <g transform="translate(100 100) rotate(135)"><g clip-path="url(#tvClip${idx})"><path d="${prismWingPath}" fill="black" stroke="black" stroke-width="12" stroke-linejoin="round"/></g></g>
+          </mask>
+          <mask id="tvM1_${idx}" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200">
+            <rect x="0" y="0" width="200" height="200" fill="white"/>
+            <g transform="translate(100 100) rotate(-45)"><g clip-path="url(#tvClip${idx})"><path d="${prismWingPath}" fill="black" stroke="black" stroke-width="12" stroke-linejoin="round"/></g></g>
+          </mask>
+        </defs>
+        <g mask="url(#tvM0_${idx})"><path d="${prismWingPath}" transform="translate(100 100) rotate(-45)" fill="${wingPrimary}"/></g>
+        <g mask="url(#tvM1_${idx})"><path d="${prismWingPath}" transform="translate(100 100) rotate(135)" fill="${wingSecondary}"/></g>
+      </svg>`;
       return `
       <div class="pamphlet">
         <div class="inner-frame">
           ${sparkleSvg}
           <div class="header-row">
             <div class="brand-lockup">
-              <span class="brand-mark">KΛI</span>
+              ${prismSvg}
+              <span class="brand-mark">Tellver</span>
               ${isNewYear ? '<span class="ny-tag">NEW YEAR 2027</span>' : '<span class="ny-tag">STUDY AI</span>'}
             </div>
             <span class="gift-pill">${c.pass_days} DAYS FREE</span>
@@ -135,7 +156,7 @@ export function buildPrintablePamphletHtml(params: {
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>KΛI ${isNewYear ? 'New Year 2027 ' : ''}QR Pamphlets (${cards.length})</title>
+  <title>Tellver ${isNewYear ? 'New Year 2027 ' : ''}QR Pamphlets (${cards.length})</title>
   <style>
     @page { size: A4; margin: 7mm; }
     * {
@@ -261,7 +282,7 @@ export function buildPrintablePamphletHtml(params: {
 <body>
   <div class="toolbar">
     <div>
-      <strong>${cards.length} KΛI ${isNewYear ? 'New Year 2027 Gift' : 'Titanium'} Pamphlets</strong>
+      <strong>${cards.length} Tellver ${isNewYear ? 'New Year 2027 Gift' : 'Titanium'} Pamphlets</strong>
       <small>Turn ON "Background graphics" in Print dialog for rich dark/gold colors · Cut along dashed outer borders</small>
     </div>
     <button onclick="window.print()">Print / Save Print-Ready PDF</button>

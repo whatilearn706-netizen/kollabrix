@@ -282,11 +282,11 @@ export function KaAiSettingsModal({
                 <div className="font-medium">Subscription Plan</div>
                 <div className={`text-xs ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
                   {activePlan === 'pro'
-                    ? 'KΛI Pro (₹899/mo)'
+                    ? 'T1 Pro (₹899/mo)'
                     : activePlan === 'go'
-                      ? 'KΛI Go (₹229/mo)'
+                      ? 'T1 Go (₹229/mo)'
                       : activePlan === 'shop_pass'
-                        ? 'KΛI 15-Day Shop Pass'
+                        ? 'Tellver 15-Day Shop Pass'
                         : 'Free Plan'}
                 </div>
               </div>
@@ -330,7 +330,7 @@ export function KaAiSettingsModal({
             <div className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-3.5 space-y-2.5">
               <div className="text-xs font-semibold text-rose-500">Delete Account &amp; Data</div>
               <p className={`text-xs ${isLight ? 'text-zinc-600' : 'text-zinc-400'}`}>
-                Permanently deletes your synced KAI AI chats, memory, usage logs, and account.
+                Permanently deletes your synced Tellver chats, memory, usage logs, and account.
               </p>
               <div className="flex gap-2">
                 <input

@@ -86,7 +86,7 @@ export async function createRazorpayOrder(opts: {
         planId: opts.planId,
         userEmail: opts.userEmail || '',
         userName: opts.userName || '',
-        platform: 'Kollabrix KA AI',
+        platform: 'Kollabrix T1 ΛI',
       },
     }),
   });

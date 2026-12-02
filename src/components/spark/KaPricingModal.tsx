@@ -91,7 +91,7 @@ export function KaPricingModal({
         key: orderData.keyId,
         amount: orderData.amount,
         currency: orderData.currency || 'INR',
-        name: 'Kollabrix KΛ AI',
+        name: 'Kollabrix T1 ΛI',
         description: `${orderData.planName} Activation`,
         order_id: orderData.orderId,
         prefill: {
@@ -210,7 +210,7 @@ export function KaPricingModal({
             Pricing that scales with you
           </h1>
           <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-xl mx-auto">
-            Whether you are preparing for hackathons or cracking placements, KΛ AI offers flexible plans designed to grow with your needs.
+            Whether you are preparing for hackathons or cracking placements, T1 ΛI offers flexible plans designed to grow with your needs.
           </p>
 
           {reason && (
@@ -275,7 +275,7 @@ export function KaPricingModal({
                   <span className="text-xs text-slate-400 font-medium">per month</span>
                 </div>
                 <p className="text-xs text-slate-400 mt-2">
-                  Try KΛ AI free before your next lab or build
+                  Try T1 ΛI free before your next lab or build
                 </p>
 
                 {/* CTA Button placed directly below price/subtitle (Neuraxis style) */}
@@ -306,7 +306,7 @@ export function KaPricingModal({
                   <ul className="space-y-3">
                     <li className="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
                       <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
-                      <span>Daily KΛ AI chat — no toggles, just ask</span>
+                      <span>Daily T1 ΛI chat — no toggles, just ask</span>
                     </li>
                     <li className="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
                       <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
@@ -446,7 +446,7 @@ export function KaPricingModal({
                     <li className="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
                       <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
                       <span>
-                        <strong>7 Days of Full-Power KΛ AI</strong> — code, debug &amp; search nonstop
+                        <strong>7 Days of Full-Power T1 ΛI</strong> — code, debug &amp; search nonstop
                       </span>
                     </li>
                     <li className="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
@@ -500,7 +500,7 @@ export function KaPricingModal({
                   <ul className="space-y-3">
                     <li className="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
                       <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
-                      <span><strong>Instant full-speed</strong> KΛ AI capacity recharge</span>
+                      <span><strong>Instant full-speed</strong> T1 ΛI capacity recharge</span>
                     </li>
                     <li className="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
                       <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />

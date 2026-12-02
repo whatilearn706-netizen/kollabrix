@@ -4,7 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { motion } from 'motion/react';
 import { ArrowUpRight, BookOpen, CheckCircle2, Code2, Cpu, Layers, Terminal } from 'lucide-react';
-import { KaBrandEmblem } from '@/components/brands/KaBrandSuite';
+import { KaBrandEmblem, T1BrandEmblem } from '@/components/brands/KaBrandSuite';
 import { KaMonographCover } from '@/components/brands/KaMonographCover';
 import { KaAiParticleOrb } from '@/components/brands/KaAiParticleOrb';
 import { KA_CODEX_BOOKS } from '@/data/kaCodexBooks';
@@ -98,12 +98,12 @@ export function KaEcosystemShowcase() {
               {/* Card Top Row */}
               <div className="flex items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-2.5">
-                  <KaBrandEmblem />
-                  <span className="font-semibold text-base tracking-tight text-white">KΛ ΛI</span>
+                  <T1BrandEmblem />
+                  <span className="font-semibold text-base tracking-tight text-white">T1 ΛI</span>
                 </div>
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-[10px] font-mono font-bold text-sky-200">
                   <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse" />
-                  <span>KΛ-1 · KΛ-PRO</span>
+                  <span>T1 GO · T1 PRO</span>
                 </span>
               </div>
 
@@ -165,17 +165,17 @@ export function KaEcosystemShowcase() {
                 style={{ backgroundColor: '#F4F3EF', color: '#07090E' }}
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full hover:opacity-95 font-semibold text-xs transition-all shadow-[0_8px_24px_rgba(244,243,239,0.18)]"
               >
-                <span>Launch KΛ ΛI Workspace</span>
+                <span>Launch T1 ΛI Workspace</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </Link>
               <Link
                 href="/ka-ai"
                 target="_blank"
                 rel="noopener noreferrer"
-                title="KΛ ΛI (KA AI) — Engineering AI Copilot by Kollabrix"
+                title="T1 ΛI (T1 AI) — Engineering AI Copilot by Kollabrix"
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white/[0.05] hover:bg-white/[0.11] border border-white/15 text-slate-200 hover:text-white font-mono text-xs transition-all"
               >
-                <span>Explore KΛ ΛI Site</span>
+                <span>Explore T1 ΛI Site</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </Link>
             </div>

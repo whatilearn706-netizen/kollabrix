@@ -5,10 +5,10 @@ import Link from 'next/link';
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2, Moon, Sun, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase/client';
 import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
-import { KaBrandEmblem } from '@/components/brands/KaBrandSuite';
+import { KaiBrandEmblem } from '@/components/ka-ai/KaiBrandLogo';
 
 const ROTATING_PHRASES = [
-  'KAI AI',
+  'Tellver',
   "Let's brainstorm",
   "Let's learn",
   "Let's explore",
@@ -45,7 +45,7 @@ interface KaAiAuthGateProps {
 }
 
 /**
- * Full-screen ChatGPT-style onboarding & login gate for KΛI.
+ * Full-screen ChatGPT-style onboarding & login gate for Tellver.
  * Requires users to sign in with Google or Email before chatting or claiming a pass.
  */
 export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: KaAiAuthGateProps) {
@@ -187,10 +187,8 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span className="inline-flex items-center gap-1.5">
-            <span className={`rounded px-1 py-0.5 ${isLight ? 'bg-zinc-900' : ''}`}>
-              <KaBrandEmblem size="sm" />
-            </span>
-            <span>KAI AI</span>
+            <KaiBrandEmblem size="sm" isLight={isLight} />
+            <span>Tellver</span>
           </span>
         </Link>
 
@@ -315,7 +313,7 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
             <form onSubmit={handleEmailSubmit} className="space-y-3">
               <div className="flex items-center justify-between pb-1">
                 <h2 className="text-[16px] font-semibold">
-                  {authMode === 'login' ? 'Log in to KAI AI' : 'Create your KAI AI account'}
+                  {authMode === 'login' ? 'Log in to Tellver' : 'Create your Tellver account'}
                 </h2>
                 <button
                   type="button"

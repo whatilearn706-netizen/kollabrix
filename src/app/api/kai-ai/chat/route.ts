@@ -216,7 +216,7 @@ function buildLeanEverydayPrompt(params: {
   }
 
   const parts = [
-    'You are KΛI, a helpful everyday personal assistant built for students, teachers, families, and everyday phone users.',
+    'You are Tellver, a helpful everyday personal assistant built for students, teachers, families, and everyday phone users.',
     langRule,
     `${modeRule[mode] || modeRule.ask}${hasFiles ? ' Inspect attached files/URLs carefully and answer clearly.' : ''}`,
     formatRule,
@@ -291,7 +291,7 @@ export async function POST(request: NextRequest) {
     const user = await getAuthenticatedKaiUser();
     if (!user?.id) {
       return NextResponse.json(
-        { error: 'Please log in to use KΛI AI.', code: 'AUTH_REQUIRED' },
+        { error: 'Please log in to use Tellver.', code: 'AUTH_REQUIRED' },
         { status: 401 }
       );
     }
@@ -337,10 +337,10 @@ export async function POST(request: NextRequest) {
       if (sub.plan === 'free' || sub.plan === 'shop_pass') {
         const noticeText =
           detectedLang === 'hi'
-            ? '**आज का लाइव मौसम, क्रिकेट स्कोर या ताज़ा भाव जानने के लिए Live Web Search चाहिए (जो KΛI Go प्लान में उपलब्ध है)।**\n\n• पुराने या गलत आंकड़ों से बचने के लिए आज के लाइव अपडेट Google पर देखें।\n• आप यहाँ **पढ़ाई, गणित, कोडिंग, फोटो/बिल समझने या लिखने** के सवाल आराम से पूछ सकते हैं!'
+            ? '**आज का लाइव मौसम, क्रिकेट स्कोर या ताज़ा भाव जानने के लिए Live Web Search चाहिए (जो T1 Go प्लान में उपलब्ध है)।**\n\n• पुराने या गलत आंकड़ों से बचने के लिए आज के लाइव अपडेट Google पर देखें।\n• आप यहाँ **पढ़ाई, गणित, कोडिंग, फोटो/बिल समझने या लिखने** के सवाल आराम से पूछ सकते हैं!'
             : detectedLang === 'hinglish'
-              ? '**Aaj ka live weather, cricket score ya daily rate jaanne ke liye Live Web Search chahiye (jo KΛI Go mein milta hai).**\n\n• Galat ya purane numbers se bachne ke liye aaj ke live updates Google par check karein.\n• Baaki **padhai, math, coding, photo/bill samajhna ya writing** ke sawaal aap yahan pooch sakte hain!'
-              : '**Live real-time updates (today\'s weather, live scores, daily gold/market rates) require Live Web Search in KΛI Go.**\n\n• We never guess outdated live numbers — check Google for today\'s real-time updates.\n• You can keep asking any **study, math, coding, writing, or photo/PDF** questions right here!';
+              ? '**Aaj ka live weather, cricket score ya daily rate jaanne ke liye Live Web Search chahiye (jo T1 Go mein milta hai).**\n\n• Galat ya purane numbers se bachne ke liye aaj ke live updates Google par check karein.\n• Baaki **padhai, math, coding, photo/bill samajhna ya writing** ke sawaal aap yahan pooch sakte hain!'
+              : '**Live real-time updates (today\'s weather, live scores, daily gold/market rates) require Live Web Search in T1 Go.**\n\n• We never guess outdated live numbers — check Google for today\'s real-time updates.\n• You can keep asking any **study, math, coding, writing, or photo/PDF** questions right here!';
         const encoder = new TextEncoder();
         const freeWebStream = new ReadableStream({
           start(ctrl) {
@@ -350,7 +350,7 @@ export async function POST(request: NextRequest) {
             sendSse('meta', {
               cached: true,
               webUsed: false,
-              model: 'KΛI',
+              model: 'Tellver',
               detectedLang,
               activePlan: sub.plan,
               tierMode: 'fast',
@@ -394,11 +394,11 @@ export async function POST(request: NextRequest) {
       const code = usage.denialReason || 'QUOTA_EXCEEDED';
       const errMsg =
         code === 'CHAT_TURN_LIMIT'
-          ? 'This conversation reached its free reply limit. Start a New Chat to keep asking, or upgrade to KΛI Go for longer uninterrupted chats.'
+          ? 'This conversation reached its free reply limit. Start a New Chat to keep asking, or upgrade to T1 Go for longer uninterrupted chats.'
           : code === 'ATTACHMENT_LIMIT'
-            ? 'Daily photo & file upload limit reached — you can still ask text questions anytime, or upgrade to KΛI Go.'
+            ? 'Daily photo & file upload limit reached — you can still ask text questions anytime, or upgrade to T1 Go.'
             : code === 'GLOBAL_CAP'
-              ? 'Free capacity is temporarily busy — resets automatically at midnight IST, or upgrade to KΛI Go for uninterrupted access.'
+              ? 'Free capacity is temporarily busy — resets automatically at midnight IST, or upgrade to T1 Go for uninterrupted access.'
               : "You've reached today's free limit. Limits reset automatically at midnight IST, or upgrade for unlimited conversations.";
       return NextResponse.json(
         {
@@ -490,7 +490,7 @@ export async function POST(request: NextRequest) {
             sendSse(ctrl, 'meta', {
               cached: true,
               webUsed: false,
-              model: 'KΛI AI',
+              model: 'Tellver',
               detectedLang,
               activePlan: usage.activePlan,
               tierMode: usage.tierMode,
@@ -524,7 +524,7 @@ export async function POST(request: NextRequest) {
 
     const keys = await resolveGeminiKeys();
     if (keys.length === 0) {
-      return NextResponse.json({ error: 'KΛI AI service key is not configured.' }, { status: 503 });
+      return NextResponse.json({ error: 'Tellver service key is not configured.' }, { status: 503 });
     }
 
     const { inlineParts, extractedDocsText } = await partitionAttachmentsForGemini(safeAttachments);
@@ -651,7 +651,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (!upstreamResponse || !upstreamResponse.body) {
-      return NextResponse.json({ error: 'Unable to reach KΛI AI right now. Please try again.' }, { status: 502 });
+      return NextResponse.json({ error: 'Unable to reach Tellver right now. Please try again.' }, { status: 502 });
     }
 
     if (memory.enabled) {
@@ -780,6 +780,6 @@ export async function POST(request: NextRequest) {
     });
   } catch (err) {
     console.error('[kai-ai/chat] fatal:', err);
-    return NextResponse.json({ error: 'Unexpected error inside KΛI AI.' }, { status: 500 });
+    return NextResponse.json({ error: 'Unexpected error inside Tellver.' }, { status: 500 });
   }
 }

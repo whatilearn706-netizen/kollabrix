@@ -66,6 +66,51 @@ export function KaBrandEmblem({ className = '', size = 'sm' }: KaBrandEmblemProp
   );
 }
 
+/**
+ * Matching Titanium-Platinum T1Λ emblem for T1 ΛI (replacing KΛ while keeping identical Λ bevel & metallic look).
+ */
+export function T1BrandEmblem({ className = '', size = 'sm' }: KaBrandEmblemProps) {
+  const dims = size === 'md' ? 'w-9 h-5' : 'w-8 h-4';
+  return (
+    <svg
+      viewBox="0 0 54 28"
+      fill="none"
+      aria-hidden="true"
+      className={`${dims} shrink-0 drop-shadow-[0_2px_8px_rgba(226,232,240,0.22)] ${className}`}
+    >
+      <defs>
+        <linearGradient id="t1Platinum" x1="12" y1="3" x2="12" y2="25" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="55%" stopColor="#E2E8F0" />
+          <stop offset="100%" stopColor="#94A3B8" />
+        </linearGradient>
+        <linearGradient id="t1GraphiteLambda" x1="40" y1="3" x2="40" y2="25" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#A1A1AA" />
+          <stop offset="50%" stopColor="#52525B" />
+          <stop offset="100%" stopColor="#27272A" />
+        </linearGradient>
+        <linearGradient id="t1SilverBevel" x1="28" y1="3" x2="52" y2="25" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#F1F5F9" stopOpacity="0.92" />
+          <stop offset="50%" stopColor="#94A3B8" stopOpacity="0.72" />
+          <stop offset="100%" stopColor="#64748B" stopOpacity="0.52" />
+        </linearGradient>
+      </defs>
+      {/* Platinum T */}
+      <path d="M2 4H17.5V8.5H12.2V24H7.3V8.5H2V4Z" fill="url(#t1Platinum)" />
+      {/* Platinum 1 */}
+      <path d="M19.8 7.5L24.8 4H29V24H24V9.8L20.8 11.8L19.8 7.5Z" fill="url(#t1Platinum)" />
+      {/* Matching Sculpted Gunmetal-Graphite Λ */}
+      <path
+        d="M36.6 4H41.8L51.2 24H45.4L39.2 10.4L34.2 21.4L30.6 17.6L36.6 4Z"
+        fill="url(#t1GraphiteLambda)"
+        stroke="url(#t1SilverBevel)"
+        strokeWidth="0.95"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 interface KaSuiteSwitcherProps {
   active: 'ai' | 'codex';
   tone?: 'dark-blue' | 'dark-stone';
@@ -95,7 +140,7 @@ export function KaSuiteSwitcher({ active, tone = 'dark-blue' }: KaSuiteSwitcherP
         }`}
       >
         <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-        <span>KΛ ΛI</span>
+        <span>T1 ΛI</span>
       </Link>
 
       <Link

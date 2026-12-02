@@ -786,7 +786,7 @@ const MAJOR_PROJECT_BLUEPRINTS = [
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#050811] border border-white/10 hover:border-cyan-400/40 text-xs font-mono text-zinc-200 transition-all"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
-                    <span>Launch KΛ AI Studio ↗</span>
+                    <span>Launch T1 ΛI Studio ↗</span>
                   </Link>
                 </div>
               </div>
