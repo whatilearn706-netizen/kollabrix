@@ -134,6 +134,7 @@ export function KaAiCinematicIntro({ onComplete }: KaAiCinematicIntroProps) {
                 ? {
                     x: swapDistance,
                     y: [0, -64, -82, -58, 0, 4, 0],
+                    scale: 1,
                     scaleX: [1, 0.96, 1, 0.96, 1.07, 0.99, 1],
                     scaleY: [1, 1.06, 1.02, 1.06, 0.91, 1.02, 1],
                     rotate: [0, -7, 2, 7, -1.5, 0, 0],
@@ -144,6 +145,7 @@ export function KaAiCinematicIntro({ onComplete }: KaAiCinematicIntroProps) {
                   ? {
                       x: 0,
                       y: 0,
+                      scale: 1,
                       scaleX: 1,
                       scaleY: 1,
                       rotate: 0,
@@ -357,6 +359,7 @@ export function KaAiCinematicIntro({ onComplete }: KaAiCinematicIntroProps) {
                 ? {
                     x: -swapDistance,
                     y: [0, 36, 46, 30, 0, 3, 0],
+                    scale: 1,
                     scaleX: [1, 1.03, 1.02, 1.03, 1.06, 0.99, 1],
                     scaleY: [1, 0.97, 0.98, 0.97, 0.92, 1.02, 1],
                     rotate: [0, 14, -8, -4, 0, 0, 0],
@@ -367,6 +370,7 @@ export function KaAiCinematicIntro({ onComplete }: KaAiCinematicIntroProps) {
                   ? {
                       x: 0,
                       y: 0,
+                      scale: 1,
                       scaleX: 1,
                       scaleY: 1,
                       rotate: 0,
