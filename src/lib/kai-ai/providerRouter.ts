@@ -6,6 +6,7 @@ export interface GroqStreamAttemptResult {
 }
 
 const GROQ_CHAT_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
+const GROQ_CONVERSATIONAL_MODELS = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
 
 /**
  * Decides whether a request should try ultra-fast Groq first (with Gemini failover),
@@ -50,8 +51,12 @@ export async function openGroqStream(params: {
   // Low reasoning effort keeps emotional/casual chat crisp and avoids burning max_tokens inside hidden analysis
   const reasoningEffort =
     isProTier && (intent === 'math_solve' || intent === 'coding') ? 'medium' : 'low';
+  const modelList =
+    intent === 'emotional_talk' || intent === 'casual_chat'
+      ? GROQ_CONVERSATIONAL_MODELS
+      : GROQ_CHAT_MODELS;
 
-  for (const model of GROQ_CHAT_MODELS) {
+  for (const model of modelList) {
     for (const key of groqKeys.slice(0, 2)) {
       try {
         const controller = new AbortController();

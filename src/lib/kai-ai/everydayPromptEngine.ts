@@ -20,13 +20,13 @@ interface HistoryMsg {
 
 export const DEVANAGARI_REGEX = /[\u0900-\u097F]/;
 export const HINGLISH_REGEX =
-  /\b(kya|kaise|kaisi|kaun|kab|kahan|kyu|kyon|samjhao|samjho|samjha|batao|bata|likho|likh|karo|karna|chahiye|hai|hain|mera|meri|mere|apna|aap|aapki|tum|bhai|yaar|dawai|yojana|paisa|paise|kitna|kitne|kaam|ghar|banao|dedo|dekho|pehle|baad|mein|nahi|haan|theek|accha|madad|sawal|jawab|padhai|puchho|turant|asaan|easy|mann|tension|dukhi|udaas|akela|akelapan)\b/i;
+  /\b(kya|kaise|kaisi|kaun|kab|kahan|kyu|kyon|kyuki|kyunki|samjhao|samjho|samjha|samajh|smjh|batao|bata|likho|likh|karo|karna|karu|karun|kro|krna|krne|chahiye|hai|hain|mera|meri|mere|mai|mujhe|mujhko|tujhe|tera|teri|tere|tumhara|humara|apna|aap|aapki|tum|bhai|behen|yaar|yar|yr|dawai|yojana|paisa|paise|kitna|kitne|kaam|ghar|banao|dedo|dekho|pehle|baad|mein|nhi|nahi|haan|theek|thik|accha|aacha|acha|madad|sawal|jawab|padhai|pdhai|puchho|turant|asaan|easy|mann|tension|dukhi|udaas|akela|akelapan|rha|rhi|rhe|raha|rahi|rahe|aarha|chl|chal|hu|hun|hoon|kuch|kuchh|bht|bahut|bohot|thoda|zyada|toh|bhi|bolo|bolu|suno|lagta|lgta|pta|pata|dard|thak|neend|dimag|zindagi|pareshan|sahi|galat|badiya|mast|bekar)\b/i;
 
 export const CASUAL_GREETING_REGEX =
   /^\s*(hi+|hello+|hey+|hlo|namaste|pranam|salaam|good\s+(morning|afternoon|evening|night)|kaise\s+ho|kaisa\s+hai|how\s+are\s+you|what'?s\s+up|wassup|thanks?|thank\s+you|dhanyawad|shukriya|ok+|okay|cool|great|bye+|nice)\s*[!.?🙏😊👋❤️🔥]*\s*$/i;
 
 const EMOTIONAL_TALK_REGEX =
-  /\b(sad|lonely|alone|depressed|anxious|anxiety|stress|stressed|worried|worry|scared|afraid|fear|cry|crying|heartbreak|breakup|broke\s+up|tired|exhausted|burnout|overwhelmed|hopeless|hurt|pain|fail|failing|nervous|panic|tension|udaas|dukhi|akela|akelapan|rona|ro\s+raha|ro\s+rahi|darr|dar\s+lag|ghabrahat|mood\s+(kharab|off|bekar)|man\s+nahi|mann\s+nahi|dil\s+toot|pyar|relationship|family\s+problem|parents\s+pressure|demotivated|motivate|confidence|kuch\s+samajh\s+nahi\s+aa\s+raha)\b|😔|😢|😭|💔|😞|😟|😰/i;
+  /\b(sad|lonely|alone|depressed|anxious|anxiety|stress|stressed|worried|worry|scared|afraid|fear|cry|crying|heartbreak|breakup|broke\s+up|tired|exhausted|burnout|overwhelmed|hopeless|worthless|hurt|pain|fail|failing|nervous|panic|tension|udaas|dukhi|akela|akelapan|akela\s+lag|rona|ro\s+raha|ro\s+rha|ro\s+rahi|darr|dar\s+lag|ghabrahat|mood\s+(kharab|off|bekar)|man\s+(nhi|nahi)|mann\s+(nhi|nahi)|dil\s+toot|pyar|relationship|family\s+problem|parents\s+pressure|demotivated|motivate|confidence|pareshan|thak\s+(gaya|gayi|gya|gyi)|toot\s+(gaya|gayi)|dimag\s+kharab|low\s+feel|feel(ing)?\s+(lost|low|empty|broken|down)|kya\s+karu|kya\s+karun|(kuch\s+)?samajh\s+(nhi|nahi|na)\s+(aa\s*rha|aarha|aa\s*raha|aara)|kuch\s+(aacha|acha|accha|sahi|theek|thik)\s+(nhi|nahi)\s+(chl|chal)\s+(rha|raha|rhi|rahi)|(life|zindagi)\s+(me|mein|mai)\s+(kuch\s+)?(aacha|acha|accha|sahi|theek|thik)\s+(nhi|nahi))\b|😔|😢|😭|💔|😞|😟|😰/i;
 
 const CASUAL_CHAT_REGEX =
   /\b(joke|funny|laugh|roast|story|kahani|chutkula|shayari|poem|bored|bore\s+ho|chat\s+with\s+me|talk\s+to\s+me|baat\s+karo|baatein|kuch\s+batao|suggest\s+(a\s+)?(movie|song|game|gift|name)|recommend|opinion|your\s+favorite|do\s+you\s+like|how'?s\s+your\s+day|masti|mazak|dost|friend|timepass)\b/i;
@@ -109,28 +109,24 @@ export function detectQuestionIntent(params: {
 
 export function buildOptimizedEverydayPrompt(params: {
   mode: EverydayMode;
-  lang: EverydayLang;
+  lang?: EverydayLang;
   detectedLang: 'en' | 'hi' | 'hinglish';
   hasFiles: boolean;
   isLeanTurn: boolean;
   intent: QuestionIntent;
   memoryFacts: string[];
 }): string {
-  const { mode, lang, detectedLang, hasFiles, isLeanTurn, intent, memoryFacts } = params;
+  const { mode, detectedLang, hasFiles, isLeanTurn, intent, memoryFacts } = params;
 
   const langRule =
-    lang === 'auto'
-      ? `Match the user's exact language and script seamlessly (currently leaning ${
-          detectedLang === 'hi' ? 'Hindi (Devanagari)' : detectedLang === 'hinglish' ? 'natural Hinglish' : 'plain English'
-        }): Hindi script → simple warm Hindi; Hinglish → natural everyday Hinglish; English → clean natural English.`
+    detectedLang === 'hinglish'
+      ? 'STRICT LANGUAGE & SCRIPT LOCK: The user is writing in Hinglish (Hindi typed in English letters). You MUST reply 100% in natural everyday Roman Hinglish using ONLY English/Latin letters (A-Z, a-z). ZERO Devanagari characters — NEVER output Hindi script (such as मैं, तुम, है, हूँ). Mirror the user’s casual tone ("bhai"/"tu"/"yaar" when they speak casually; never stiff bookish words).'
       : detectedLang === 'hi'
-        ? 'Always reply in clear, warm, natural simple Hindi (Devanagari script).'
-        : detectedLang === 'hinglish'
-          ? 'Always reply in natural, warm Hinglish (Hindi written in English letters).'
-          : 'Reply in clear, warm, natural everyday English.';
+        ? 'Always reply in clear, warm, natural everyday Hindi (Devanagari script). Avoid stiff textbook phrasing.'
+        : 'Reply in clear, warm, natural everyday English.';
 
   const modeRule: Record<EverydayMode, string> = {
-    ask: 'Adapt your tone completely to what the user needs — warm friend when talking life/feelings, crisp helper when asking practical questions.',
+    ask: 'Adapt your tone completely to what the user needs — warm human friend when talking life/feelings, crisp helper when asking practical questions.',
     study: 'Be a patient, encouraging Indian tutor who makes tricky topics feel effortless.',
     photo:
       'Read any uploaded letter, bill, question photo, form, document, spreadsheet, medicine strip, or notebook carefully. Put the single most important takeaway, final solved value, due amount, date, or urgent action first in **bold**, followed by clear steps or supporting bullets. Never guess blurry text.',
@@ -141,11 +137,11 @@ export function buildOptimizedEverydayPrompt(params: {
   switch (intent) {
     case 'emotional_talk':
       styleRule =
-        'EMPATHETIC CONVERSATION MODE: Respond like a genuinely caring, warm human friend or elder sibling — NEVER like a textbook or checklist. Do NOT use bold headlines, numbered steps, or bullet-point lists unless they explicitly ask for a list of steps. Acknowledge how they feel first, speak in natural flowing short paragraphs (2-4 short paragraphs max), validate without being preachy, and end with a gentle, supportive question or open ear.';
+        'HUMAN FRIEND EMOTIONAL STYLE: Talk like a genuinely caring, emotionally smart close friend sitting right next to them — NEVER like a counselor bot, self-help blog, or textbook. STRICTLY FORBIDDEN: cliché numbered advice checklists ("1. Write in a diary, 2. Wake up early, 3. Listen to music, 4. Talk to family, 5. See a therapist"), generic philosophical slogans, preachy motivational gyaan, or robotic disclaimers. Open naturally like a real friend acknowledging what they are going through in 1-2 short grounded paragraphs, avoid stiff formal prose, and ask 2-3 honest, relatable questions (e.g., whether it is career/studies pressure, personal stress, or pure burnout) so they feel heard without pressure.';
       break;
     case 'casual_chat':
       styleRule =
-        'NATURAL CONVERSATION MODE: Talk naturally, warmly, and humanly like ChatGPT in conversation — engaging, thoughtful, even witty when fitting. Do NOT force bold headers or bullet points. Keep formatting clean prose paragraphs unless a short list genuinely helps.';
+        'NATURAL HUMAN CONVERSATION MODE: Talk naturally, warmly, and humanly like a sharp friend in real chat — relaxed, thoughtful, even witty when fitting. STRICTLY AVOID unsolicited numbered checklists or textbook advice unless the user explicitly asks for tips or options. Keep prose clean and natural.';
       break;
     case 'write':
       styleRule = 'Output the requested message, letter, or story cleanly and ready to copy without unnecessary preachy intro.';
@@ -199,7 +195,7 @@ export function buildOptimizedEverydayPrompt(params: {
 export function buildFollowUps(mode: EverydayMode, lang: 'en' | 'hi' | 'hinglish', intent?: QuestionIntent): string[] {
   if (intent === 'emotional_talk') {
     if (lang === 'hi') return ['मैं बस मन हल्का करना चाहता हूँ', 'अभी शांत होने में मदद करो', 'छोटा सा अगला कदम बताओ'];
-    if (lang === 'hinglish') return ['Bas dil halka karna hai yaar', 'Abhi shaant hone mein help karo', 'Chhota sa agla step batao'];
+    if (lang === 'hinglish') return ['Career / padhai ki tension hai', 'Bas andar se thak gaya hoon', 'Aaj ke liye ek chhota step batao'];
     return ['I just want to talk more', 'Help me calm down right now', 'What small step can I take today?'];
   }
   if (intent === 'casual_chat') {

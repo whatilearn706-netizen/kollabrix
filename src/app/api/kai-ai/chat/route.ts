@@ -302,6 +302,16 @@ export async function POST(request: NextRequest) {
     const safeAttachments = rawAttachments.slice(0, maxFiles);
     const useGoogleSearch = wantsLiveWeb && usage.webAllowed;
 
+    const { inlineParts, extractedDocsText } = await partitionAttachmentsForGemini(safeAttachments);
+    const urlContextBlocks = extractedUrls.map((u) => `Source URL (${u.url}):\n${u.text}`);
+    const intent = detectQuestionIntent({
+      mode,
+      prompt: shapedPrompt,
+      hasFiles: safeAttachments.length > 0 || urlContextBlocks.length > 0,
+      historyLength: safeHistory.length,
+      liveSearchRegex: LIVE_SEARCH_REGEX,
+    });
+
     const memory = await loadUserMemoryFacts(user.id);
     const memoryTexts = memory.enabled ? memory.facts.map((f) => f.text) : [];
     const smartCache = buildSmartCacheMeta({
@@ -315,7 +325,7 @@ export async function POST(request: NextRequest) {
       memoryTexts,
     });
 
-    if (smartCache.cacheable && smartCache.cacheKey) {
+    if (intent !== 'emotional_talk' && smartCache.cacheable && smartCache.cacheKey) {
       const cached = await lookupSmartCachedAnswer({
         cacheKey: smartCache.cacheKey,
         keywordSig: smartCache.keywordSig,
@@ -347,19 +357,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Tellver AI keys are not configured on the server.' }, { status: 500 });
     }
 
-    const { inlineParts, extractedDocsText } = await partitionAttachmentsForGemini(safeAttachments);
-    const urlContextBlocks = extractedUrls.map((u) => `Source URL (${u.url}):\n${u.text}`);
     const enrichedPromptParts = [shapedPrompt];
     if (extractedDocsText.length > 0) enrichedPromptParts.push(`\n[Uploaded File Content]\n${extractedDocsText.join('\n\n')}`);
     if (urlContextBlocks.length > 0) enrichedPromptParts.push(`\n[Fetched Web Page Content]\n${urlContextBlocks.join('\n\n')}`);
-
-    const intent = detectQuestionIntent({
-      mode,
-      prompt: shapedPrompt,
-      hasFiles: safeAttachments.length > 0 || urlContextBlocks.length > 0,
-      historyLength: safeHistory.length,
-      liveSearchRegex: LIVE_SEARCH_REGEX,
-    });
 
     const systemPrompt = buildOptimizedEverydayPrompt({
       mode,
@@ -553,11 +553,14 @@ export async function POST(request: NextRequest) {
           });
         }
 
-        const finalDetectedLang = DEVANAGARI_REGEX.test(fullText)
-          ? 'hi'
-          : HINGLISH_REGEX.test(fullText)
+        const finalDetectedLang =
+          detectedLang === 'hinglish'
             ? 'hinglish'
-            : detectedLang;
+            : DEVANAGARI_REGEX.test(fullText)
+              ? 'hi'
+              : HINGLISH_REGEX.test(fullText)
+                ? 'hinglish'
+                : detectedLang;
         sendSse('done', {
           followUps: buildFollowUps(mode, finalDetectedLang, intent),
           cached: false,
