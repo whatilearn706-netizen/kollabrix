@@ -166,9 +166,9 @@ export default function KaiAiPage() {
     }
     try {
       const params = new URLSearchParams(window.location.search);
-      const claimCode = params.get('claim') || params.get('code');
+      const claimCode = params.get('pass') || params.get('claim');
       if (claimCode) {
-        window.location.replace(`/kai-ai/claim?code=${encodeURIComponent(claimCode)}`);
+        window.location.replace(`/kai-ai/claim?pass=${encodeURIComponent(claimCode)}`);
         return;
       }
       const savedTheme = localStorage.getItem(THEME_KEY);

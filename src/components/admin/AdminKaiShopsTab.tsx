@@ -123,7 +123,7 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
     const cleanOrigin = origin.replace(/\/+$/, '');
     return Promise.all(
       rows.map(async (row) => {
-        const claimUrl = `${cleanOrigin}/kai-ai/claim?code=${encodeURIComponent(row.code)}`;
+        const claimUrl = `${cleanOrigin}/kai-ai/claim?pass=${encodeURIComponent(row.code)}`;
         const qrDataUrl = await QRCode.toDataURL(claimUrl, {
           width: 240,
           margin: 1,

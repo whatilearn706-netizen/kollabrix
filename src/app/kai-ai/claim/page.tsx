@@ -43,7 +43,14 @@ function getOrCreateDeviceToken(): string {
 
 function ClaimPassContent() {
   const searchParams = useSearchParams();
-  const initialCode = (searchParams.get('code') || searchParams.get('claim') || '').trim().toUpperCase();
+  const initialCode = (
+    searchParams.get('pass') ||
+    searchParams.get('claim') ||
+    searchParams.get('code') ||
+    ''
+  )
+    .trim()
+    .toUpperCase();
   const { user, isLoading: authLoading } = useAuth();
 
   const [isLight, setIsLight] = useState(false);
