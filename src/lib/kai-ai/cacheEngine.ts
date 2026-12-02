@@ -21,7 +21,7 @@ const FOLLOWUP_REF_REGEX =
   /\b(it|its|this|that|these|those|above|previous|earlier|more|detail|details|example|shorter|longer|simpler|translate|again|next|isko|iske|iska|ise|isme|aur|phir|dobara|step by step)\b/i;
 
 const LOW_QUALITY_REFUSAL_REGEX =
-  /\b(sorry,\s*i could not|i cannot|unable to reach|please upload|please share the full|as an ai language model|cannot determine|not enough information)\b/i;
+  /\b(sorry,\s*i could not|i cannot|unable to reach|please upload|please share the full|as an ai language model|cannot determine|not enough information|trained by google|google's gemini|powered by gemini)\b/i;
 
 export interface SmartCacheLookupMeta {
   cacheable: boolean;

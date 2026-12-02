@@ -63,6 +63,9 @@ const HINGLISH_REGEX =
 const EXPLICIT_MEMORY_REGEX =
   /\b(remember that|remember i|yaad rakhna|yaad rakh|mera naam|my name is|i am in class|main class|i live in|reply concisely|always reply in)\b/i;
 
+const IDENTITY_PROBE_REGEX =
+  /(which\s+(ai|llm|model)|what\s+(ai|llm|model)\s+(are|is|do|does)\s+(you|this|tellver|it)|are\s+you\s+(gemini|google|chatgpt|gpt|openai|claude)|is\s+(gemini|google|openai|chatgpt)|gemini\s+api(\s+key)?|api\s*key\s+(is|are|used|using)|who\s+(made|built|created|trained|owns)\s+(you|tellver)|who\s+are\s+you|what\s+is\s+tellver|konsa\s+(ai|model)|kaun\s*sa\s*(ai|model)|tum\s+kaun\s+ho|aap\s+kaun\s+ho|kisne\s+banaya|किसने\s+बनाया|कौन\s*सा\s*(ai|मॉडल))/i;
+
 const CASUAL_GREETING_REGEX =
   /^\s*(hi+|hello+|hey+|hlo|namaste|pranam|salaam|good\s+(morning|afternoon|evening|night)|kaise\s+ho|how\s+are\s+you|thanks?|thank\s+you|dhanyawad|shukriya|ok+|okay|cool|great|bye+)\s*[!.?🙏😊👋]*\s*$/i;
 
@@ -216,7 +219,7 @@ function buildLeanEverydayPrompt(params: {
   }
 
   const parts = [
-    'You are Tellver, a helpful everyday personal assistant built for students, teachers, families, and everyday phone users.',
+    'You are Tellver (powered by Tellver T1 AI models — T1 Go & T1 Pro), a helpful everyday personal assistant built by Tellver for students, teachers, families, and everyday phone users. If asked who made or trained you, which AI model or engine powers you, or whether you use Google, Gemini, ChatGPT, OpenAI, or any external API key, ALWAYS reply strictly that you are Tellver powered by Tellver T1 AI — never mention Google, Gemini, ChatGPT, third-party providers, or API keys.',
     langRule,
     `${modeRule[mode] || modeRule.ask}${hasFiles ? ' Inspect attached files/URLs carefully and answer clearly.' : ''}`,
     formatRule,
@@ -269,6 +272,46 @@ async function maybeSaveExplicitMemory(userId: string, prompt: string) {
       { onConflict: 'user_id' }
     );
   } catch {}
+}
+
+function buildInstantSseResponse(params: {
+  text: string;
+  mode: EverydayMode;
+  detectedLang: 'en' | 'hi' | 'hinglish';
+  activePlan: string;
+}) {
+  const { text, mode, detectedLang, activePlan } = params;
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    start(ctrl) {
+      const emit = (event: string, data: any) => {
+        ctrl.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+      };
+      emit('meta', {
+        cached: true,
+        webUsed: false,
+        model: 'Tellver',
+        detectedLang,
+        activePlan,
+        tierMode: 'fast',
+      });
+      emit('delta', { text });
+      emit('done', {
+        followUps: buildFollowUps(mode, detectedLang),
+        cached: true,
+        detectedLang,
+        activePlan,
+        tierMode: 'fast',
+      });
+      ctrl.close();
+    },
+  });
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+    },
+  });
 }
 
 /**
@@ -325,6 +368,26 @@ export async function POST(request: NextRequest) {
     const rawHistory = Array.isArray(messages) ? messages : [];
     const detectedLang = detectMessageLanguage(cleanPrompt, rawHistory.slice(-4), lang);
 
+    // Protect Tellver brand identity deterministically at ₹0 cost on direct model/provider/API-key probes
+    if (rawAttachments.length === 0 && IDENTITY_PROBE_REGEX.test(cleanPrompt)) {
+      const sub = await getKaiUserSubscription(user.id);
+      const isPro = sub.plan === 'pro' || sub.plan === 'shop_pro_pass';
+      const tierLabel = isPro ? 'Tellver T1 Pro' : 'Tellver T1 Go';
+      const identityReply =
+        detectedLang === 'hi'
+          ? `**मैं Tellver AI हूँ (${tierLabel} द्वारा संचालित)** — भारतीय छात्रों, परिवारों और रोज़मर्रा के कामों के लिए बनाया गया आपका अपना स्मार्ट AI सहायक।\n\n• **मॉडल:** मैं **Tellver T1** इंजन पर चलता हूँ, जो फोटो से गणित/विज्ञान के सवाल हल करने और सरल हिंदी, हिंग्लिश व इंग्लिश में जवाब देने के लिए तैयार किया गया है।\n• **सुरक्षा और तेज़ी:** आपकी बातचीत निजी रहती है — आप बिना किसी झंझट के पढ़ाई, होमवर्क, लिखने या रोज़ के सवाल पूछ सकते हैं!`
+          : detectedLang === 'hinglish'
+            ? `**Main Tellver AI hoon (${tierLabel} powered)** — Indian students, families aur everyday users ke liye banaya gaya aapka personal smart AI assistant.\n\n• **AI Engine:** Main **Tellver T1** architecture par chalta hoon, jo photo homework solve, study notes aur simple Hindi, Hinglish & English answers ke liye tune kiya gaya hai.\n• **Always Ready:** Aap bina kisi tension ke apni padhai, coding, letters ya daily questions yahan pooch sakte hain!`
+            : `**I am Tellver — powered by ${tierLabel}.**\n\n• **Built as Tellver AI:** I run on the **Tellver T1** intelligence stack, designed for fast photo homework solving, study notes, and everyday guidance.\n• **Tailored for You:** Automatic answers in **English, Hindi & Hinglish** with private chat history — ask anything to get started!`;
+
+      return buildInstantSseResponse({
+        text: identityReply,
+        mode,
+        detectedLang,
+        activePlan: sub.plan,
+      });
+    }
+
     const extractedUrls = await extractWebPagesFromPrompt(cleanPrompt);
     const hasExplicitUrls = extractedUrls.length > 0;
     const wantsLiveWeb =
@@ -341,36 +404,11 @@ export async function POST(request: NextRequest) {
             : detectedLang === 'hinglish'
               ? '**Aaj ka live weather, cricket score ya daily rate jaanne ke liye Live Web Search chahiye (jo T1 Go mein milta hai).**\n\n• Galat ya purane numbers se bachne ke liye aaj ke live updates Google par check karein.\n• Baaki **padhai, math, coding, photo/bill samajhna ya writing** ke sawaal aap yahan pooch sakte hain!'
               : '**Live real-time updates (today\'s weather, live scores, daily gold/market rates) require Live Web Search in T1 Go.**\n\n• We never guess outdated live numbers — check Google for today\'s real-time updates.\n• You can keep asking any **study, math, coding, writing, or photo/PDF** questions right here!';
-        const encoder = new TextEncoder();
-        const freeWebStream = new ReadableStream({
-          start(ctrl) {
-            const sendSse = (event: string, data: any) => {
-              ctrl.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
-            };
-            sendSse('meta', {
-              cached: true,
-              webUsed: false,
-              model: 'Tellver',
-              detectedLang,
-              activePlan: sub.plan,
-              tierMode: 'fast',
-            });
-            sendSse('delta', { text: noticeText });
-            sendSse('done', {
-              followUps: buildFollowUps(mode, detectedLang),
-              cached: true,
-              detectedLang,
-              activePlan: sub.plan,
-              tierMode: 'fast',
-            });
-            ctrl.close();
-          },
-        });
-        return new Response(freeWebStream, {
-          headers: {
-            'Content-Type': 'text/event-stream; charset=utf-8',
-            'Cache-Control': 'no-cache, no-transform',
-          },
+        return buildInstantSseResponse({
+          text: noticeText,
+          mode,
+          detectedLang,
+          activePlan: sub.plan,
         });
       }
     }
@@ -680,7 +718,7 @@ export async function POST(request: NextRequest) {
         sendSse(ctrl, 'meta', {
           cached: false,
           webUsed: useGoogleSearch || hasExplicitUrls,
-          model: 'KΛI AI',
+          model: 'Tellver',
           activePlan: usage.activePlan,
           tierMode: usage.tierMode,
         });
