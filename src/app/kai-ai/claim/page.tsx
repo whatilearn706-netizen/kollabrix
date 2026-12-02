@@ -22,6 +22,7 @@ import { KaAiAuthGate } from '@/components/ka-ai/KaAiAuthGate';
 
 const DEVICE_TOKEN_KEY = 'kai_shop_dev_token_v1';
 const DEVICE_CLAIMED_KEY = 'kai_shop_pass_claimed_v1';
+const PENDING_PASS_KEY = 'kai_pending_shop_pass_v1';
 const THEME_KEY = 'kai_ai_everyday_theme_v1';
 
 function getOrCreateDeviceToken(): string {
@@ -43,7 +44,7 @@ function getOrCreateDeviceToken(): string {
 
 function ClaimPassContent() {
   const searchParams = useSearchParams();
-  const initialCode = (
+  const urlCode = (
     searchParams.get('pass') ||
     searchParams.get('claim') ||
     searchParams.get('code') ||
@@ -54,8 +55,8 @@ function ClaimPassContent() {
   const { user, isLoading: authLoading } = useAuth();
 
   const [isLight, setIsLight] = useState(false);
-  const [codeInput, setCodeInput] = useState(initialCode);
-  const [activeCode, setActiveCode] = useState(initialCode);
+  const [codeInput, setCodeInput] = useState(urlCode);
+  const [activeCode, setActiveCode] = useState(urlCode);
   const [checking, setChecking] = useState(true);
   const [claiming, setClaiming] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
@@ -69,7 +70,7 @@ function ClaimPassContent() {
     shopName: string;
     passDays: number;
   }>({
-    status: initialCode ? 'checking' : 'no_code',
+    status: urlCode ? 'checking' : 'no_code',
     eligible: false,
     deviceLocked: false,
     shopName: '',
@@ -87,8 +88,16 @@ function ClaimPassContent() {
     try {
       const t = localStorage.getItem(THEME_KEY);
       if (t === 'light') setIsLight(true);
+      const savedPending = localStorage.getItem(PENDING_PASS_KEY);
+      if (!urlCode && savedPending) {
+        setCodeInput(savedPending);
+        setActiveCode(savedPending);
+        setPendingAutoClaim(true);
+      } else if (urlCode && savedPending === urlCode) {
+        setPendingAutoClaim(true);
+      }
     } catch {}
-  }, []);
+  }, [urlCode]);
 
   const checkEligibility = useCallback(async (targetCode: string) => {
     setChecking(true);
@@ -107,8 +116,21 @@ function ClaimPassContent() {
       const data = await res.json().catch(() => null);
       if (data) {
         const isLocked = Boolean(data.deviceLocked || localClaimed);
+        const resolvedStatus = isLocked ? 'device_locked' : data.status || 'invalid';
+        if (
+          resolvedStatus === 'device_locked' ||
+          resolvedStatus === 'used' ||
+          resolvedStatus === 'account_claimed' ||
+          resolvedStatus === 'paid_plan' ||
+          resolvedStatus === 'invalid' ||
+          resolvedStatus === 'revoked'
+        ) {
+          try {
+            localStorage.removeItem(PENDING_PASS_KEY);
+          } catch {}
+        }
         setCheckState({
-          status: isLocked ? 'device_locked' : data.status || 'invalid',
+          status: resolvedStatus,
           eligible: !isLocked && Boolean(data.eligible),
           deviceLocked: isLocked,
           shopName: data.shopName || '',
@@ -147,6 +169,10 @@ function ClaimPassContent() {
       }
 
       if (!res.ok || !data?.ok) {
+        try {
+          localStorage.removeItem(PENDING_PASS_KEY);
+        } catch {}
+        setPendingAutoClaim(false);
         if (data?.deviceLocked) {
           try {
             localStorage.setItem(DEVICE_CLAIMED_KEY, '1');
@@ -159,6 +185,7 @@ function ClaimPassContent() {
 
       try {
         localStorage.setItem(DEVICE_CLAIMED_KEY, '1');
+        localStorage.removeItem(PENDING_PASS_KEY);
       } catch {}
       setShowAuth(false);
       setPendingAutoClaim(false);
@@ -174,15 +201,33 @@ function ClaimPassContent() {
     }
   }, [checkState.shopName]);
 
-  // Auto-claim cleanly the instant a user finishes logging in / signing up
+  // Auto-claim cleanly the instant a user finishes logging in / returning from Google OAuth
   useEffect(() => {
-    if (user?.id && pendingAutoClaim && activeCode && !autoClaimFiredRef.current) {
+    let hasPending = pendingAutoClaim;
+    try {
+      if (!hasPending && activeCode && localStorage.getItem(PENDING_PASS_KEY) === activeCode) {
+        hasPending = true;
+      }
+    } catch {}
+    if (
+      user?.id &&
+      hasPending &&
+      activeCode &&
+      !claiming &&
+      !claimedResult &&
+      !errorMsg &&
+      checkState.status === 'ready' &&
+      !autoClaimFiredRef.current
+    ) {
       autoClaimFiredRef.current = true;
       void performClaim(activeCode);
     }
-  }, [user?.id, pendingAutoClaim, activeCode, performClaim]);
+  }, [user?.id, pendingAutoClaim, activeCode, claiming, claimedResult, errorMsg, checkState.status, performClaim]);
 
   if (showAuth && !user) {
+    const returnNext = activeCode
+      ? `/kai-ai/claim?pass=${encodeURIComponent(activeCode)}`
+      : '/kai-ai/claim';
     return (
       <div className="min-h-[100dvh] w-full flex flex-col">
         <div
@@ -197,7 +242,11 @@ function ClaimPassContent() {
           {checkState.shopName ? ` from ${checkState.shopName}` : ''}
         </div>
         <div className="flex-1">
-          <KaAiAuthGate isLight={isLight} onToggleTheme={() => setIsLight((p) => !p)} />
+          <KaAiAuthGate
+            isLight={isLight}
+            nextPath={returnNext}
+            onToggleTheme={() => setIsLight((p) => !p)}
+          />
         </div>
       </div>
     );
@@ -348,6 +397,9 @@ function ClaimPassContent() {
               disabled={claiming}
               onClick={() => {
                 if (!user?.id) {
+                  try {
+                    if (activeCode) localStorage.setItem(PENDING_PASS_KEY, activeCode);
+                  } catch {}
                   setPendingAutoClaim(true);
                   setShowAuth(true);
                 } else {

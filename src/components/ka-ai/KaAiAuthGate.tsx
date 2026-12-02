@@ -41,13 +41,15 @@ function GoogleLogo({ className = 'w-5 h-5' }: { className?: string }) {
 interface KaAiAuthGateProps {
   isLight: boolean;
   onToggleTheme: () => void;
+  nextPath?: string;
 }
 
 /**
- * Full-screen ChatGPT-style onboarding & login gate for Everyday KΛ AI.
- * Requires users to sign in with Google or Email before chatting.
+ * Full-screen ChatGPT-style onboarding & login gate for KΛI.
+ * Requires users to sign in with Google or Email before chatting or claiming a pass.
  */
-export function KaAiAuthGate({ isLight, onToggleTheme }: KaAiAuthGateProps) {
+export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: KaAiAuthGateProps) {
+  const safeNext = nextPath && nextPath.startsWith('/') ? nextPath : '/kai-ai';
   const [phraseIdx, setPhraseIdx] = useState(0);
   const [showEmailForm, setShowEmailForm] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
@@ -90,7 +92,7 @@ export function KaAiAuthGate({ isLight, onToggleTheme }: KaAiAuthGateProps) {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${origin}/auth/callback?next=/kai-ai`,
+          redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
           queryParams: {
             access_type: 'offline',
             prompt: 'consent',
@@ -141,7 +143,7 @@ export function KaAiAuthGate({ isLight, onToggleTheme }: KaAiAuthGateProps) {
           email: cleanEmail,
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback?next=/kai-ai`,
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
             data: {
               full_name: fullName.trim() || cleanEmail.split('@')[0],
             },

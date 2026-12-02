@@ -166,7 +166,7 @@ export default function KaiAiPage() {
     }
     try {
       const params = new URLSearchParams(window.location.search);
-      const claimCode = params.get('pass') || params.get('claim');
+      const claimCode = params.get('pass') || params.get('claim') || localStorage.getItem('kai_pending_shop_pass_v1');
       if (claimCode) {
         window.location.replace(`/kai-ai/claim?pass=${encodeURIComponent(claimCode)}`);
         return;
