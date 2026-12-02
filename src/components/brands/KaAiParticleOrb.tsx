@@ -129,7 +129,7 @@ export function KaAiParticleOrb({ onClick, size = 280 }: KaAiParticleOrbProps) {
     <button
       type="button"
       onClick={onClick}
-      aria-label="Activate KΛ ΛI Voice & Prompt Studio"
+      aria-label="Activate T1 ΛI Voice & Prompt Studio"
       style={{ width: `${size}px`, height: `${size}px` }}
       className="relative group inline-flex items-center justify-center cursor-pointer focus:outline-none"
     >
