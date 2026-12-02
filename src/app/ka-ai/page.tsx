@@ -6,7 +6,6 @@ import { motion, AnimatePresence } from 'motion/react';
 import { RotateCcw, Sparkles } from 'lucide-react';
 import { KaAiCinematicIntro } from '@/components/brands/KaAiCinematicIntro';
 import { KaAiParticleOrb } from '@/components/brands/KaAiParticleOrb';
-import { T1BrandEmblem } from '@/components/brands/KaBrandSuite';
 import { KaiBrandEmblem } from '@/components/ka-ai/KaiBrandLogo';
 import { getKaAiHomePath, getKollabrixHomeUrl } from '@/lib/kaBrandDomains';
 
@@ -74,7 +73,7 @@ export default function KaAiBrandPage() {
 
   return (
     <div className="min-h-screen bg-[#01030A] text-white relative overflow-x-hidden font-sans selection:bg-blue-500/30 selection:text-white">
-      {/* Phase 1: Full-Screen Cinematic Tellver -> T1 -> T1 ΛI Morph */}
+      {/* Phase 1: Full-Screen Cinematic Tellver -> T1 ΛI Morph */}
       <AnimatePresence>
         {!introDone && (
           <KaAiCinematicIntro key={introRunKey} onComplete={handleIntroComplete} />
@@ -279,13 +278,14 @@ export default function KaAiBrandPage() {
             {/* Footer Content Grid: Left Brand + Blurb + 3 Social Pills | Right 4 Inline Links */}
             <div className="relative z-10 max-w-6xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-10">
               <div className="max-w-sm space-y-4">
-                {/* Official T1 Brand Emblem */}
+                {/* Official Tellver Brand Emblem */}
                 <Link
-                  href="/"
-                  title="T1 ΛI · Built by Kollabrix"
-                  className="inline-flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 transition-all"
+                  href="/kai-ai"
+                  title="Tellver · Powered by T1 ΛI"
+                  className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 transition-all"
                 >
-                  <T1BrandEmblem size="md" />
+                  <KaiBrandEmblem size="md" className="w-7 h-7" />
+                  <span className="font-bold text-base tracking-tight text-white">Tellver</span>
                 </Link>
 
                 <p className="text-xs sm:text-[13px] text-white/80 leading-relaxed font-normal">
