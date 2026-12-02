@@ -4,15 +4,17 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
+  ArrowUp,
+  BookOpen,
   Camera,
+  Check,
   CheckCircle2,
-  Compass,
   Eye,
   EyeOff,
   Loader2,
-  MessageSquareHeart,
+  MessageSquare,
   Moon,
-  Sparkles,
+  Paperclip,
   Sun,
   X,
 } from 'lucide-react';
@@ -20,28 +22,55 @@ import { supabase } from '@/lib/supabase/client';
 import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 import { KaiBrandEmblem } from '@/components/ka-ai/KaiBrandLogo';
 
-const SHOWCASE_CARDS = [
+interface PreviewScenario {
+  id: 'life' | 'bill' | 'study';
+  tabLabel: string;
+  userPrompt: string;
+  attachment?: string;
+  replyLead: string;
+  highlights: Array<{ label: string; tag?: string }>;
+  footerChip?: string;
+}
+
+const PREVIEW_SCENARIOS: PreviewScenario[] = [
   {
-    badge: 'Photo & Docs',
-    title: 'Snap a bill, notice, or homework',
-    desc: 'Instant summary, due dates & WhatsApp reply in 1 tap',
-    icon: Camera,
+    id: 'life',
+    tabLabel: 'Life & Career',
+    userPrompt: 'Bhai samajh nhi aarha, padhai aur career dono stuck lag raha hai.',
+    replyLead: 'Ek minute ruk aur deep breath le — pehle samajhte hain exact bottleneck kahan hai:',
+    highlights: [
+      { label: 'Daily routine break ho raha hai', tag: 'A' },
+      { label: 'Exam ya job clarity nahi mil rahi', tag: 'B' },
+      { label: 'Mehnat ke baad bhi result slow hai', tag: 'C' },
+    ],
+    footerChip: 'Remembers your context across chats',
   },
   {
-    badge: 'Hinglish • हिंदी • EN',
-    title: 'Talk naturally, just like a friend',
-    desc: 'Remembers your goals, studies & projects across chats',
-    icon: MessageSquareHeart,
+    id: 'bill',
+    tabLabel: 'Bill & Photo',
+    userPrompt: 'Explain this electricity notice simply.',
+    attachment: 'electricity_bill_dec.jpg',
+    replyLead: 'Amount Due: ₹2,480 · Due Date: 12 Dec 2026 (avoid ₹180 late fee).',
+    highlights: [
+      { label: 'Auto-pay active nahi hai — UPI se 12 Dec se pehle pay karein' },
+      { label: 'Is mahine usage +42 units zyada hai (geyser / heater load)' },
+    ],
+    footerChip: '1-tap Share Summary on WhatsApp',
   },
   {
-    badge: 'Life & Career',
-    title: 'Zero-fluff interactive clarity',
-    desc: 'Tappable diagnostic choices instead of boring blog walls',
-    icon: Compass,
+    id: 'study',
+    tabLabel: 'Study & Notes',
+    userPrompt: "Class 10 Ohm's Law short revision in Hinglish",
+    replyLead: 'Formula: V = I × R (Voltage = Current × Resistance · Unit: Ohm Ω)',
+    highlights: [
+      { label: 'Constant temperature par current voltage ke directly proportional hota hai' },
+      { label: 'Resistance badhne par circuit mein current kam ho jata hai' },
+    ],
+    footerChip: 'Quiz me (3 exam MCQs)',
   },
 ];
 
-function GoogleLogo({ className = 'w-5 h-5' }: { className?: string }) {
+function GoogleLogo({ className = 'w-4 h-4' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
       <path
@@ -71,11 +100,12 @@ interface KaAiAuthGateProps {
 }
 
 /**
- * Tellver signature Midnight Cobalt & Glassmorphic login gate (replaces generic clone screens).
+ * Tellver clean 50/50 split-screen Matte Obsidian auth page with live framed workspace preview.
  */
 export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: KaAiAuthGateProps) {
   const safeNext = nextPath && nextPath.startsWith('/') ? nextPath : '/kai-ai';
-  const [cardIdx, setCardIdx] = useState(0);
+  const [scenarioIdx, setScenarioIdx] = useState(0);
+  const [pausedCycle, setPausedCycle] = useState(false);
   const [showEmailForm, setShowEmailForm] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
   const [fullName, setFullName] = useState('');
@@ -89,11 +119,12 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
   const [infoMsg, setInfoMsg] = useState('');
 
   useEffect(() => {
+    if (pausedCycle) return;
     const timer = setInterval(() => {
-      setCardIdx((prev) => (prev + 1) % SHOWCASE_CARDS.length);
-    }, 3000);
+      setScenarioIdx((prev) => (prev + 1) % PREVIEW_SCENARIOS.length);
+    }, 4500);
     return () => clearInterval(timer);
-  }, []);
+  }, [pausedCycle]);
 
   const clearExplicitSignout = () => {
     try {
@@ -187,8 +218,7 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
     }
   };
 
-  const activeShowcase = SHOWCASE_CARDS[cardIdx];
-  const ShowcaseIcon = activeShowcase.icon;
+  const scenario = PREVIEW_SCENARIOS[scenarioIdx];
 
   return (
     <div
@@ -196,305 +226,413 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
       data-ka-light={isLight ? 'true' : undefined}
       style={
         isLight
-          ? {
-              backgroundColor: '#F8FAFC',
-              color: '#0F172A',
-              backgroundImage:
-                'radial-gradient(60% 45% at 50% 0%, rgba(37, 99, 235, 0.10) 0%, transparent 100%)',
-            }
-          : {
-              backgroundColor: '#0A0D14',
-              color: '#F8FAFC',
-              backgroundImage:
-                'radial-gradient(65% 50% at 50% 0%, rgba(37, 99, 235, 0.22) 0%, rgba(29, 78, 216, 0.06) 55%, transparent 100%)',
-            }
+          ? { backgroundColor: '#FAFAF9', color: '#09090B' }
+          : { backgroundColor: '#111113', color: '#FAFAFA' }
       }
-      className="h-[100dvh] w-full flex flex-col justify-between overflow-y-auto font-sans"
+      className="min-h-[100dvh] w-full flex flex-col justify-between overflow-x-hidden font-sans"
     >
-      {/* Top Bar */}
-      <header className="px-4 sm:px-6 pt-4 flex items-center justify-between shrink-0">
+      {/* Minimal Top Bar */}
+      <header className="w-full max-w-[1160px] mx-auto px-5 sm:px-8 pt-5 flex items-center justify-between">
         <Link
           href="/ka-ai"
-          className={`h-9 px-3 rounded-full inline-flex items-center gap-1.5 text-[13px] font-medium border transition-colors ${
-            isLight
-              ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
-              : 'bg-blue-500/10 hover:bg-blue-500/20 border-blue-400/20 text-blue-100'
+          className={`inline-flex items-center gap-2 text-[14px] font-medium transition-opacity hover:opacity-75 ${
+            isLight ? 'text-zinc-800' : 'text-zinc-200'
           }`}
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span className="inline-flex items-center gap-1.5">
-            <KaiBrandEmblem size="sm" isLight={isLight} />
+          <ArrowLeft className="w-4 h-4 opacity-70" />
+          <span className="inline-flex items-center gap-2">
+            <span
+              className={`w-6 h-6 rounded-lg inline-flex items-center justify-center ${
+                isLight ? 'bg-zinc-900' : 'bg-[#19191C] border border-white/10'
+              }`}
+            >
+              <KaiBrandEmblem size="sm" isLight={false} className="w-3.5 h-3.5" />
+            </span>
             <span className="font-semibold tracking-tight">Tellver</span>
           </span>
         </Link>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={isLight ? 'Switch to Dark mode' : 'Switch to Light mode'}
-            className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
-              isLight
-                ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
-                : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-zinc-200'
-            }`}
-          >
-            {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-          </button>
-          {showEmailForm && (
-            <button
-              type="button"
-              onClick={() => {
-                setShowEmailForm(false);
-                setErrorMsg('');
-                setInfoMsg('');
-              }}
-              aria-label="Close login form"
-              className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
-                isLight
-                  ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
-                  : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-zinc-200'
-              }`}
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          aria-label={isLight ? 'Switch to Dark mode' : 'Switch to Light mode'}
+          className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
+            isLight
+              ? 'bg-white hover:bg-zinc-100 border-zinc-200 text-zinc-700'
+              : 'bg-[#19191C] hover:bg-zinc-800 border-white/10 text-zinc-300'
+          }`}
+        >
+          {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+        </button>
       </header>
 
-      {/* Center Tellver Glowing Cobalt Orb + Rotating Indian AI Showcase */}
-      <div className="flex-1 flex flex-col items-center justify-center px-5 py-6 text-center max-w-[540px] mx-auto w-full">
-        <div className="relative flex items-center justify-center mb-6">
-          <span
-            aria-hidden="true"
-            className="absolute w-32 h-32 rounded-full bg-blue-500/25 blur-2xl animate-pulse"
-          />
-          <span
-            aria-hidden="true"
-            className={`absolute w-24 h-24 rounded-full border ${
-              isLight ? 'border-blue-500/30 bg-blue-500/10' : 'border-blue-400/30 bg-blue-500/15'
-            }`}
-          />
-          <div className="relative w-16 h-16 rounded-full bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-700 shadow-[0_0_38px_rgba(37,99,235,0.65)] flex items-center justify-center border border-blue-300/35">
-            <KaiBrandEmblem size="md" isLight={false} />
-          </div>
-        </div>
+      {/* Center 50/50 Editorial Split Screen */}
+      <main className="flex-1 w-full max-w-[1160px] mx-auto px-5 sm:px-8 py-8 lg:py-10 flex items-center">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+          {/* Left Column: Confident Copy + Crisp Sign-In */}
+          <div className="lg:col-span-5 space-y-6 max-w-[440px] mx-auto lg:mx-0 w-full">
+            <div className="space-y-3.5">
+              <div className="inline-flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-blue-500" />
+                <span
+                  className={`text-[12.5px] font-medium tracking-tight ${
+                    isLight ? 'text-zinc-600' : 'text-zinc-400'
+                  }`}
+                >
+                  Tellver Everyday AI
+                </span>
+              </div>
 
-        <span
-          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-medium border mb-3 ${
-            isLight
-              ? 'bg-blue-50 border-blue-200 text-blue-700'
-              : 'bg-blue-500/15 border-blue-400/25 text-blue-200'
-          }`}
-        >
-          <Sparkles className="w-3 h-3" />
-          <span>Powered by Tellver T1 AI</span>
-        </span>
+              <h1 className="text-[32px] sm:text-[40px] leading-[1.12] tracking-[-0.03em] font-medium">
+                Think clearer.
+                <br />
+                In Hinglish, Hindi &amp; English.
+              </h1>
 
-        <h1 className="text-[28px] sm:text-[36px] font-semibold tracking-tight leading-[1.18]">
-          Your everyday Indian AI
-        </h1>
-        <p className={`mt-2 text-[14px] sm:text-[15px] max-w-[400px] leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
-          Built for Hinglish, Hindi &amp; English — talk life, solve homework, scan bills &amp; get things done fast.
-        </p>
-
-        {/* Live Rotating Use-Case Card */}
-        <div
-          key={cardIdx}
-          className={`mt-5 w-full rounded-2xl border px-4 py-3 text-left flex items-center gap-3.5 transition-all duration-300 ${
-            isLight
-              ? 'bg-white/90 border-slate-200 shadow-sm'
-              : 'bg-[#111726]/90 border-blue-400/20 shadow-[0_8px_30px_rgba(0,0,0,0.35)]'
-          }`}
-        >
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500/25 to-indigo-500/25 border border-blue-400/25 flex items-center justify-center shrink-0 text-blue-400">
-            <ShowcaseIcon className="w-5 h-5" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className={`text-[11px] font-semibold uppercase tracking-wide ${isLight ? 'text-blue-600' : 'text-blue-300'}`}>
-                {activeShowcase.badge}
-              </span>
-              <span className="flex items-center gap-1">
-                {SHOWCASE_CARDS.map((_, i) => (
-                  <span
-                    key={i}
-                    className={`h-1.5 rounded-full transition-all ${
-                      i === cardIdx
-                        ? 'w-4 bg-blue-500'
-                        : isLight
-                          ? 'w-1.5 bg-slate-300'
-                          : 'w-1.5 bg-white/20'
-                    }`}
-                  />
-                ))}
-              </span>
-            </div>
-            <p className="text-[14px] font-medium truncate mt-0.5">{activeShowcase.title}</p>
-            <p className={`text-[12px] truncate ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-              {activeShowcase.desc}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom Glassmorphic Sign-In Card */}
-      <div className="w-full sm:max-w-[440px] sm:mx-auto sm:pb-6">
-        <div
-          className={`rounded-t-[28px] sm:rounded-[28px] border-t sm:border backdrop-blur-xl px-5 pt-5 pb-[max(22px,env(safe-area-inset-bottom))] space-y-3 ${
-            isLight
-              ? 'bg-white/95 border-slate-200 shadow-lg'
-              : 'bg-[#111726]/85 border-blue-400/20 shadow-[0_-10px_40px_rgba(0,0,0,0.5)]'
-          }`}
-        >
-          {errorMsg && (
-            <div className="px-3.5 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-400 font-medium">
-              {errorMsg}
-            </div>
-          )}
-
-          {infoMsg && (
-            <div className="px-3.5 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-400 font-medium flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>{infoMsg}</span>
-            </div>
-          )}
-
-          {!showEmailForm ? (
-            <div className="space-y-2.5">
-              <button
-                type="button"
-                onClick={handleGoogleSignIn}
-                disabled={googleLoading}
-                className="w-full h-[52px] rounded-2xl px-4 text-[15.5px] font-semibold inline-flex items-center justify-center gap-3 transition-all active:scale-[0.99] cursor-pointer disabled:opacity-60 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-[0_6px_24px_rgba(37,99,235,0.35)]"
-              >
-                {googleLoading ? (
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                ) : (
-                  <span className="w-6 h-6 rounded-full bg-white flex items-center justify-center">
-                    <GoogleLogo className="w-4 h-4" />
-                  </span>
-                )}
-                <span>{googleLoading ? 'Connecting to Google...' : 'Continue with Google'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthMode('login');
-                  setShowEmailForm(true);
-                  setErrorMsg('');
-                }}
-                className={`w-full h-[48px] rounded-2xl px-4 text-[14.5px] font-medium border inline-flex items-center justify-center transition-colors cursor-pointer ${
-                  isLight
-                    ? 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-900'
-                    : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-slate-100'
-                }`}
-              >
-                Log in or sign up with Email
-              </button>
-
-              <p className={`text-center text-[11.5px] pt-1 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                Free daily chats • Plans from <span className="font-semibold text-blue-400">₹229/mo via UPI</span>
+              <p className={`text-[15px] leading-relaxed ${isLight ? 'text-zinc-600' : 'text-zinc-400'}`}>
+                Ask everyday doubts, scan bills &amp; homework, and talk things out with an assistant that remembers your context.
               </p>
             </div>
-          ) : (
-            <form onSubmit={handleEmailSubmit} className="space-y-3">
-              <div className="flex items-center justify-between pb-1">
-                <h2 className="text-[16px] font-semibold">
-                  {authMode === 'login' ? 'Log in to Tellver' : 'Create your Tellver account'}
-                </h2>
+
+            {errorMsg && (
+              <div className="px-3.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-500 font-medium">
+                {errorMsg}
+              </div>
+            )}
+
+            {infoMsg && (
+              <div className="px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-500 font-medium flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{infoMsg}</span>
+              </div>
+            )}
+
+            {!showEmailForm ? (
+              <div className="space-y-3 pt-1">
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  disabled={googleLoading}
+                  className={`w-full h-[50px] rounded-xl px-4 text-[14.5px] font-medium inline-flex items-center justify-center gap-3 transition-colors cursor-pointer disabled:opacity-60 ${
+                    isLight
+                      ? 'bg-zinc-900 hover:bg-zinc-800 text-white'
+                      : 'bg-white hover:bg-zinc-200 text-zinc-950'
+                  }`}
+                >
+                  {googleLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <GoogleLogo className="w-4 h-4" />
+                  )}
+                  <span>{googleLoading ? 'Connecting to Google...' : 'Continue with Google'}</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => {
-                    setAuthMode((m) => (m === 'login' ? 'signup' : 'login'));
+                    setAuthMode('login');
+                    setShowEmailForm(true);
                     setErrorMsg('');
-                    setInfoMsg('');
                   }}
-                  className="text-xs font-medium text-blue-400 hover:text-blue-300 underline underline-offset-2 cursor-pointer"
-                >
-                  {authMode === 'login' ? 'Create account' : 'Have an account? Log in'}
-                </button>
-              </div>
-
-              {authMode === 'signup' && (
-                <input
-                  type="text"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Your name"
-                  className={`w-full h-11 px-4 rounded-xl border text-[14.5px] focus:outline-none ${
+                  className={`w-full h-[46px] rounded-xl px-4 text-[14px] font-medium border inline-flex items-center justify-center transition-colors cursor-pointer ${
                     isLight
-                      ? 'bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-blue-500'
-                      : 'bg-white/[0.06] border-white/10 text-white placeholder:text-slate-400 focus:border-blue-400'
+                      ? 'bg-white hover:bg-zinc-100 border-zinc-200 text-zinc-800'
+                      : 'bg-[#19191C] hover:bg-white/[0.06] border-white/10 text-zinc-200'
                   }`}
-                />
-              )}
+                >
+                  Log in or sign up with Email
+                </button>
 
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Email address"
-                className={`w-full h-11 px-4 rounded-xl border text-[14.5px] focus:outline-none ${
-                  isLight
-                    ? 'bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-blue-500'
-                    : 'bg-white/[0.06] border-white/10 text-white placeholder:text-slate-400 focus:border-blue-400'
+                <p className={`text-[12px] pt-1 ${isLight ? 'text-zinc-500' : 'text-zinc-500'}`}>
+                  Free daily chats · Upgrade plans from ₹229/mo via UPI
+                </p>
+              </div>
+            ) : (
+              <form
+                onSubmit={handleEmailSubmit}
+                className={`rounded-2xl border p-4 space-y-3 ${
+                  isLight ? 'bg-white border-zinc-200 shadow-xs' : 'bg-[#19191C] border-white/10'
                 }`}
-              />
+              >
+                <div className="flex items-center justify-between">
+                  <h2 className="text-[15px] font-medium">
+                    {authMode === 'login' ? 'Log in with Email' : 'Create account'}
+                  </h2>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthMode((m) => (m === 'login' ? 'signup' : 'login'));
+                        setErrorMsg('');
+                        setInfoMsg('');
+                      }}
+                      className={`text-xs font-medium underline underline-offset-2 cursor-pointer ${
+                        isLight ? 'text-zinc-700 hover:text-zinc-950' : 'text-zinc-300 hover:text-white'
+                      }`}
+                    >
+                      {authMode === 'login' ? 'Create account' : 'Log in'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowEmailForm(false);
+                        setErrorMsg('');
+                        setInfoMsg('');
+                      }}
+                      aria-label="Close email form"
+                      className={`p-1 rounded-md cursor-pointer ${
+                        isLight ? 'text-zinc-500 hover:bg-zinc-100' : 'text-zinc-400 hover:bg-white/10'
+                      }`}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
 
-              <div className="relative">
+                {authMode === 'signup' && (
+                  <input
+                    type="text"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Your name"
+                    className={`w-full h-10 px-3.5 rounded-lg border text-[14px] focus:outline-none ${
+                      isLight
+                        ? 'bg-zinc-50 border-zinc-200 text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-500'
+                        : 'bg-[#111113] border-white/10 text-white placeholder:text-zinc-500 focus:border-white/30'
+                    }`}
+                  />
+                )}
+
                 <input
-                  type={showPassword ? 'text' : 'password'}
+                  type="email"
                   required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Password"
-                  className={`w-full h-11 pl-4 pr-11 rounded-xl border text-[14.5px] focus:outline-none ${
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Email address"
+                  className={`w-full h-10 px-3.5 rounded-lg border text-[14px] focus:outline-none ${
                     isLight
-                      ? 'bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-blue-500'
-                      : 'bg-white/[0.06] border-white/10 text-white placeholder:text-slate-400 focus:border-blue-400'
+                      ? 'bg-zinc-50 border-zinc-200 text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-500'
+                      : 'bg-[#111113] border-white/10 text-white placeholder:text-zinc-500 focus:border-white/30'
                   }`}
                 />
+
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Password"
+                    className={`w-full h-10 pl-3.5 pr-10 rounded-lg border text-[14px] focus:outline-none ${
+                      isLight
+                        ? 'bg-zinc-50 border-zinc-200 text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-500'
+                        : 'bg-[#111113] border-white/10 text-white placeholder:text-zinc-500 focus:border-white/30'
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className={`absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer ${
+                      isLight ? 'text-zinc-500' : 'text-zinc-400'
+                    }`}
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+
                 <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className={`absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer ${
-                    isLight ? 'text-slate-500' : 'text-slate-400'
+                  type="submit"
+                  disabled={formLoading}
+                  className={`w-full h-10 rounded-lg text-[14px] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 ${
+                    isLight ? 'bg-zinc-900 hover:bg-zinc-800 text-white' : 'bg-white hover:bg-zinc-200 text-zinc-950'
                   }`}
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {formLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>{authMode === 'login' ? 'Continue' : 'Create account'}</span>
                 </button>
-              </div>
+              </form>
+            )}
+          </div>
 
-              <button
-                type="submit"
-                disabled={formLoading}
-                className="w-full h-11 rounded-xl text-[14.5px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white"
-              >
-                {formLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>{authMode === 'login' ? 'Continue' : 'Sign up'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleGoogleSignIn}
-                disabled={googleLoading}
-                className={`w-full h-11 rounded-xl text-[14px] font-medium inline-flex items-center justify-center gap-2.5 border transition-colors cursor-pointer ${
-                  isLight
-                    ? 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800'
-                    : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-white'
+          {/* Right Column: Framed Interactive Tellver Workspace Preview */}
+          <div className="lg:col-span-7 w-full">
+            <div
+              onMouseEnter={() => setPausedCycle(true)}
+              onMouseLeave={() => setPausedCycle(false)}
+              className={`rounded-2xl border overflow-hidden transition-colors ${
+                isLight
+                  ? 'bg-white border-zinc-200 shadow-[0_12px_40px_rgba(0,0,0,0.06)]'
+                  : 'bg-[#161619] border-white/[0.08] shadow-[0_18px_60px_rgba(0,0,0,0.45)]'
+              }`}
+            >
+              {/* Frame Title Bar */}
+              <div
+                className={`px-4 py-3 border-b flex items-center justify-between gap-2 ${
+                  isLight ? 'border-zinc-200/80 bg-zinc-50/70' : 'border-white/[0.06] bg-[#19191C]'
                 }`}
               >
-                <GoogleLogo className="w-4 h-4" />
-                <span>Continue with Google</span>
-              </button>
-            </form>
-          )}
+                <div className="flex items-center gap-2">
+                  <span className="flex items-center gap-1.5 opacity-45">
+                    <span className="w-2.5 h-2.5 rounded-full bg-current" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-current" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-current" />
+                  </span>
+                  <span className={`text-[12px] font-medium ml-1 ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                    Tellver T1
+                  </span>
+                </div>
+
+                {/* Interactive Scenario Tabs */}
+                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                  {PREVIEW_SCENARIOS.map((s, idx) => {
+                    const active = idx === scenarioIdx;
+                    const Icon =
+                      s.id === 'bill' ? Camera : s.id === 'study' ? BookOpen : MessageSquare;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => {
+                          setPausedCycle(true);
+                          setScenarioIdx(idx);
+                        }}
+                        className={`px-2.5 py-1 rounded-md text-[11.5px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
+                          active
+                            ? isLight
+                              ? 'bg-zinc-900 text-white'
+                              : 'bg-white text-zinc-950'
+                            : isLight
+                              ? 'text-zinc-600 hover:bg-zinc-200/70'
+                              : 'text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200'
+                        }`}
+                      >
+                        <Icon className="w-3 h-3" />
+                        <span>{s.tabLabel}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Conversation Body Preview */}
+              <div className="p-5 sm:p-6 space-y-5 min-h-[290px] flex flex-col justify-between">
+                <div className="space-y-4">
+                  {/* User Bubble */}
+                  <div className="flex justify-end">
+                    <div
+                      className={`max-w-[85%] rounded-2xl border px-3.5 py-2.5 text-[13.5px] leading-relaxed space-y-1.5 ${
+                        isLight
+                          ? 'bg-[#F1F1EF] border-zinc-200/80 text-zinc-900'
+                          : 'bg-[#222226] border-white/[0.08] text-zinc-100'
+                      }`}
+                    >
+                      {scenario.attachment && (
+                        <div
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono ${
+                            isLight ? 'bg-white text-zinc-700 border border-zinc-200' : 'bg-black/35 text-zinc-300'
+                          }`}
+                        >
+                          <Paperclip className="w-3 h-3" />
+                          <span>{scenario.attachment}</span>
+                        </div>
+                      )}
+                      <div>{scenario.userPrompt}</div>
+                    </div>
+                  </div>
+
+                  {/* Tellver Reply */}
+                  <div className="flex items-start gap-3">
+                    <div
+                      className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 mt-0.5 ${
+                        isLight ? 'bg-zinc-900 border-zinc-900' : 'bg-[#19191C] border-white/15'
+                      }`}
+                    >
+                      <KaiBrandEmblem size="sm" isLight={false} className="w-3.5 h-3.5" />
+                    </div>
+                    <div className="flex-1 space-y-2.5">
+                      <p className={`text-[13.5px] leading-relaxed font-medium ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>
+                        {scenario.replyLead}
+                      </p>
+
+                      <div className="space-y-1.5">
+                        {scenario.highlights.map((item, i) => (
+                          <div
+                            key={i}
+                            className={`rounded-xl border px-3 py-2 text-[12.5px] flex items-center gap-2.5 ${
+                              i === 0 && scenario.id === 'life'
+                                ? isLight
+                                  ? 'bg-zinc-50 border-blue-500/40 text-zinc-900'
+                                  : 'bg-[#1F1F23] border-blue-400/35 text-zinc-100'
+                                : isLight
+                                  ? 'bg-zinc-50/70 border-zinc-200/80 text-zinc-700'
+                                  : 'bg-white/[0.025] border-white/[0.07] text-zinc-300'
+                            }`}
+                          >
+                            {item.tag ? (
+                              <span
+                                className={`w-5 h-5 rounded-md text-[11px] font-semibold flex items-center justify-center shrink-0 ${
+                                  i === 0
+                                    ? 'bg-blue-500 text-white'
+                                    : isLight
+                                      ? 'bg-zinc-200 text-zinc-700'
+                                      : 'bg-white/10 text-zinc-300'
+                                }`}
+                              >
+                                {item.tag}
+                              </span>
+                            ) : (
+                              <Check className={`w-3.5 h-3.5 shrink-0 ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`} />
+                            )}
+                            <span className="leading-snug">{item.label}</span>
+                          </div>
+                        ))}
+                      </div>
+
+                      {scenario.footerChip && (
+                        <div className="pt-0.5">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${
+                              isLight
+                                ? 'bg-zinc-50 border-zinc-200 text-zinc-600'
+                                : 'bg-white/[0.03] border-white/10 text-zinc-400'
+                            }`}
+                          >
+                            <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                            <span>{scenario.footerChip}</span>
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Quiet Mock Composer Bar */}
+                <div
+                  className={`rounded-xl border px-3.5 py-2 flex items-center justify-between ${
+                    isLight ? 'bg-zinc-50 border-zinc-200 text-zinc-400' : 'bg-[#111113] border-white/[0.08] text-zinc-500'
+                  }`}
+                >
+                  <span className="text-[12.5px]">Ask anything in English, Hindi, or Hinglish...</span>
+                  <span
+                    className={`w-6 h-6 rounded-full flex items-center justify-center ${
+                      isLight ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-950'
+                    }`}
+                  >
+                    <ArrowUp className="w-3.5 h-3.5" />
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
+      </main>
+
+      {/* Quiet Footer */}
+      <footer className="w-full max-w-[1160px] mx-auto px-5 sm:px-8 pb-5 flex items-center justify-between text-[11.5px] text-zinc-500">
+        <span>Tellver · Built for India</span>
+        <span>Kollabrix</span>
+      </footer>
     </div>
   );
 }

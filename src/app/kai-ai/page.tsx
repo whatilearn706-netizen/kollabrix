@@ -3,10 +3,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  ArrowLeft,
   ArrowUp,
+  BookOpen,
   Brain,
   Camera,
   Check,
+  ChevronDown,
   Copy,
   Download,
   FileEdit,
@@ -14,11 +17,11 @@ import {
   Flag,
   Globe,
   Image as ImageIcon,
-  Lightbulb,
   Loader2,
   Mic,
   Moon,
   MoreHorizontal,
+  PanelLeft,
   Pencil,
   Plus,
   RotateCcw,
@@ -53,14 +56,30 @@ const THREADS_KEY = 'kai_ai_everyday_threads_v1';
 const THEME_KEY = 'kai_ai_everyday_theme_v1';
 const FILE_ACCEPT = 'image/*,.pdf,.docx,.csv,.xlsx,.xls,.txt';
 
-const MODE_HEADINGS: Record<EverydayMode, string> = {
-  ask: 'What can I help with?',
-  study: 'Ask any school or exam doubt',
-  photo: 'Upload any photo or file',
-  write: 'Write a clean letter or message',
-};
+const MODE_OPTIONS: Array<{
+  id: EverydayMode;
+  shortLabel: string;
+  label: string;
+  desc: string;
+}> = [
+  { id: 'ask', shortLabel: 'Ask', label: 'Ask Anything', desc: 'Everyday answers, life clarity & web' },
+  { id: 'study', shortLabel: 'Study', label: 'Study & Exams', desc: 'Concepts, derivations & practice MCQs' },
+  { id: 'photo', shortLabel: 'Photo & Docs', label: 'Photo & Papers', desc: 'Bills, homework, PDFs & spreadsheets' },
+  { id: 'write', shortLabel: 'Write', label: 'Write & Translate', desc: 'Letters, KYC requests & messages' },
+];
 
-const QUICK_ROWS: Array<{
+const LANG_OPTIONS: Array<{
+  id: EverydayLang;
+  shortLabel: string;
+  label: string;
+}> = [
+  { id: 'auto', shortLabel: 'Auto', label: 'Auto (Smart)' },
+  { id: 'hinglish', shortLabel: 'Hinglish', label: 'Hinglish' },
+  { id: 'hi', shortLabel: 'हिंदी', label: 'हिंदी (Hindi)' },
+  { id: 'en', shortLabel: 'EN', label: 'English' },
+];
+
+const QUICK_CHIPS: Array<{
   id: string;
   label: string;
   mode: EverydayMode;
@@ -70,36 +89,62 @@ const QUICK_ROWS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   {
-    id: 'image',
-    label: 'Create an image or sticker',
-    mode: 'ask',
-    openImage: true,
-    prompt: '',
-    icon: ImageIcon,
-  },
-  {
     id: 'photo',
-    label: 'Explain a photo, PDF, Word or Excel file',
+    label: 'Explain a photo',
     mode: 'photo',
     openPhoto: true,
     prompt: '',
     icon: Camera,
   },
   {
+    id: 'study',
+    label: 'Study notes',
+    mode: 'study',
+    prompt: 'Class 10 Science ka Photosynthesis topic ekdam easy example ke saath samjhao.',
+    icon: BookOpen,
+  },
+  {
     id: 'write',
-    label: 'Write a letter, KYC or message',
+    label: 'Draft message',
     mode: 'write',
     prompt: 'Write a short, polite application to the Bank Manager for KYC update.',
     icon: FileEdit,
   },
   {
-    id: 'study',
-    label: 'Ask in English, Hindi or Hinglish',
-    mode: 'study',
-    prompt: 'Class 10 Science ka Photosynthesis topic ekdam easy example ke saath samjhao.',
-    icon: Lightbulb,
+    id: 'image',
+    label: 'Create image',
+    mode: 'ask',
+    openImage: true,
+    prompt: '',
+    icon: ImageIcon,
   },
 ];
+
+function getPersonalGreeting(mode: EverydayMode, firstName?: string): { heading: string; sub: string } {
+  const who = firstName ? `, ${firstName}` : '';
+  if (mode === 'study') {
+    return {
+      heading: `Ready to study${who}?`,
+      sub: 'Step-by-step concepts, derivations & quick MCQs in your language.',
+    };
+  }
+  if (mode === 'write') {
+    return {
+      heading: `What shall we write${who}?`,
+      sub: 'Crisp letters, applications, emails, and natural Hinglish/Hindi translations.',
+    };
+  }
+  if (mode === 'photo') {
+    return {
+      heading: 'Upload any photo or file',
+      sub: 'Scan bills, notices, handwritten questions, PDFs, or spreadsheets.',
+    };
+  }
+  return {
+    heading: firstName ? `Namaste, ${firstName}` : 'Namaste — how can I help?',
+    sub: 'Ask anything, snap a bill or doubt, and switch naturally across English, Hindi & Hinglish.',
+  };
+}
 
 function detectTtsLang(text: string): 'hi-IN' | 'en-IN' {
   if (/[\u0900-\u097F]/.test(text)) return 'hi-IN';
@@ -114,6 +159,8 @@ export default function KaiAiPage() {
   const [isLight, setIsLight] = useState(true);
   const [mode, setMode] = useState<EverydayMode>('ask');
   const [selectedLang, setSelectedLang] = useState<EverydayLang>('auto');
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [memoryCount, setMemoryCount] = useState<number>(0);
 
   const [threads, setThreads] = useState<EverydayThread[]>([]);
@@ -157,6 +204,8 @@ export default function KaiAiPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const modeMenuRef = useRef<HTMLDivElement>(null);
+  const langMenuRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const recognitionRef = useRef<any>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -172,6 +221,20 @@ export default function KaiAiPage() {
   const manualStopRef = useRef(false);
 
   const threadsStorageKey = user?.id ? `${THREADS_KEY}_${user.id}` : THREADS_KEY;
+
+  useEffect(() => {
+    const onDocDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (modeMenuRef.current && !modeMenuRef.current.contains(target)) {
+        setModeMenuOpen(false);
+      }
+      if (langMenuRef.current && !langMenuRef.current.contains(target)) {
+        setLangMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocDown);
+    return () => document.removeEventListener('mousedown', onDocDown);
+  }, []);
 
   useEffect(() => {
     setMounted(true);
@@ -1183,23 +1246,26 @@ export default function KaiAiPage() {
     }).catch(() => {});
   };
 
+  const activeLangMeta = LANG_OPTIONS.find((l) => l.id === selectedLang) || LANG_OPTIONS[0];
+  const activeModeMeta = MODE_OPTIONS.find((m) => m.id === mode) || MODE_OPTIONS[0];
+
   const renderComposer = () => (
-    <div className="w-full max-w-[700px] mx-auto space-y-2">
+    <div className="w-full max-w-[680px] mx-auto space-y-2">
       {errorMsg && <p className="text-xs text-rose-500 font-medium text-center">{errorMsg}</p>}
       <div
         style={
           isLight
-            ? { backgroundColor: '#F8FAFC', borderColor: '#CBD5E1', color: '#0F172A' }
-            : { backgroundColor: '#111726', borderColor: 'rgba(96,165,250,0.22)', color: '#F8FAFC' }
+            ? { backgroundColor: '#FFFFFF', borderColor: '#E4E4E7', color: '#09090B' }
+            : { backgroundColor: '#19191C', borderColor: 'rgba(255,255,255,0.09)', color: '#FAFAFA' }
         }
-        className={`rounded-[26px] border px-2.5 py-1.5 transition-all ${
+        className={`rounded-[22px] border transition-colors ${
           isLight
-            ? 'bg-slate-50 border-slate-300 focus-within:border-blue-500 focus-within:bg-white shadow-xs'
-            : 'bg-[#111726] border-blue-400/20 focus-within:border-blue-400/55 shadow-[0_8px_32px_rgba(0,0,0,0.38)]'
+            ? 'bg-white border-zinc-200 focus-within:border-zinc-400 shadow-[0_2px_14px_rgba(0,0,0,0.04)]'
+            : 'bg-[#19191C] border-white/[0.09] focus-within:border-white/[0.22]'
         }`}
       >
         {(attachments.length > 0 || imageMode) && (
-          <div className="flex flex-wrap gap-1.5 px-2.5 pt-1.5 pb-1">
+          <div className="flex flex-wrap gap-1.5 px-3.5 pt-2.5 pb-1">
             {imageMode && (
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${
@@ -1217,7 +1283,7 @@ export default function KaiAiPage() {
               <span
                 key={`${att.name}-${i}`}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border ${
-                  isLight ? 'bg-white border-zinc-200 text-zinc-800' : 'bg-white/[0.08] border-white/15 text-zinc-100'
+                  isLight ? 'bg-zinc-50 border-zinc-200 text-zinc-800' : 'bg-white/[0.06] border-white/10 text-zinc-100'
                 }`}
               >
                 <FileText className="w-3 h-3" />
@@ -1235,7 +1301,7 @@ export default function KaiAiPage() {
         )}
 
         {attachments.length > 0 && !imageMode && !streaming && (
-          <div className="flex flex-wrap gap-1.5 px-2.5 pb-1.5">
+          <div className="flex flex-wrap gap-1.5 px-3.5 pb-1.5">
             {[
               { label: 'Solve Question', prompt: 'Solve the question shown in this file/photo cleanly.' },
               { label: 'Explain Bill / Notice', prompt: 'Explain this bill, letter, or notice simply with important dates and amounts first.' },
@@ -1248,8 +1314,8 @@ export default function KaiAiPage() {
                 onClick={() => void sendMessage(pill.prompt, 'photo', undefined, true)}
                 className={`px-2.5 py-1 rounded-full text-[11.5px] font-medium border transition-colors cursor-pointer ${
                   isLight
-                    ? 'bg-white hover:bg-zinc-100 border-zinc-200 text-zinc-700'
-                    : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-zinc-200'
+                    ? 'bg-zinc-50 hover:bg-zinc-100 border-zinc-200 text-zinc-700'
+                    : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-zinc-200'
                 }`}
               >
                 {pill.label}
@@ -1258,36 +1324,7 @@ export default function KaiAiPage() {
           </div>
         )}
 
-        <div className="flex items-end gap-1.5">
-          <div className="flex items-center gap-0.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              title="Add photo, PDF, Word, Excel, or CSV"
-              aria-label="Add photo or document"
-              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
-                isLight
-                  ? 'text-slate-600 hover:bg-slate-200/80 hover:text-slate-950'
-                  : 'text-slate-300 hover:bg-blue-500/15 hover:text-white'
-              }`}
-            >
-              <Plus className="w-[18px] h-[18px]" />
-            </button>
-            <button
-              type="button"
-              onClick={() => cameraRef.current?.click()}
-              title="Snap photo"
-              aria-label="Snap photo with camera"
-              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
-                isLight
-                  ? 'text-blue-600 hover:bg-blue-50'
-                  : 'text-blue-300 hover:bg-blue-500/15 hover:text-blue-200'
-              }`}
-            >
-              <Camera className="w-[17px] h-[17px]" />
-            </button>
-          </div>
-
+        <div className="px-4 pt-3 pb-1">
           <textarea
             ref={inputRef}
             rows={1}
@@ -1310,14 +1347,101 @@ export default function KaiAiPage() {
                   ? 'Listening — speak clearly...'
                   : imageMode
                     ? 'Describe the image to create...'
-                    : 'Ask Tellver'
+                    : 'Ask anything...'
             }
-            className={`flex-1 bg-transparent py-2 text-[15.5px] focus:outline-none resize-none max-h-36 leading-relaxed ${
-              isLight ? 'text-zinc-900 placeholder:text-zinc-500' : 'text-zinc-100 placeholder:text-zinc-400'
+            className={`w-full bg-transparent text-[15.5px] focus:outline-none resize-none max-h-36 leading-relaxed ${
+              isLight ? 'text-zinc-950 placeholder:text-zinc-400' : 'text-zinc-100 placeholder:text-zinc-500'
             }`}
           />
+        </div>
 
-          <div className="flex items-center gap-1 shrink-0">
+        {/* Quiet Bottom Toolbar Inside Input Box */}
+        <div className="px-2.5 pb-2.5 pt-1 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              title="Add photo, PDF, Word, Excel, or CSV"
+              aria-label="Add photo or document"
+              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                isLight
+                  ? 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
+                  : 'text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-100'
+              }`}
+            >
+              <Plus className="w-[18px] h-[18px]" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => cameraRef.current?.click()}
+              title="Snap photo"
+              aria-label="Snap photo with camera"
+              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                isLight
+                  ? 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
+                  : 'text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-100'
+              }`}
+            >
+              <Camera className="w-[17px] h-[17px]" />
+            </button>
+
+            {/* Single Clean Lang Dropdown (Replaces Cramped Multi-Pill Bar) */}
+            <div className="relative" ref={langMenuRef}>
+              <button
+                type="button"
+                onClick={() => setLangMenuOpen((v) => !v)}
+                aria-label="Select reply language"
+                className={`h-7 px-2.5 rounded-full text-[12px] font-medium border inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                  isLight
+                    ? 'bg-zinc-50 hover:bg-zinc-100 border-zinc-200/80 text-zinc-700'
+                    : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.08] text-zinc-300'
+                }`}
+              >
+                <span className="opacity-65">Lang:</span>
+                <span>{activeLangMeta.shortLabel}</span>
+                <ChevronDown className="w-3 h-3 opacity-60" />
+              </button>
+
+              {langMenuOpen && (
+                <div
+                  className={`absolute left-0 bottom-9 z-30 min-w-[170px] rounded-xl border p-1 shadow-xl ${
+                    isLight
+                      ? 'bg-white border-zinc-200 text-zinc-900'
+                      : 'bg-[#19191C] border-white/10 text-zinc-100'
+                  }`}
+                >
+                  {LANG_OPTIONS.map((opt) => {
+                    const active = selectedLang === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedLang(opt.id);
+                          setLangMenuOpen(false);
+                        }}
+                        className={`w-full px-2.5 py-1.5 rounded-lg text-[12.5px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                          active
+                            ? isLight
+                              ? 'bg-zinc-100 font-medium text-zinc-950'
+                              : 'bg-white/[0.09] font-medium text-white'
+                            : isLight
+                              ? 'hover:bg-zinc-50 text-zinc-700'
+                              : 'hover:bg-white/[0.05] text-zinc-300'
+                        }`}
+                      >
+                        <span>{opt.label}</span>
+                        {active && <Check className="w-3.5 h-3.5 text-blue-500 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => toggleVoiceInput()}
@@ -1331,7 +1455,7 @@ export default function KaiAiPage() {
                     }
                   : undefined
               }
-              className={`relative w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer disabled:opacity-60 ${
+              className={`relative w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer disabled:opacity-60 ${
                 listening
                   ? 'bg-emerald-500 text-white ring-2 ring-emerald-300/80'
                   : transcribing
@@ -1339,8 +1463,8 @@ export default function KaiAiPage() {
                       ? 'bg-zinc-200 text-zinc-700'
                       : 'bg-white/15 text-emerald-300'
                     : isLight
-                      ? 'text-zinc-600 hover:bg-zinc-200/80 hover:text-zinc-950'
-                      : 'text-zinc-300 hover:bg-white/[0.1] hover:text-white'
+                      ? 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
+                      : 'text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-100'
               }`}
             >
               {listening && (
@@ -1350,9 +1474,9 @@ export default function KaiAiPage() {
                 />
               )}
               {transcribing ? (
-                <Loader2 className="w-[17px] h-[17px] animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
-                <Mic className="relative z-10 w-[18px] h-[18px]" />
+                <Mic className="relative z-10 w-[17px] h-[17px]" />
               )}
             </button>
 
@@ -1362,11 +1486,11 @@ export default function KaiAiPage() {
                 onClick={handleStop}
                 title="Stop"
                 aria-label="Stop response"
-                className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
-                  isLight ? 'bg-blue-600 hover:bg-blue-700 text-white' : 'bg-blue-500 hover:bg-blue-400 text-white'
+                className={`w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
+                  isLight ? 'bg-zinc-900 hover:bg-zinc-800 text-white' : 'bg-white hover:bg-zinc-200 text-zinc-950'
                 }`}
               >
-                <Square className="w-3.5 h-3.5 fill-current" />
+                <Square className="w-3 h-3 fill-current" />
               </button>
             ) : (
               <button
@@ -1375,61 +1499,24 @@ export default function KaiAiPage() {
                 disabled={!input.trim() && attachments.length === 0}
                 title="Send"
                 aria-label="Send message"
-                className="w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer disabled:opacity-30 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-[0_0_16px_rgba(37,99,235,0.45)]"
+                className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer disabled:opacity-25 ${
+                  isLight
+                    ? 'bg-zinc-900 hover:bg-zinc-800 text-white'
+                    : 'bg-white hover:bg-zinc-200 text-zinc-950'
+                }`}
               >
-                <ArrowUp className="w-4 h-4 stroke-[2.5]" />
+                <ArrowUp className="w-4 h-4 stroke-[2.25]" />
               </button>
             )}
           </div>
-        </div>
-
-        {/* Compact Language Switcher Strip inside Composer */}
-        <div
-          className={`flex items-center justify-between gap-2 px-1.5 pt-1 pb-0.5 mt-0.5 border-t ${
-            isLight ? 'border-slate-200/70' : 'border-white/[0.06]'
-          }`}
-        >
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-            {(
-              [
-                { id: 'auto', label: 'Auto' },
-                { id: 'hinglish', label: 'Hinglish' },
-                { id: 'hi', label: 'हिंदी' },
-                { id: 'en', label: 'EN' },
-              ] as const
-            ).map((opt) => {
-              const active = selectedLang === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setSelectedLang(opt.id)}
-                  className={`px-2 py-0.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer shrink-0 ${
-                    active
-                      ? isLight
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-blue-500/25 text-blue-200 border border-blue-400/40'
-                      : isLight
-                        ? 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/70'
-                        : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.06]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-          <span className={`hidden sm:inline text-[10.5px] ${isLight ? 'text-slate-400' : 'text-slate-500'}`}>
-            Tellver T1
-          </span>
         </div>
       </div>
     </div>
   );
 
-  const renderQuickRows = () => (
-    <div className="w-full max-w-[700px] mx-auto space-y-0.5">
-      {QUICK_ROWS.map((item) => {
+  const renderQuickChips = () => (
+    <div className="w-full max-w-[680px] mx-auto flex flex-wrap items-center justify-center gap-2">
+      {QUICK_CHIPS.map((item) => {
         const Icon = item.icon;
         return (
           <button
@@ -1451,11 +1538,13 @@ export default function KaiAiPage() {
                 sendMessage(item.prompt, item.mode);
               }
             }}
-            className={`w-full px-2 py-2.5 rounded-xl flex items-center gap-3 text-left text-[15px] transition-colors cursor-pointer ${
-              isLight ? 'text-zinc-700 hover:bg-zinc-100' : 'text-zinc-200 hover:bg-white/[0.06]'
+            className={`px-3.5 py-2 rounded-full border text-[13px] font-medium inline-flex items-center gap-2 transition-colors cursor-pointer ${
+              isLight
+                ? 'bg-white hover:bg-zinc-100 border-zinc-200/90 text-zinc-700'
+                : 'bg-[#19191C] hover:bg-white/[0.07] border-white/[0.08] text-zinc-300'
             }`}
           >
-            <Icon className={`w-[18px] h-[18px] shrink-0 ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`} />
+            <Icon className="w-3.5 h-3.5 opacity-75 shrink-0" />
             <span>{item.label}</span>
           </button>
         );
@@ -1470,16 +1559,20 @@ export default function KaiAiPage() {
         data-ka-light={isLight ? 'true' : undefined}
         style={
           isLight
-            ? { backgroundColor: '#F8FAFC', color: '#0F172A' }
-            : { backgroundColor: '#0A0D14', color: '#F8FAFC' }
+            ? { backgroundColor: '#FAFAF9', color: '#09090B' }
+            : { backgroundColor: '#111113', color: '#FAFAFA' }
         }
         className="h-[100dvh] w-full flex items-center justify-center font-sans"
       >
-        <div className="inline-flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 shadow-[0_0_24px_rgba(37,99,235,0.6)] flex items-center justify-center animate-pulse">
-            <KaiBrandEmblem size="sm" isLight={false} />
+        <div className="inline-flex items-center gap-2.5">
+          <div
+            className={`w-8 h-8 rounded-xl flex items-center justify-center ${
+              isLight ? 'bg-zinc-900' : 'bg-[#19191C] border border-white/10'
+            }`}
+          >
+            <KaiBrandEmblem size="sm" isLight={false} className="w-4 h-4" />
           </div>
-          <span className="text-[24px] font-semibold tracking-tight">Tellver</span>
+          <span className="text-[20px] font-medium tracking-tight">Tellver</span>
         </div>
       </div>
     );
@@ -1494,6 +1587,8 @@ export default function KaiAiPage() {
     (user.user_metadata?.full_name as string | undefined) ||
     (user.user_metadata?.name as string | undefined) ||
     undefined;
+  const userFirstName = userDisplayName?.trim().split(/\s+/)[0] || undefined;
+  const homeGreeting = getPersonalGreeting(mode, userFirstName);
 
   return (
     <div
@@ -1501,39 +1596,22 @@ export default function KaiAiPage() {
       data-ka-light={isLight ? 'true' : undefined}
       style={
         isLight
-          ? {
-              backgroundColor: '#F8FAFC',
-              color: '#0F172A',
-              backgroundImage:
-                'radial-gradient(60% 35% at 50% 0%, rgba(37, 99, 235, 0.06) 0%, transparent 100%)',
-            }
-          : {
-              backgroundColor: '#0A0D14',
-              color: '#F8FAFC',
-              backgroundImage:
-                'radial-gradient(60% 38% at 50% 0%, rgba(37, 99, 235, 0.14) 0%, transparent 100%)',
-            }
+          ? { backgroundColor: '#FAFAF9', color: '#09090B' }
+          : { backgroundColor: '#111113', color: '#FAFAFA' }
       }
       className={`h-[100dvh] w-full overflow-hidden flex font-sans ${
-        isLight ? 'bg-[#F8FAFC] text-slate-900' : 'bg-[#0A0D14] text-slate-100'
+        isLight ? 'bg-[#FAFAF9] text-zinc-950' : 'bg-[#111113] text-zinc-100'
       }`}
     >
       {sidebarOpen && (
         <KaAiEverydaySidebar
           threads={threads}
           activeThreadId={activeThreadId}
-          activeMode={mode}
+          activePlan={activePlan}
           isLight={isLight}
           userName={userDisplayName}
           userEmail={user.email}
           onNewChat={handleNewChat}
-          onSelectMode={(m) => {
-            setActiveThreadId(null);
-            setMessages([]);
-            setImageMode(false);
-            setMode(m);
-            setErrorMsg('');
-          }}
           onSelectThread={(t) => {
             handleStop();
             stopSpeaking();
@@ -1570,6 +1648,7 @@ export default function KaiAiPage() {
             void fetch(`/api/kai-ai/threads?id=${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
           }}
           onOpenSettings={() => setSettingsOpen(true)}
+          onOpenUpgrade={() => setQuotaModalOpen(true)}
           onCloseSidebar={() => setSidebarOpen(false)}
           onSignOut={() => {
             handleStop();
@@ -1580,17 +1659,16 @@ export default function KaiAiPage() {
       )}
 
       <div className="flex-1 flex flex-col min-w-0 h-full">
+        {/* Whisper-Quiet Header (Zero Duplicate Mode Bars or Loud Gradients) */}
         <header
           style={
             isLight
-              ? { backgroundColor: 'rgba(248,250,252,0.88)', color: '#0F172A' }
-              : { backgroundColor: 'rgba(10,13,20,0.88)', color: '#F8FAFC' }
+              ? { backgroundColor: 'rgba(250,250,249,0.88)', color: '#09090B' }
+              : { backgroundColor: 'rgba(17,17,19,0.88)', color: '#FAFAFA' }
           }
-          className={`backdrop-blur-md border-b shrink-0 ${
-            isLight ? 'border-slate-200/80' : 'border-blue-500/15'
-          }`}
+          className="backdrop-blur-md shrink-0"
         >
-          <div className="h-[54px] px-3.5 sm:px-6 flex items-center justify-between gap-2">
+          <div className="h-[52px] px-3.5 sm:px-6 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -1598,105 +1676,101 @@ export default function KaiAiPage() {
                 aria-label="Open menu"
                 className={`${
                   sidebarOpen ? 'md:hidden' : ''
-                } w-9 h-9 rounded-full border flex items-center justify-center cursor-pointer transition-colors ${
-                  isLight
-                    ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-800'
-                    : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-slate-100'
+                } w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
+                  isLight ? 'text-zinc-600 hover:bg-zinc-200/70' : 'text-zinc-400 hover:bg-white/[0.07] hover:text-white'
                 }`}
               >
-                <span className="flex flex-col gap-1 w-4" aria-hidden="true">
-                  <span className="h-[1.8px] w-4 rounded-full bg-current" />
-                  <span className="h-[1.8px] w-2.5 rounded-full bg-current" />
-                </span>
+                <PanelLeft className="w-[18px] h-[18px]" />
               </button>
 
-              <Link
-                href="/ka-ai"
-                className={`${sidebarOpen ? 'md:hidden' : ''} inline-flex items-center gap-2 px-1`}
-              >
-                <span className="inline-flex items-center justify-center rounded-xl p-1.5 bg-gradient-to-br from-blue-600 to-indigo-600 shadow-[0_0_12px_rgba(37,99,235,0.45)]">
-                  <KaiBrandEmblem size="sm" isLight={false} />
-                </span>
-                <span className="font-semibold text-[15px] tracking-tight">Tellver</span>
-              </Link>
-
-              {activePlan === 'free' ? (
+              {/* Single Clean Mode Selector (`Tellver T1 · Ask ▾`) */}
+              <div className="relative" ref={modeMenuRef}>
                 <button
                   type="button"
-                  onClick={() => setQuotaModalOpen(true)}
-                  className="px-3 py-1 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-all bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-[0_2px_12px_rgba(37,99,235,0.3)]"
-                >
-                  <Sparkles className="w-3 h-3" />
-                  <span>Upgrade</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setQuotaModalOpen(true)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wide cursor-pointer border ${
-                    isLight
-                      ? 'bg-blue-50 text-blue-700 border-blue-200'
-                      : 'bg-blue-500/15 text-blue-200 border-blue-400/30'
+                  onClick={() => setModeMenuOpen((v) => !v)}
+                  className={`h-8 px-2.5 rounded-lg text-[14px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    isLight ? 'text-zinc-900 hover:bg-zinc-200/60' : 'text-zinc-100 hover:bg-white/[0.06]'
                   }`}
                 >
-                  {activePlan === 'pro' || activePlan === 'shop_pro_pass' ? 'T1 Pro' : 'T1 Go'}
+                  {!sidebarOpen && (
+                    <span
+                      className={`w-5 h-5 rounded-md hidden sm:inline-flex items-center justify-center mr-0.5 ${
+                        isLight ? 'bg-zinc-900' : 'bg-[#19191C] border border-white/10'
+                      }`}
+                    >
+                      <KaiBrandEmblem size="sm" isLight={false} className="w-3 h-3" />
+                    </span>
+                  )}
+                  <span>Tellver T1</span>
+                  <span className="opacity-35">·</span>
+                  <span className={isLight ? 'text-zinc-600' : 'text-zinc-400'}>
+                    {activeModeMeta.shortLabel}
+                  </span>
+                  <ChevronDown className="w-3.5 h-3.5 opacity-55" />
                 </button>
-              )}
-            </div>
 
-            {/* Desktop Centered 1-Tap Mode Switcher */}
-            <nav
-              aria-label="Tellver modes"
-              className={`hidden md:flex items-center gap-1 p-1 rounded-full border ${
-                isLight ? 'bg-slate-100 border-slate-200' : 'bg-[#111726] border-blue-400/20'
-              }`}
-            >
-              {(
-                [
-                  { id: 'ask', label: 'Ask' },
-                  { id: 'study', label: 'Study' },
-                  { id: 'photo', label: 'Photo & Docs' },
-                  { id: 'write', label: 'Write' },
-                ] as const
-              ).map((m) => {
-                const active = mode === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => {
-                      setMode(m.id);
-                      setImageMode(false);
-                      setErrorMsg('');
-                    }}
-                    className={`px-3 py-1 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
-                      active
-                        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs'
-                        : isLight
-                          ? 'text-slate-600 hover:text-slate-900'
-                          : 'text-slate-300 hover:text-white'
+                {modeMenuOpen && (
+                  <div
+                    className={`absolute left-0 top-10 z-40 w-[264px] rounded-xl border p-1.5 shadow-xl ${
+                      isLight
+                        ? 'bg-white border-zinc-200 text-zinc-900'
+                        : 'bg-[#19191C] border-white/10 text-zinc-100'
                     }`}
                   >
-                    {m.label}
-                  </button>
-                );
-              })}
-            </nav>
+                    <div className={`px-2.5 py-1 text-[10.5px] font-medium uppercase tracking-wider ${isLight ? 'text-zinc-400' : 'text-zinc-500'}`}>
+                      Switch Focus
+                    </div>
+                    {MODE_OPTIONS.map((m) => {
+                      const active = mode === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => {
+                            setMode(m.id);
+                            setImageMode(false);
+                            setErrorMsg('');
+                            setModeMenuOpen(false);
+                          }}
+                          className={`w-full px-2.5 py-2 rounded-lg text-left flex items-start justify-between gap-2 transition-colors cursor-pointer ${
+                            active
+                              ? isLight
+                                ? 'bg-zinc-100 text-zinc-950'
+                                : 'bg-white/[0.08] text-white'
+                              : isLight
+                                ? 'hover:bg-zinc-50 text-zinc-700'
+                                : 'hover:bg-white/[0.04] text-zinc-300'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="text-[13px] font-medium">{m.label}</div>
+                            <div className={`text-[11px] truncate ${isLight ? 'text-zinc-500' : 'text-zinc-500'}`}>
+                              {m.desc}
+                            </div>
+                          </div>
+                          {active && <Check className="w-3.5 h-3.5 mt-0.5 text-blue-500 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
 
-            <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setSettingsOpen(true)}
                 title="View or edit what Tellver remembers"
-                className={`px-2.5 py-1.5 rounded-full text-[11.5px] font-medium border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                className={`h-8 px-2.5 rounded-full text-[12px] font-medium border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                   isLight
-                    ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
-                    : 'bg-blue-500/10 hover:bg-blue-500/20 border-blue-400/20 text-blue-200'
+                    ? 'bg-white hover:bg-zinc-100 border-zinc-200 text-zinc-700'
+                    : 'bg-[#19191C] hover:bg-white/[0.07] border-white/[0.08] text-zinc-300'
                 }`}
               >
-                <Brain className="w-3.5 h-3.5 text-blue-400" />
+                <Brain className="w-3.5 h-3.5 opacity-75" />
                 <span className="hidden sm:inline">Memory</span>
-                <span className="opacity-80">· {memoryCount}</span>
+                <span className="opacity-70">· {memoryCount}</span>
               </button>
 
               <button
@@ -1704,10 +1778,10 @@ export default function KaiAiPage() {
                 onClick={toggleTheme}
                 title={isLight ? 'Switch to Dark mode' : 'Switch to Light mode'}
                 aria-label={isLight ? 'Switch to Dark mode' : 'Switch to Light mode'}
-                className={`w-9 h-9 rounded-full border flex items-center justify-center cursor-pointer transition-colors ${
+                className={`w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer transition-colors ${
                   isLight
-                    ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
-                    : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-slate-200'
+                    ? 'bg-white hover:bg-zinc-100 border-zinc-200 text-zinc-700'
+                    : 'bg-[#19191C] hover:bg-white/[0.07] border-white/[0.08] text-zinc-300'
                 }`}
               >
                 {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
@@ -1716,51 +1790,19 @@ export default function KaiAiPage() {
               <button
                 type="button"
                 onClick={handleNewChat}
-                title="New Chat"
-                aria-label="New Chat"
-                className={`w-9 h-9 rounded-full border flex items-center justify-center cursor-pointer transition-colors ${
+                title="New chat"
+                aria-label="New chat"
+                className={`${
+                  sidebarOpen ? 'md:hidden' : ''
+                } w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer transition-colors ${
                   isLight
-                    ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
-                    : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-slate-200'
+                    ? 'bg-white hover:bg-zinc-100 border-zinc-200 text-zinc-700'
+                    : 'bg-[#19191C] hover:bg-white/[0.07] border-white/[0.08] text-zinc-300'
                 }`}
               >
                 <SquarePen className="w-4 h-4" />
               </button>
             </div>
-          </div>
-
-          {/* Mobile 1-Tap Mode Switcher Strip */}
-          <div className="flex md:hidden items-center gap-1.5 px-3.5 pb-2.5 overflow-x-auto no-scrollbar">
-            {(
-              [
-                { id: 'ask', label: 'Ask' },
-                { id: 'study', label: 'Study' },
-                { id: 'photo', label: 'Photo & Docs' },
-                { id: 'write', label: 'Write' },
-              ] as const
-            ).map((m) => {
-              const active = mode === m.id;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => {
-                    setMode(m.id);
-                    setImageMode(false);
-                    setErrorMsg('');
-                  }}
-                  className={`px-3 py-1 rounded-full text-[12px] font-medium border transition-all cursor-pointer shrink-0 ${
-                    active
-                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 border-blue-500 text-white'
-                      : isLight
-                        ? 'bg-white border-slate-200 text-slate-600'
-                        : 'bg-[#111726] border-white/10 text-slate-300'
-                  }`}
-                >
-                  {m.label}
-                </button>
-              );
-            })}
           </div>
         </header>
 
@@ -1777,13 +1819,25 @@ export default function KaiAiPage() {
         {messages.length === 0 ? (
           mode === 'photo' ? (
             <div className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 pb-8 overflow-y-auto">
-              <div className="w-full max-w-[680px] space-y-5">
+              <div className="w-full max-w-[640px] space-y-5">
                 <div className="text-center space-y-1.5">
-                  <h1 className="text-[24px] sm:text-[30px] font-semibold tracking-tight leading-snug">
-                    {MODE_HEADINGS.photo}
+                  <button
+                    type="button"
+                    onClick={() => setMode('ask')}
+                    className={`mb-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] border cursor-pointer transition-colors ${
+                      isLight
+                        ? 'bg-white hover:bg-zinc-100 border-zinc-200 text-zinc-600'
+                        : 'bg-[#19191C] hover:bg-white/[0.07] border-white/10 text-zinc-400'
+                    }`}
+                  >
+                    <ArrowLeft className="w-3 h-3" />
+                    <span>Back to chat</span>
+                  </button>
+                  <h1 className="text-[26px] sm:text-[32px] font-medium tracking-[-0.025em] leading-tight">
+                    {homeGreeting.heading}
                   </h1>
-                  <p className={`text-[13.5px] sm:text-[14px] ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
-                    Ask in English, Hindi, or Hinglish — answers match your language automatically
+                  <p className={`text-[14px] ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                    {homeGreeting.sub}
                   </p>
                 </div>
 
@@ -1803,31 +1857,34 @@ export default function KaiAiPage() {
             </div>
           ) : (
             <div className="flex-1 flex flex-col px-4 sm:px-6 overflow-y-auto">
-              <div className="hidden sm:flex flex-1 flex-col items-center justify-center pb-12">
-                <div className="w-full max-w-[700px] space-y-5">
-                  <div className="text-center space-y-1.5">
-                    <h1 className="text-[30px] font-semibold tracking-tight leading-snug">
-                      {MODE_HEADINGS[mode]}
+              <div className="hidden sm:flex flex-1 flex-col items-center justify-center pb-14">
+                <div className="w-full max-w-[680px] space-y-6">
+                  <div className="text-center space-y-2">
+                    <h1 className="text-[32px] sm:text-[36px] font-medium tracking-[-0.03em] leading-[1.15]">
+                      {homeGreeting.heading}
                     </h1>
-                    <p className={`text-[14px] ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
-                      Type, speak, paste a link, or upload a file in English, Hindi, or Hinglish
+                    <p className={`text-[14.5px] ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                      {homeGreeting.sub}
                     </p>
                   </div>
 
                   {renderComposer()}
-                  {renderQuickRows()}
+                  {renderQuickChips()}
                 </div>
               </div>
 
               <div className="flex sm:hidden flex-1 flex-col justify-between pt-4 pb-[max(14px,env(safe-area-inset-bottom))]">
-                <div className="flex-1 flex flex-col items-center justify-center text-center px-4">
-                  <h1 className="text-[24px] font-semibold tracking-tight leading-snug">
-                    {MODE_HEADINGS[mode]}
+                <div className="flex-1 flex flex-col items-center justify-center text-center px-3 space-y-1.5">
+                  <h1 className="text-[26px] font-medium tracking-[-0.025em] leading-tight">
+                    {homeGreeting.heading}
                   </h1>
+                  <p className={`text-[13px] ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                    {homeGreeting.sub}
+                  </p>
                 </div>
 
                 <div className="space-y-3">
-                  {renderQuickRows()}
+                  {renderQuickChips()}
                   {renderComposer()}
                 </div>
               </div>
@@ -1836,7 +1893,7 @@ export default function KaiAiPage() {
         ) : (
           <>
             <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 sm:px-6 py-4">
-              <div className="max-w-[700px] mx-auto space-y-6 pb-8">
+              <div className="max-w-[680px] mx-auto space-y-6 pb-8">
                 {messages.map((msg, idx) => (
                   <div key={idx} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
                     {msg.role === 'user' ? (
@@ -1844,7 +1901,7 @@ export default function KaiAiPage() {
                         {editingMsgIdx === idx ? (
                           <div
                             className={`w-full min-w-[260px] rounded-2xl border p-3 space-y-2 ${
-                              isLight ? 'bg-zinc-50 border-zinc-300' : 'bg-zinc-900 border-white/15'
+                              isLight ? 'bg-zinc-50 border-zinc-300' : 'bg-[#19191C] border-white/15'
                             }`}
                           >
                             <textarea
@@ -1890,7 +1947,7 @@ export default function KaiAiPage() {
                                     }
                                     title="Tap to view uploaded image"
                                     className={`group/thumb relative rounded-2xl overflow-hidden border shadow-sm cursor-zoom-in transition-transform hover:scale-[1.02] ${
-                                      isLight ? 'border-zinc-200 bg-white' : 'border-white/15 bg-zinc-900'
+                                      isLight ? 'border-zinc-200 bg-white' : 'border-white/15 bg-[#19191C]'
                                     }`}
                                   >
                                     <img
@@ -1905,8 +1962,8 @@ export default function KaiAiPage() {
                             <div
                               className={`rounded-2xl border px-4 py-2.5 text-[15.5px] leading-relaxed space-y-1.5 ${
                                 isLight
-                                  ? 'bg-blue-50/90 border-blue-200 text-slate-900'
-                                  : 'bg-blue-500/15 border-blue-400/25 text-slate-50'
+                                  ? 'bg-[#F1F1EF] border-zinc-200/80 text-zinc-950'
+                                  : 'bg-[#222226] border-white/[0.08] text-zinc-100'
                               }`}
                             >
                               {msg.attachmentNames &&
@@ -1955,7 +2012,7 @@ export default function KaiAiPage() {
                       <div className="w-full flex items-start gap-0 sm:gap-3">
                         <div
                           className={`hidden sm:flex w-7 h-7 rounded-full border items-center justify-center shrink-0 mt-0.5 overflow-hidden px-0.5 ${
-                            isLight ? 'bg-zinc-900 border-zinc-900' : 'bg-zinc-900 border-white/15'
+                            isLight ? 'bg-zinc-900 border-zinc-900' : 'bg-[#19191C] border-white/10'
                           }`}
                         >
                           <KaiBrandEmblem size="sm" className="w-4 h-4" />
@@ -2286,8 +2343,8 @@ export default function KaiAiPage() {
                                     onClick={() => void sendMessage(f)}
                                     className={`px-3 py-1.5 rounded-full text-[12.5px] border transition-colors cursor-pointer ${
                                       isLight
-                                        ? 'bg-white hover:bg-blue-50 border-slate-200 text-slate-700'
-                                        : 'bg-[#111726] hover:bg-blue-500/15 border-blue-400/20 text-slate-200'
+                                        ? 'bg-white hover:bg-zinc-100 border-zinc-200 text-zinc-700'
+                                        : 'bg-[#19191C] hover:bg-white/[0.07] border-white/[0.08] text-zinc-300'
                                     }`}
                                   >
                                     {f} →
@@ -2304,9 +2361,9 @@ export default function KaiAiPage() {
             </div>
 
             <div
-              style={isLight ? { backgroundColor: '#F8FAFC' } : { backgroundColor: '#0A0D14' }}
+              style={isLight ? { backgroundColor: '#FAFAF9' } : { backgroundColor: '#111113' }}
               className={`px-3.5 sm:px-6 pb-[max(14px,env(safe-area-inset-bottom))] pt-2 shrink-0 ${
-                isLight ? 'bg-[#F8FAFC]' : 'bg-[#0A0D14]'
+                isLight ? 'bg-[#FAFAF9]' : 'bg-[#111113]'
               }`}
             >
               {(() => {
@@ -2328,10 +2385,10 @@ export default function KaiAiPage() {
 
                 return (
                   <div
-                    className={`w-full max-w-[700px] mx-auto rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    className={`w-full max-w-[680px] mx-auto rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                       isLight
-                        ? 'bg-zinc-50 border-zinc-200 text-zinc-800'
-                        : 'bg-white/[0.04] border-white/10 text-zinc-200'
+                        ? 'bg-white border-zinc-200 text-zinc-800'
+                        : 'bg-[#19191C] border-white/[0.08] text-zinc-200'
                     }`}
                   >
                     <p className="text-[13.5px] leading-snug">
