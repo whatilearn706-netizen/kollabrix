@@ -253,21 +253,21 @@ function ClaimPassContent() {
               </p>
             </div>
             <div
-              className={`rounded-2xl border p-4 text-left space-y-2 text-[13px] ${
+              className={`rounded-2xl border p-4 text-left space-y-2.5 text-[13px] ${
                 isLight ? 'bg-zinc-50 border-zinc-200 text-zinc-700' : 'bg-white/[0.04] border-white/10 text-zinc-200'
               }`}
             >
-              <div className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>50–60 everyday &amp; study questions every day</span>
+              <div className="flex items-start gap-2.5">
+                <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span>Step-by-step homework &amp; exam help in simple words (Hindi, Hinglish &amp; English)</span>
               </div>
-              <div className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>10–12 photo / PDF homework uploads daily</span>
+              <div className="flex items-start gap-2.5">
+                <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span>Click a photo of any book question, notes, or PDF to understand it fast</span>
               </div>
-              <div className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>2 complimentary AI image creations included</span>
+              <div className="flex items-start gap-2.5">
+                <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span>Personal study tutor &amp; visual project helper — completely free for {claimedResult.passDays} days</span>
               </div>
             </div>
             <Link
@@ -321,21 +321,21 @@ function ClaimPassContent() {
             </div>
 
             <div
-              className={`rounded-2xl border p-4 space-y-2.5 text-[13px] ${
+              className={`rounded-2xl border p-4 space-y-3 text-[13px] ${
                 isLight ? 'bg-zinc-50 border-zinc-200 text-zinc-700' : 'bg-white/[0.04] border-white/10 text-zinc-200'
               }`}
             >
-              <div className="flex items-center gap-2.5">
-                <Sparkles className="w-4 h-4 text-sky-400 shrink-0" />
-                <span><strong>50–60</strong> questions daily — step-by-step student breakdowns</span>
+              <div className="flex items-start gap-2.5">
+                <Sparkles className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
+                <span><strong>Easy step-by-step study help</strong> — turn tough Math, Science &amp; school doubts into simple answers</span>
               </div>
-              <div className="flex items-center gap-2.5">
-                <Camera className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span><strong>10–12</strong> daily photo, homework &amp; PDF uploads</span>
+              <div className="flex items-start gap-2.5">
+                <Camera className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span><strong>Snap homework, notes or PDFs</strong> — click a photo and get clear solutions in seconds</span>
               </div>
-              <div className="flex items-center gap-2.5">
-                <ImageIcon className="w-4 h-4 text-purple-400 shrink-0" />
-                <span><strong>2 AI images</strong> included · ₹0 cost, no auto-charge</span>
+              <div className="flex items-start gap-2.5">
+                <ImageIcon className="w-4 h-4 text-purple-400 shrink-0 mt-0.5" />
+                <span><strong>Smart everyday &amp; project visuals</strong> — built for students &amp; parents, ₹0 cost with zero auto-charge</span>
               </div>
             </div>
 
@@ -367,7 +367,7 @@ function ClaimPassContent() {
 
             <div className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Single-use code ({activeCode}) · Valid once per phone</span>
+              <span>1-time gift pass · 100% Free, no card or auto-charge</span>
             </div>
           </div>
         ) : (
