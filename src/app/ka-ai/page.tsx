@@ -7,6 +7,7 @@ import { RotateCcw, Sparkles } from 'lucide-react';
 import { KaAiCinematicIntro } from '@/components/brands/KaAiCinematicIntro';
 import { KaAiParticleOrb } from '@/components/brands/KaAiParticleOrb';
 import { T1BrandEmblem } from '@/components/brands/KaBrandSuite';
+import { KaiBrandEmblem } from '@/components/ka-ai/KaiBrandLogo';
 import { getKaAiHomePath, getKollabrixHomeUrl } from '@/lib/kaBrandDomains';
 
 export default function KaAiBrandPage() {
@@ -73,7 +74,7 @@ export default function KaAiBrandPage() {
 
   return (
     <div className="min-h-screen bg-[#01030A] text-white relative overflow-x-hidden font-sans selection:bg-blue-500/30 selection:text-white">
-      {/* Phase 1: Full-Screen Cinematic KOLLABRIX -> KA AI Morph */}
+      {/* Phase 1: Full-Screen Cinematic Tellver -> T1 -> T1 ΛI Morph */}
       <AnimatePresence>
         {!introDone && (
           <KaAiCinematicIntro key={introRunKey} onComplete={handleIntroComplete} />
@@ -111,12 +112,15 @@ export default function KaAiBrandPage() {
 
           {/* Centered Floating Pill Navbar */}
           <nav
-            aria-label="T1 ΛI navigation"
+            aria-label="Tellver navigation"
             className="relative z-20 w-full max-w-[460px] rounded-2xl bg-[#091229]/70 border border-white/[0.1] backdrop-blur-2xl px-4 py-2 flex items-center justify-between gap-2.5 shadow-[0_14px_40px_rgba(0,0,0,0.65)]"
           >
-            <Link href={getKaAiHomePath()} className="inline-flex items-center gap-2 group">
-              <T1BrandEmblem />
-              <span className="font-semibold text-sm tracking-tight text-white">T1 ΛI</span>
+            <Link href={getKaAiHomePath()} className="inline-flex items-center gap-2.5 pl-0.5 pr-1 group">
+              <KaiBrandEmblem
+                size="sm"
+                className="w-6 h-6 transition-transform duration-300 group-hover:scale-105"
+              />
+              <span className="font-bold text-[15px] tracking-tight text-white">Tellver</span>
             </Link>
 
             <div className="flex items-center gap-2">
@@ -183,140 +187,6 @@ export default function KaAiBrandPage() {
               <RotateCcw className="w-3 h-3" />
               <span>Replay Intro</span>
             </button>
-          </div>
-        </section>
-
-                {/* ========================================================= */}
-        {/* KΛ AI PROMPT WEAPONS: HIGH-TECH TERMINAL CAPSULES         */}
-        {/* ========================================================= */}
-        <section className="relative z-10 w-full max-w-5xl mx-auto px-4 py-16">
-          {/* Header */}
-          <div className="text-center mb-10">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-400/20 text-[10px] font-mono tracking-[0.2em] text-sky-300 uppercase mb-3">
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping" />
-              DIRECT AUDIO SYNTHESIS
-            </div>
-            <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
-              Command <span className="bg-gradient-to-r from-sky-400 via-blue-400 to-indigo-400 bg-clip-text text-transparent">T1 ΛI</span>
-            </h2>
-            <p className="text-xs sm:text-sm text-zinc-400 mt-2 max-w-md mx-auto">
-              Select a pre-tuned neural copilot mode. Click to synthesize the voice query.
-            </p>
-          </div>
-
-          {/* 3 Creative Blueprint Terminal Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {/* Card 1: Hackathon Architect */}
-            <div
-              onClick={() => {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="group relative rounded-2xl bg-[#030611]/90 border border-sky-500/25 hover:border-sky-400/80 p-5 transition-all duration-300 cursor-pointer overflow-hidden hover:shadow-[0_0_30px_rgba(56,189,248,0.25)] flex flex-col justify-between"
-            >
-              {/* Corner Tech Decor */}
-              <div className="absolute top-0 right-0 w-12 h-12 bg-gradient-to-bl from-sky-500/15 to-transparent rounded-bl-2xl border-b border-l border-sky-400/20 flex items-start justify-end pr-2 pt-1.5">
-                <span className="text-[9px] font-mono font-bold text-sky-400">01</span>
-              </div>
-
-              <div>
-                <div className="flex items-center gap-2.5 mb-3">
-                  <div className="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sm shadow-[0_0_12px_rgba(56,189,248,0.3)]">
-                    ⚡
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-mono text-sky-400 tracking-wider uppercase block">COGNITIVE / ARCH</span>
-                    <h3 className="text-sm font-bold text-white tracking-wide">Hackathon Architect</h3>
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-xl bg-[#01040A]/90 border border-white/5 font-mono text-[11px] text-zinc-300 leading-relaxed group-hover:border-sky-500/30 transition-colors">
-                  <span className="text-sky-400 select-none mr-1.5">&gt;</span>
-                  &ldquo;Design winning 24h AI stack &amp; modular DB schema.&rdquo;
-                </div>
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-[11px] font-mono text-zinc-400 group-hover:text-sky-300 transition-colors">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-                  Synthesize Voice
-                </span>
-                <span className="group-hover:translate-x-1 transition-transform">→</span>
-              </div>
-            </div>
-
-            {/* Card 2: Bug Hunter & Fixer */}
-            <div
-              onClick={() => {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="group relative rounded-2xl bg-[#030611]/90 border border-cyan-500/25 hover:border-cyan-400/80 p-5 transition-all duration-300 cursor-pointer overflow-hidden hover:shadow-[0_0_30px_rgba(34,211,238,0.25)] flex flex-col justify-between"
-            >
-              <div className="absolute top-0 right-0 w-12 h-12 bg-gradient-to-bl from-cyan-500/15 to-transparent rounded-bl-2xl border-b border-l border-cyan-400/20 flex items-start justify-end pr-2 pt-1.5">
-                <span className="text-[9px] font-mono font-bold text-cyan-400">02</span>
-              </div>
-
-              <div>
-                <div className="flex items-center gap-2.5 mb-3">
-                  <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center text-sm shadow-[0_0_12px_rgba(34,211,238,0.3)]">
-                    🔍
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-mono text-cyan-400 tracking-wider uppercase block">RUNTIME / AUDIT</span>
-                    <h3 className="text-sm font-bold text-white tracking-wide">Bug Hunter &amp; Fixer</h3>
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-xl bg-[#01040A]/90 border border-white/5 font-mono text-[11px] text-zinc-300 leading-relaxed group-hover:border-cyan-500/30 transition-colors">
-                  <span className="text-cyan-400 select-none mr-1.5">&gt;</span>
-                  &ldquo;Trace race condition and memory leak in Spring/Next.&rdquo;
-                </div>
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-[11px] font-mono text-zinc-400 group-hover:text-cyan-300 transition-colors">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
-                  Synthesize Voice
-                </span>
-                <span className="group-hover:translate-x-1 transition-transform">→</span>
-              </div>
-            </div>
-
-            {/* Card 3: Senior Code Review */}
-            <div
-              onClick={() => {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="group relative rounded-2xl bg-[#030611]/90 border border-indigo-500/25 hover:border-indigo-400/80 p-5 transition-all duration-300 cursor-pointer overflow-hidden hover:shadow-[0_0_30px_rgba(99,102,241,0.25)] flex flex-col justify-between"
-            >
-              <div className="absolute top-0 right-0 w-12 h-12 bg-gradient-to-bl from-indigo-500/15 to-transparent rounded-bl-2xl border-b border-l border-indigo-400/20 flex items-start justify-end pr-2 pt-1.5">
-                <span className="text-[9px] font-mono font-bold text-indigo-400">03</span>
-              </div>
-
-              <div>
-                <div className="flex items-center gap-2.5 mb-3">
-                  <div className="w-8 h-8 rounded-lg bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center text-sm shadow-[0_0_12px_rgba(99,102,241,0.3)]">
-                    🛡️
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-mono text-indigo-400 tracking-wider uppercase block">QUALITY / GATE</span>
-                    <h3 className="text-sm font-bold text-white tracking-wide">Senior Code Review</h3>
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-xl bg-[#01040A]/90 border border-white/5 font-mono text-[11px] text-zinc-300 leading-relaxed group-hover:border-indigo-500/30 transition-colors">
-                  <span className="text-indigo-400 select-none mr-1.5">&gt;</span>
-                  &ldquo;Refactor PR code for production scale and zero smells.&rdquo;
-                </div>
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-[11px] font-mono text-zinc-400 group-hover:text-indigo-300 transition-colors">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-400" />
-                  Synthesize Voice
-                </span>
-                <span className="group-hover:translate-x-1 transition-transform">→</span>
-              </div>
-            </div>
           </div>
         </section>
 
