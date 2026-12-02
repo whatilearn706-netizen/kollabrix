@@ -315,6 +315,7 @@ export async function reconcileActualKaiSpend(params: {
   webUsed: boolean;
   cachedHit?: boolean;
   provider?: 'gemini' | 'openai';
+  modelUsed?: string;
 }) {
   const admin = getKaiAdminClient();
   if (!admin) return;
@@ -322,14 +323,26 @@ export async function reconcileActualKaiSpend(params: {
   try {
     let actualPaise = 0;
     if (!params.cachedHit) {
-      const inRatePerMillionUsd =
-        params.provider === 'openai'
-          ? (params.usedProModel ? 0.35 : 0.15)
-          : (params.usedProModel ? 0.5 : 0.25);
-      const outRatePerMillionUsd =
-        params.provider === 'openai'
-          ? (params.usedProModel ? 1.8 : 0.6)
-          : (params.usedProModel ? 3.0 : 1.5);
+      const m = (params.modelUsed || '').toLowerCase();
+      let inRatePerMillionUsd = params.usedProModel ? 0.5 : 0.25;
+      let outRatePerMillionUsd = params.usedProModel ? 3.0 : 1.5;
+
+      if (params.provider === 'openai') {
+        if (m.includes('5.4-mini')) {
+          inRatePerMillionUsd = 0.75;
+          outRatePerMillionUsd = 4.5;
+        } else if (m.includes('4.1-mini')) {
+          inRatePerMillionUsd = 0.4;
+          outRatePerMillionUsd = 1.6;
+        } else if (m.includes('4o-mini')) {
+          inRatePerMillionUsd = 0.15;
+          outRatePerMillionUsd = 0.6;
+        } else {
+          // gpt-5-mini
+          inRatePerMillionUsd = 0.25;
+          outRatePerMillionUsd = 2.0;
+        }
+      }
       const usdCost =
         (params.promptTokens * inRatePerMillionUsd + params.outputTokens * outRatePerMillionUsd) /
         1_000_000;

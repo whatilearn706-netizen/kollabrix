@@ -289,7 +289,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const isProTier = usage.activePlan === 'pro' || usage.activePlan === 'shop_pro_pass';
+    const isPaidPro = usage.activePlan === 'pro';
+    const isProTier = isPaidPro || usage.activePlan === 'shop_pro_pass';
     const isGoTier = usage.activePlan === 'go' || usage.activePlan === 'shop_pass';
     const isThrottled = usage.tierMode === 'throttled';
     const isLean = usage.tierMode === 'lean';
@@ -300,7 +301,7 @@ export async function POST(request: NextRequest) {
         ? `${cleanPrompt.slice(0, Math.floor(promptCap * 0.72))}\n...[trimmed]...\n${cleanPrompt.slice(-Math.floor(promptCap * 0.25))}`
         : cleanPrompt;
 
-    const historyLimit = isThrottled ? (isProTier ? 4 : 2) : isProTier ? 8 : isGoTier ? 6 : isLean ? 2 : 4;
+    const historyLimit = isThrottled ? (isProTier ? 6 : 4) : isProTier ? 12 : isGoTier ? 10 : isLean ? 6 : 8;
     const safeHistory = rawHistory.slice(-historyLimit);
     const maxFiles = isThrottled ? 1 : isProTier ? 3 : isGoTier ? 2 : 1;
     const safeAttachments = rawAttachments.slice(0, maxFiles);
@@ -426,6 +427,7 @@ export async function POST(request: NextRequest) {
         maxTokens: maxOutputTokens,
         intent,
         isProTier,
+        isPaidPro,
       });
       if (openAiAttempt) {
         activeProvider = 'openai';
@@ -479,6 +481,7 @@ export async function POST(request: NextRequest) {
     const encoder = new TextEncoder();
     const urlSources: SourceCitation[] = extractedUrls.map((u) => ({ title: u.title, uri: u.url }));
     const usedProRate =
+      chosenModel === 'gpt-5.4-mini' ||
       chosenModel === 'gpt-5-mini' ||
       chosenModel === 'gpt-4.1-mini' ||
       chosenModel === 'gemini-3-flash-preview' ||
@@ -558,6 +561,7 @@ export async function POST(request: NextRequest) {
           usedProModel: usedProRate,
           webUsed: useGoogleSearch,
           provider: activeProvider,
+          modelUsed: chosenModel,
         });
 
         const sources = Array.from(sourcesMap.values()).slice(0, 5);

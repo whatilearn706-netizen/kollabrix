@@ -5,14 +5,15 @@ export interface OpenAiStreamAttemptResult {
   model: string;
 }
 
-const OPENAI_DEEP_MODELS = ['gpt-5-mini', 'gpt-4.1-mini', 'gpt-4o-mini'];
-const OPENAI_ECONOMY_MODELS = ['gpt-4o-mini', 'gpt-4.1-mini', 'gpt-5-mini'];
+const OPENAI_PRO_MODELS = ['gpt-5.4-mini', 'gpt-5-mini', 'gpt-4.1-mini'];
+const OPENAI_STANDARD_MODELS = ['gpt-5-mini', 'gpt-4.1-mini', 'gpt-4o-mini'];
 
 /**
  * Smart 2-provider cost/quality routing:
- * - OpenAI leads everyday chats, life/career coaching, Hinglish conversations, writing, coding & math.
- * - Gemini handles photos/PDFs, URLs, Live Google Search, pure Devanagari Hindi syllabus queries,
- *   and serves as zero-error automatic backup if OpenAI balance/quota is exhausted.
+ * - T1 Pro (Rs 1,099/mo) runs gpt-5.4-mini primary for near-flagship speed & depth.
+ * - Free, Shop Passes & T1 Go run gpt-5-mini (reasoning_effort: "low") for natural ChatGPT quality.
+ * - Gemini handles photos/PDFs, URLs, Live Google Search, Devanagari Hindi syllabus queries,
+ *   and provides zero-error automatic backup if OpenAI balance/quota is exhausted.
  */
 export function shouldPreferOpenAi(params: {
   openAiKeys: string[];
@@ -41,8 +42,17 @@ export async function openOpenAiStream(params: {
   maxTokens: number;
   intent: QuestionIntent;
   isProTier: boolean;
+  isPaidPro?: boolean;
 }): Promise<OpenAiStreamAttemptResult | null> {
-  const { openAiKeys, systemPrompt, history, userText, temperature, maxTokens, intent, isProTier } = params;
+  const {
+    openAiKeys,
+    systemPrompt,
+    history,
+    userText,
+    temperature,
+    maxTokens,
+    isPaidPro = false,
+  } = params;
 
   const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
     { role: 'system', content: systemPrompt },
@@ -50,22 +60,14 @@ export async function openOpenAiStream(params: {
     { role: 'user', content: userText },
   ];
 
-  const useDeepStack =
-    isProTier ||
-    intent === 'emotional_talk' ||
-    intent === 'life_coach' ||
-    intent === 'coding' ||
-    intent === 'math_solve' ||
-    intent === 'compare';
-
-  const modelList = useDeepStack ? OPENAI_DEEP_MODELS : OPENAI_ECONOMY_MODELS;
+  const modelList = isPaidPro ? OPENAI_PRO_MODELS : OPENAI_STANDARD_MODELS;
 
   for (const model of modelList) {
     const isGpt5 = model.startsWith('gpt-5');
     for (const key of openAiKeys.slice(0, 2)) {
       try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 22000);
+        const timer = setTimeout(() => controller.abort(), 24000);
         const body: Record<string, any> = {
           model,
           messages,
@@ -73,9 +75,9 @@ export async function openOpenAiStream(params: {
           stream_options: { include_usage: true },
         };
         if (isGpt5) {
-          body.max_completion_tokens = maxTokens;
-          body.reasoning_effort =
-            isProTier && (intent === 'coding' || intent === 'math_solve') ? 'low' : 'minimal';
+          // Ensure enough headroom above reasoning tokens so visible text never starves
+          body.max_completion_tokens = Math.max(maxTokens, 950);
+          body.reasoning_effort = 'low';
         } else {
           body.max_tokens = maxTokens;
           body.temperature = temperature;
