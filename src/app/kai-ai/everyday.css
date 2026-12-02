@@ -61,3 +61,12 @@
 .site-theme-dark [data-ka-light="true"] h4 {
   color: #09090b !important;
 }
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

@@ -468,23 +468,23 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
             >
               {/* Frame Title Bar */}
               <div
-                className={`px-4 py-3 border-b flex items-center justify-between gap-2 ${
+                className={`px-4 py-3 border-b flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between ${
                   isLight ? 'border-zinc-200/80 bg-zinc-50/70' : 'border-white/[0.06] bg-[#19191C]'
                 }`}
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
                   <span className="flex items-center gap-1.5 opacity-45">
                     <span className="w-2.5 h-2.5 rounded-full bg-current" />
                     <span className="w-2.5 h-2.5 rounded-full bg-current" />
                     <span className="w-2.5 h-2.5 rounded-full bg-current" />
                   </span>
-                  <span className={`text-[12px] font-medium ml-1 ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                  <span className={`text-[12px] font-medium ml-1 whitespace-nowrap ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
                     Tellver T1
                   </span>
                 </div>
 
                 {/* Interactive Scenario Tabs */}
-                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                <div className="grid grid-cols-3 sm:flex items-center gap-1">
                   {PREVIEW_SCENARIOS.map((s, idx) => {
                     const active = idx === scenarioIdx;
                     const Icon =
@@ -497,7 +497,7 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
                           setPausedCycle(true);
                           setScenarioIdx(idx);
                         }}
-                        className={`px-2.5 py-1 rounded-md text-[11.5px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
+                        className={`px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-md text-[11px] sm:text-[11.5px] font-medium inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                           active
                             ? isLight
                               ? 'bg-zinc-900 text-white'
@@ -507,8 +507,8 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
                               : 'text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200'
                         }`}
                       >
-                        <Icon className="w-3 h-3" />
-                        <span>{s.tabLabel}</span>
+                        <Icon className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{s.tabLabel}</span>
                       </button>
                     );
                   })}
