@@ -122,6 +122,28 @@ export async function resolveGeminiKeys(): Promise<string[]> {
   );
 }
 
+/**
+ * Resolves valid Groq API keys from Admin Control config and env vars.
+ */
+export async function resolveGroqKeys(): Promise<string[]> {
+  let settingsKey = '';
+  try {
+    const settings = await getMasterControlSubkey<{ groqApiKey?: string }>('sparkSettings', {});
+    settingsKey = settings?.groqApiKey || '';
+  } catch {}
+  return Array.from(
+    new Set(
+      [
+        settingsKey,
+        process.env.GROQ_API_KEY || '',
+        ...(process.env.GROQ_API_KEYS || '').split(','),
+      ]
+        .map((k) => k.trim())
+        .filter((k) => k.startsWith('gsk_'))
+    )
+  );
+}
+
 function estimateReservedPaise(params: {
   plan: KaiPlanId;
   tierMode: KaiTierMode;
@@ -292,6 +314,7 @@ export async function reconcileActualKaiSpend(params: {
   usedProModel: boolean;
   webUsed: boolean;
   cachedHit?: boolean;
+  provider?: 'gemini' | 'groq';
 }) {
   const admin = getKaiAdminClient();
   if (!admin) return;
@@ -299,8 +322,10 @@ export async function reconcileActualKaiSpend(params: {
   try {
     let actualPaise = 0;
     if (!params.cachedHit) {
-      const inRatePerMillionUsd = params.usedProModel ? 0.5 : 0.25;
-      const outRatePerMillionUsd = params.usedProModel ? 3.0 : 1.5;
+      const inRatePerMillionUsd =
+        params.provider === 'groq' ? 0.15 : params.usedProModel ? 0.5 : 0.25;
+      const outRatePerMillionUsd =
+        params.provider === 'groq' ? 0.6 : params.usedProModel ? 3.0 : 1.5;
       const usdCost =
         (params.promptTokens * inRatePerMillionUsd + params.outputTokens * outRatePerMillionUsd) /
         1_000_000;

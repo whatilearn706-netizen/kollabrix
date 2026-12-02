@@ -17,6 +17,7 @@ export interface SparkModelSettings {
   engine: 'auto' | 'gemini' | 'openai' | 'neural';
   geminiApiKey?: string;
   openaiApiKey?: string;
+  groqApiKey?: string;
   temperature: number;
   customSystemPrompt?: string;
   scoringWeights?: SparkScoringWeights;
@@ -34,6 +35,7 @@ const DEFAULT_SETTINGS: SparkModelSettings = {
   engine: 'auto',
   geminiApiKey: '',
   openaiApiKey: '',
+  groqApiKey: '',
   temperature: 0.7,
   customSystemPrompt: '',
   scoringWeights: DEFAULT_WEIGHTS,
@@ -57,6 +59,7 @@ export async function GET(request: NextRequest) {
 
     const hasEnvGemini = Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY);
     const hasEnvOpenAI = Boolean(process.env.OPENAI_API_KEY);
+    const hasEnvGroq = Boolean(process.env.GROQ_API_KEY);
 
     return NextResponse.json({
       success: true,
@@ -64,10 +67,13 @@ export async function GET(request: NextRequest) {
         engine: settings.engine || 'auto',
         geminiApiKey: maskKey(settings.geminiApiKey),
         openaiApiKey: maskKey(settings.openaiApiKey),
+        groqApiKey: maskKey(settings.groqApiKey),
         hasCustomGeminiKey: Boolean(settings.geminiApiKey),
         hasCustomOpenAiKey: Boolean(settings.openaiApiKey),
+        hasCustomGroqKey: Boolean(settings.groqApiKey),
         hasEnvGemini,
         hasEnvOpenAI,
+        hasEnvGroq,
         temperature: typeof settings.temperature === 'number' ? settings.temperature : 0.7,
         customSystemPrompt: settings.customSystemPrompt || '',
         scoringWeights: settings.scoringWeights || DEFAULT_WEIGHTS,
@@ -98,6 +104,9 @@ export async function POST(request: NextRequest) {
       openaiApiKey: body.openaiApiKey !== undefined
         ? (body.openaiApiKey.includes('••••') ? current.openaiApiKey : body.openaiApiKey.trim())
         : current.openaiApiKey,
+      groqApiKey: body.groqApiKey !== undefined
+        ? (body.groqApiKey.includes('••••') ? current.groqApiKey : body.groqApiKey.trim())
+        : current.groqApiKey,
       temperature: typeof body.temperature === 'number' ? Math.max(0.1, Math.min(1.0, body.temperature)) : current.temperature,
       customSystemPrompt: typeof body.customSystemPrompt === 'string' ? body.customSystemPrompt.trim() : current.customSystemPrompt,
       scoringWeights: body.scoringWeights
@@ -123,8 +132,13 @@ export async function POST(request: NextRequest) {
         engine: updated.engine,
         geminiApiKey: maskKey(updated.geminiApiKey),
         openaiApiKey: maskKey(updated.openaiApiKey),
+        groqApiKey: maskKey(updated.groqApiKey),
         hasCustomGeminiKey: Boolean(updated.geminiApiKey),
         hasCustomOpenAiKey: Boolean(updated.openaiApiKey),
+        hasCustomGroqKey: Boolean(updated.groqApiKey),
+        hasEnvGemini: Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
+        hasEnvOpenAI: Boolean(process.env.OPENAI_API_KEY),
+        hasEnvGroq: Boolean(process.env.GROQ_API_KEY),
         temperature: updated.temperature,
         customSystemPrompt: updated.customSystemPrompt,
         scoringWeights: updated.scoringWeights,

@@ -41,10 +41,13 @@ interface SparkModelSettings {
   engine: 'auto' | 'gemini' | 'openai' | 'neural';
   geminiApiKey: string;
   openaiApiKey: string;
+  groqApiKey?: string;
   hasCustomGeminiKey: boolean;
   hasCustomOpenAiKey: boolean;
+  hasCustomGroqKey?: boolean;
   hasEnvGemini: boolean;
   hasEnvOpenAI: boolean;
+  hasEnvGroq?: boolean;
   temperature: number;
   customSystemPrompt: string;
   scoringWeights?: SparkScoringWeights;
@@ -78,10 +81,13 @@ export function AdminSparkTab({ authToken }: AdminSparkTabProps) {
     engine: 'auto',
     geminiApiKey: '',
     openaiApiKey: '',
+    groqApiKey: '',
     hasCustomGeminiKey: false,
     hasCustomOpenAiKey: false,
+    hasCustomGroqKey: false,
     hasEnvGemini: false,
     hasEnvOpenAI: false,
+    hasEnvGroq: false,
     temperature: 0.7,
     customSystemPrompt: '',
     scoringWeights: {
@@ -159,6 +165,7 @@ export function AdminSparkTab({ authToken }: AdminSparkTabProps) {
           engine: modelSettings.engine,
           geminiApiKey: modelSettings.geminiApiKey,
           openaiApiKey: modelSettings.openaiApiKey,
+          groqApiKey: modelSettings.groqApiKey || '',
           temperature: modelSettings.temperature,
           customSystemPrompt: modelSettings.customSystemPrompt,
           scoringWeights: modelSettings.scoringWeights,
@@ -554,6 +561,31 @@ export function AdminSparkTab({ authToken }: AdminSparkTabProps) {
                       {showOpenAiKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     </button>
                   </div>
+                </div>
+
+                {/* Groq Key */}
+                <div className="space-y-2 md:col-span-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                      <Key className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Groq API Key (Tellver Fast Chat Brain):</span>
+                    </label>
+                    {modelSettings.hasEnvGroq ? (
+                      <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-1">
+                        <ShieldCheck className="w-3 h-3" />
+                        <span>Env Active</span>
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-slate-500">Optional override</span>
+                    )}
+                  </div>
+                  <input
+                    type="password"
+                    value={modelSettings.groqApiKey || ''}
+                    onChange={(e) => setModelSettings({ ...modelSettings, groqApiKey: e.target.value })}
+                    placeholder={modelSettings.hasEnvGroq ? 'Configured via GROQ_API_KEY env' : 'gsk_...'}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-charcoal-800 border border-charcoal-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 font-mono"
+                  />
                 </div>
               </div>
 
