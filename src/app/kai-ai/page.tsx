@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowUp,
+  Brain,
   Camera,
   Check,
   Copy,
@@ -31,7 +32,7 @@ import {
 } from 'lucide-react';
 import { KaiBrandEmblem } from '@/components/ka-ai/KaiBrandLogo';
 import { useAuth } from '@/components/auth/AuthProvider';
-import type { EverydayMode } from '@/app/api/kai-ai/chat/route';
+import type { EverydayLang, EverydayMode } from '@/app/api/kai-ai/chat/route';
 import type { KaiPlanId } from '@/lib/kai-ai/supabaseAdmin';
 import { KaAiEverydayMarkdown } from '@/components/ka-ai/KaAiEverydayMarkdown';
 import { KaAiEverydaySidebar, type EverydayThread } from '@/components/ka-ai/KaAiEverydaySidebar';
@@ -40,8 +41,8 @@ import { KaAiAuthGate } from '@/components/ka-ai/KaAiAuthGate';
 import { KaAiQuotaModal } from '@/components/ka-ai/KaAiQuotaModal';
 import { KaAiSettingsModal } from '@/components/ka-ai/KaAiSettingsModal';
 import { KaAiImageLightboxModal } from '@/components/ka-ai/KaAiImageLightboxModal';
+import { KaAiAnswerCards } from '@/components/ka-ai/KaAiAnswerCards';
 import { classifyEverydayOutputIntent } from '@/lib/kai-ai/kaiIntentRouter';
-import { extractDiagnosticQuestions } from '@/lib/kai-ai/diagnosticOptions';
 import {
   createLightThumbnail,
   exportAnswerAsPdf,
@@ -112,6 +113,8 @@ export default function KaiAiPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isLight, setIsLight] = useState(true);
   const [mode, setMode] = useState<EverydayMode>('ask');
+  const [selectedLang, setSelectedLang] = useState<EverydayLang>('auto');
+  const [memoryCount, setMemoryCount] = useState<number>(0);
 
   const [threads, setThreads] = useState<EverydayThread[]>([]);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
@@ -129,7 +132,6 @@ export default function KaiAiPage() {
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [reportedIdx, setReportedIdx] = useState<Record<number, boolean>>({});
   const [moreMenuIdx, setMoreMenuIdx] = useState<number | null>(null);
-  const [diagnosticPicks, setDiagnosticPicks] = useState<Record<number, string>>({});
   const [editingMsgIdx, setEditingMsgIdx] = useState<number | null>(null);
   const [editDraft, setEditDraft] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -209,6 +211,13 @@ export default function KaiAiPage() {
         }
       }
     } catch {}
+
+    fetch('/api/kai-ai/memory')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((m) => {
+        if (Array.isArray(m?.facts)) setMemoryCount(m.facts.length);
+      })
+      .catch(() => {});
 
     fetch('/api/kai-ai/threads')
       .then((r) => (r.ok ? r.json() : null))
@@ -962,7 +971,7 @@ export default function KaiAiPage() {
         body: JSON.stringify({
           threadId,
           mode: usedMode,
-          lang: 'auto',
+          lang: selectedLang,
           userMessage: promptDisplay,
           messages: baseHistory.map(({ role, content }) => ({ role, content })),
           attachments: usedAttachments.map(({ name, mimeType, base64 }) => ({
@@ -1123,6 +1132,14 @@ export default function KaiAiPage() {
       };
       saveThreadsLocal([savedThread, ...threads.filter((t) => t.id !== threadId)]);
       syncThreadToCloud(savedThread);
+      setTimeout(() => {
+        fetch('/api/kai-ai/memory')
+          .then((r) => (r.ok ? r.json() : null))
+          .then((m) => {
+            if (Array.isArray(m?.facts)) setMemoryCount(m.facts.length);
+          })
+          .catch(() => {});
+      }, 2200);
     } catch (e: any) {
       if (e?.name !== 'AbortError') {
         setErrorMsg('Network issue — please check your internet and try again.');
@@ -1172,13 +1189,13 @@ export default function KaiAiPage() {
       <div
         style={
           isLight
-            ? { backgroundColor: '#F4F4F5', borderColor: '#E4E4E7', color: '#111827' }
-            : { backgroundColor: '#1E1E22', borderColor: 'rgba(255,255,255,0.10)', color: '#F4F4F5' }
+            ? { backgroundColor: '#F8FAFC', borderColor: '#CBD5E1', color: '#0F172A' }
+            : { backgroundColor: '#111726', borderColor: 'rgba(96,165,250,0.22)', color: '#F8FAFC' }
         }
-        className={`rounded-[28px] border px-2.5 py-1.5 transition-all ${
+        className={`rounded-[26px] border px-2.5 py-1.5 transition-all ${
           isLight
-            ? 'bg-[#F4F4F5] border-zinc-200 focus-within:border-zinc-400 focus-within:bg-white shadow-xs'
-            : 'bg-[#1E1E22] border-white/[0.1] focus-within:border-white/25'
+            ? 'bg-slate-50 border-slate-300 focus-within:border-blue-500 focus-within:bg-white shadow-xs'
+            : 'bg-[#111726] border-blue-400/20 focus-within:border-blue-400/55 shadow-[0_8px_32px_rgba(0,0,0,0.38)]'
         }`}
       >
         {(attachments.length > 0 || imageMode) && (
@@ -1242,19 +1259,34 @@ export default function KaiAiPage() {
         )}
 
         <div className="flex items-end gap-1.5">
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            title="Add photo, PDF, Word, Excel, or CSV"
-            aria-label="Add photo or document"
-            className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
-              isLight
-                ? 'text-zinc-600 hover:bg-zinc-200/80 hover:text-zinc-950'
-                : 'text-zinc-300 hover:bg-white/[0.1] hover:text-white'
-            }`}
-          >
-            <Plus className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              title="Add photo, PDF, Word, Excel, or CSV"
+              aria-label="Add photo or document"
+              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                isLight
+                  ? 'text-slate-600 hover:bg-slate-200/80 hover:text-slate-950'
+                  : 'text-slate-300 hover:bg-blue-500/15 hover:text-white'
+              }`}
+            >
+              <Plus className="w-[18px] h-[18px]" />
+            </button>
+            <button
+              type="button"
+              onClick={() => cameraRef.current?.click()}
+              title="Snap photo"
+              aria-label="Snap photo with camera"
+              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                isLight
+                  ? 'text-blue-600 hover:bg-blue-50'
+                  : 'text-blue-300 hover:bg-blue-500/15 hover:text-blue-200'
+              }`}
+            >
+              <Camera className="w-[17px] h-[17px]" />
+            </button>
+          </div>
 
           <textarea
             ref={inputRef}
@@ -1331,7 +1363,7 @@ export default function KaiAiPage() {
                 title="Stop"
                 aria-label="Stop response"
                 className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
-                  isLight ? 'bg-zinc-900 hover:bg-zinc-800 text-white' : 'bg-white hover:bg-zinc-200 text-zinc-950'
+                  isLight ? 'bg-blue-600 hover:bg-blue-700 text-white' : 'bg-blue-500 hover:bg-blue-400 text-white'
                 }`}
               >
                 <Square className="w-3.5 h-3.5 fill-current" />
@@ -1343,14 +1375,53 @@ export default function KaiAiPage() {
                 disabled={!input.trim() && attachments.length === 0}
                 title="Send"
                 aria-label="Send message"
-                className={`w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer disabled:opacity-25 ${
-                  isLight ? 'bg-zinc-900 hover:bg-zinc-800 text-white' : 'bg-white hover:bg-zinc-200 text-zinc-950'
-                }`}
+                className="w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer disabled:opacity-30 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-[0_0_16px_rgba(37,99,235,0.45)]"
               >
                 <ArrowUp className="w-4 h-4 stroke-[2.5]" />
               </button>
             )}
           </div>
+        </div>
+
+        {/* Compact Language Switcher Strip inside Composer */}
+        <div
+          className={`flex items-center justify-between gap-2 px-1.5 pt-1 pb-0.5 mt-0.5 border-t ${
+            isLight ? 'border-slate-200/70' : 'border-white/[0.06]'
+          }`}
+        >
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+            {(
+              [
+                { id: 'auto', label: 'Auto' },
+                { id: 'hinglish', label: 'Hinglish' },
+                { id: 'hi', label: 'हिंदी' },
+                { id: 'en', label: 'EN' },
+              ] as const
+            ).map((opt) => {
+              const active = selectedLang === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setSelectedLang(opt.id)}
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer shrink-0 ${
+                    active
+                      ? isLight
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-blue-500/25 text-blue-200 border border-blue-400/40'
+                      : isLight
+                        ? 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/70'
+                        : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.06]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          <span className={`hidden sm:inline text-[10.5px] ${isLight ? 'text-slate-400' : 'text-slate-500'}`}>
+            Tellver T1
+          </span>
         </div>
       </div>
     </div>
@@ -1397,18 +1468,18 @@ export default function KaiAiPage() {
       <div
         data-ka-chat-root="true"
         data-ka-light={isLight ? 'true' : undefined}
-        className={`h-[100dvh] w-full flex items-center justify-center font-sans ${
-          isLight ? 'bg-white text-zinc-900' : 'bg-black text-white'
-        }`}
+        style={
+          isLight
+            ? { backgroundColor: '#F8FAFC', color: '#0F172A' }
+            : { backgroundColor: '#0A0D14', color: '#F8FAFC' }
+        }
+        className="h-[100dvh] w-full flex items-center justify-center font-sans"
       >
-        <div className="inline-flex items-center gap-2.5">
-          <span className="text-[28px] font-semibold tracking-tight">Tellver</span>
-          <span
-            aria-hidden="true"
-            className={`inline-block w-5 h-5 rounded-full animate-pulse ${
-              isLight ? 'bg-zinc-950' : 'bg-white'
-            }`}
-          />
+        <div className="inline-flex items-center gap-3">
+          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 shadow-[0_0_24px_rgba(37,99,235,0.6)] flex items-center justify-center animate-pulse">
+            <KaiBrandEmblem size="sm" isLight={false} />
+          </div>
+          <span className="text-[24px] font-semibold tracking-tight">Tellver</span>
         </div>
       </div>
     );
@@ -1430,11 +1501,21 @@ export default function KaiAiPage() {
       data-ka-light={isLight ? 'true' : undefined}
       style={
         isLight
-          ? { backgroundColor: '#FFFFFF', color: '#111827' }
-          : { backgroundColor: '#000000', color: '#F4F4F5' }
+          ? {
+              backgroundColor: '#F8FAFC',
+              color: '#0F172A',
+              backgroundImage:
+                'radial-gradient(60% 35% at 50% 0%, rgba(37, 99, 235, 0.06) 0%, transparent 100%)',
+            }
+          : {
+              backgroundColor: '#0A0D14',
+              color: '#F8FAFC',
+              backgroundImage:
+                'radial-gradient(60% 38% at 50% 0%, rgba(37, 99, 235, 0.14) 0%, transparent 100%)',
+            }
       }
       className={`h-[100dvh] w-full overflow-hidden flex font-sans ${
-        isLight ? 'bg-white text-zinc-900' : 'bg-black text-zinc-100'
+        isLight ? 'bg-[#F8FAFC] text-slate-900' : 'bg-[#0A0D14] text-slate-100'
       }`}
     >
       {sidebarOpen && (
@@ -1502,98 +1583,184 @@ export default function KaiAiPage() {
         <header
           style={
             isLight
-              ? { backgroundColor: '#FFFFFF', color: '#111827' }
-              : { backgroundColor: '#000000', color: '#F4F4F5' }
+              ? { backgroundColor: 'rgba(248,250,252,0.88)', color: '#0F172A' }
+              : { backgroundColor: 'rgba(10,13,20,0.88)', color: '#F8FAFC' }
           }
-          className={`h-[56px] px-3.5 sm:px-6 flex items-center justify-between gap-2 shrink-0 ${
-            isLight ? 'bg-white' : 'bg-black'
+          className={`backdrop-blur-md border-b shrink-0 ${
+            isLight ? 'border-slate-200/80' : 'border-blue-500/15'
           }`}
         >
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(true)}
-              aria-label="Open menu"
-              className={`${
-                sidebarOpen ? 'md:hidden' : ''
-              } w-10 h-10 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
-                isLight
-                  ? 'bg-zinc-100 hover:bg-zinc-200 text-zinc-800'
-                  : 'bg-white/[0.09] hover:bg-white/[0.15] text-zinc-100'
+          <div className="h-[54px] px-3.5 sm:px-6 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Open menu"
+                className={`${
+                  sidebarOpen ? 'md:hidden' : ''
+                } w-9 h-9 rounded-full border flex items-center justify-center cursor-pointer transition-colors ${
+                  isLight
+                    ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-800'
+                    : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-slate-100'
+                }`}
+              >
+                <span className="flex flex-col gap-1 w-4" aria-hidden="true">
+                  <span className="h-[1.8px] w-4 rounded-full bg-current" />
+                  <span className="h-[1.8px] w-2.5 rounded-full bg-current" />
+                </span>
+              </button>
+
+              <Link
+                href="/ka-ai"
+                className={`${sidebarOpen ? 'md:hidden' : ''} inline-flex items-center gap-2 px-1`}
+              >
+                <span className="inline-flex items-center justify-center rounded-xl p-1.5 bg-gradient-to-br from-blue-600 to-indigo-600 shadow-[0_0_12px_rgba(37,99,235,0.45)]">
+                  <KaiBrandEmblem size="sm" isLight={false} />
+                </span>
+                <span className="font-semibold text-[15px] tracking-tight">Tellver</span>
+              </Link>
+
+              {activePlan === 'free' ? (
+                <button
+                  type="button"
+                  onClick={() => setQuotaModalOpen(true)}
+                  className="px-3 py-1 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-all bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-[0_2px_12px_rgba(37,99,235,0.3)]"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>Upgrade</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setQuotaModalOpen(true)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wide cursor-pointer border ${
+                    isLight
+                      ? 'bg-blue-50 text-blue-700 border-blue-200'
+                      : 'bg-blue-500/15 text-blue-200 border-blue-400/30'
+                  }`}
+                >
+                  {activePlan === 'pro' || activePlan === 'shop_pro_pass' ? 'T1 Pro' : 'T1 Go'}
+                </button>
+              )}
+            </div>
+
+            {/* Desktop Centered 1-Tap Mode Switcher */}
+            <nav
+              aria-label="Tellver modes"
+              className={`hidden md:flex items-center gap-1 p-1 rounded-full border ${
+                isLight ? 'bg-slate-100 border-slate-200' : 'bg-[#111726] border-blue-400/20'
               }`}
             >
-              <span className="flex flex-col gap-1 w-4" aria-hidden="true">
-                <span className="h-[1.8px] w-4 rounded-full bg-current" />
-                <span className="h-[1.8px] w-2.5 rounded-full bg-current" />
-              </span>
-            </button>
+              {(
+                [
+                  { id: 'ask', label: 'Ask' },
+                  { id: 'study', label: 'Study' },
+                  { id: 'photo', label: 'Photo & Docs' },
+                  { id: 'write', label: 'Write' },
+                ] as const
+              ).map((m) => {
+                const active = mode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setMode(m.id);
+                      setImageMode(false);
+                      setErrorMsg('');
+                    }}
+                    className={`px-3 py-1 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
+                      active
+                        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs'
+                        : isLight
+                          ? 'text-slate-600 hover:text-slate-900'
+                          : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                );
+              })}
+            </nav>
 
-            <Link
-              href="/ka-ai"
-              className={`${sidebarOpen ? 'md:hidden' : ''} inline-flex items-center gap-2 px-1`}
-            >
-              <span className={`inline-flex items-center justify-center rounded-xl p-1.5 ${isLight ? 'bg-zinc-900' : 'bg-white/[0.06] border border-white/10'}`}>
-                <KaiBrandEmblem size="sm" />
-              </span>
-              <span className="font-semibold text-[15px] tracking-tight">Tellver</span>
-            </Link>
-
-            {activePlan === 'free' ? (
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
-                onClick={() => setQuotaModalOpen(true)}
-                className={`px-3 py-1 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-all ${
+                onClick={() => setSettingsOpen(true)}
+                title="View or edit what Tellver remembers"
+                className={`px-2.5 py-1.5 rounded-full text-[11.5px] font-medium border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                   isLight
-                    ? 'bg-gradient-to-b from-zinc-800 to-zinc-950 hover:opacity-95 text-white border border-zinc-700/60 shadow-xs'
-                    : 'bg-gradient-to-b from-zinc-200 via-zinc-100 to-zinc-300 hover:brightness-95 text-zinc-950 border border-white/50 shadow-xs'
+                    ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
+                    : 'bg-blue-500/10 hover:bg-blue-500/20 border-blue-400/20 text-blue-200'
                 }`}
               >
-                <Sparkles className="w-3 h-3" />
-                <span>Upgrade</span>
+                <Brain className="w-3.5 h-3.5 text-blue-400" />
+                <span className="hidden sm:inline">Memory</span>
+                <span className="opacity-80">· {memoryCount}</span>
               </button>
-            ) : (
+
               <button
                 type="button"
-                onClick={() => setQuotaModalOpen(true)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wide cursor-pointer border ${
+                onClick={toggleTheme}
+                title={isLight ? 'Switch to Dark mode' : 'Switch to Light mode'}
+                aria-label={isLight ? 'Switch to Dark mode' : 'Switch to Light mode'}
+                className={`w-9 h-9 rounded-full border flex items-center justify-center cursor-pointer transition-colors ${
                   isLight
-                    ? 'bg-zinc-100 text-zinc-900 border-zinc-300'
-                    : 'bg-white/[0.08] text-zinc-100 border-white/20'
+                    ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
+                    : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-slate-200'
                 }`}
               >
-                {activePlan === 'pro' || activePlan === 'shop_pro_pass' ? 'T1 Pro' : 'T1 Go'}
+                {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
               </button>
-            )}
+
+              <button
+                type="button"
+                onClick={handleNewChat}
+                title="New Chat"
+                aria-label="New Chat"
+                className={`w-9 h-9 rounded-full border flex items-center justify-center cursor-pointer transition-colors ${
+                  isLight
+                    ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
+                    : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-slate-200'
+                }`}
+              >
+                <SquarePen className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              title={isLight ? 'Switch to Dark mode' : 'Switch to Light mode'}
-              aria-label={isLight ? 'Switch to Dark mode' : 'Switch to Light mode'}
-              className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
-                isLight
-                  ? 'bg-zinc-100 hover:bg-zinc-200 text-zinc-700'
-                  : 'bg-white/[0.09] hover:bg-white/[0.15] text-zinc-200'
-              }`}
-            >
-              {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleNewChat}
-              title="New Chat"
-              aria-label="New Chat"
-              className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
-                isLight
-                  ? 'bg-zinc-100 hover:bg-zinc-200 text-zinc-700'
-                  : 'bg-white/[0.09] hover:bg-white/[0.15] text-zinc-200'
-              }`}
-            >
-              <SquarePen className="w-4 h-4" />
-            </button>
+          {/* Mobile 1-Tap Mode Switcher Strip */}
+          <div className="flex md:hidden items-center gap-1.5 px-3.5 pb-2.5 overflow-x-auto no-scrollbar">
+            {(
+              [
+                { id: 'ask', label: 'Ask' },
+                { id: 'study', label: 'Study' },
+                { id: 'photo', label: 'Photo & Docs' },
+                { id: 'write', label: 'Write' },
+              ] as const
+            ).map((m) => {
+              const active = mode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    setMode(m.id);
+                    setImageMode(false);
+                    setErrorMsg('');
+                  }}
+                  className={`px-3 py-1 rounded-full text-[12px] font-medium border transition-all cursor-pointer shrink-0 ${
+                    active
+                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 border-blue-500 text-white'
+                      : isLight
+                        ? 'bg-white border-slate-200 text-slate-600'
+                        : 'bg-[#111726] border-white/10 text-slate-300'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              );
+            })}
           </div>
         </header>
 
@@ -1736,8 +1903,10 @@ export default function KaiAiPage() {
                               </div>
                             )}
                             <div
-                              className={`rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed space-y-1.5 ${
-                                isLight ? 'bg-zinc-100 text-zinc-900' : 'bg-[#27272A] text-zinc-100'
+                              className={`rounded-2xl border px-4 py-2.5 text-[15.5px] leading-relaxed space-y-1.5 ${
+                                isLight
+                                  ? 'bg-blue-50/90 border-blue-200 text-slate-900'
+                                  : 'bg-blue-500/15 border-blue-400/25 text-slate-50'
                               }`}
                             >
                               {msg.attachmentNames &&
@@ -2090,83 +2259,20 @@ export default function KaiAiPage() {
                             </div>
                           )}
 
-                          {idx === messages.length - 1 && !streaming && (() => {
-                            const diagGroups = extractDiagnosticQuestions(msg.content);
-                            if (diagGroups.length >= 2) {
-                              const pickedCount = diagGroups.filter((g) => Boolean(diagnosticPicks[g.qNumber])).length;
-                              return (
-                                <div
-                                  className={`mt-2.5 rounded-2xl border p-3 space-y-2.5 ${
-                                    isLight ? 'bg-zinc-50 border-zinc-200' : 'bg-white/[0.03] border-white/10'
-                                  }`}
-                                >
-                                  <p className={`text-[11.5px] font-medium ${isLight ? 'text-zinc-600' : 'text-zinc-400'}`}>
-                                    Quick tap your answers:
-                                  </p>
-                                  <div className="space-y-2">
-                                    {diagGroups.map((g) => (
-                                      <div key={g.qNumber} className="flex flex-wrap items-center gap-1.5">
-                                        <span className={`text-[12px] font-semibold mr-1 ${isLight ? 'text-zinc-700' : 'text-zinc-300'}`}>
-                                          Q{g.qNumber}:
-                                        </span>
-                                        {g.options.map((opt) => {
-                                          const active = diagnosticPicks[g.qNumber] === opt.letter;
-                                          return (
-                                            <button
-                                              key={opt.letter}
-                                              type="button"
-                                              title={opt.label}
-                                              onClick={() =>
-                                                setDiagnosticPicks((prev) => ({
-                                                  ...prev,
-                                                  [g.qNumber]: active ? '' : opt.letter,
-                                                }))
-                                              }
-                                              className={`px-2.5 py-1 rounded-full text-[12px] font-medium border transition-colors cursor-pointer ${
-                                                active
-                                                  ? isLight
-                                                    ? 'bg-zinc-900 text-white border-zinc-900'
-                                                    : 'bg-white text-zinc-950 border-white'
-                                                  : isLight
-                                                    ? 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-100'
-                                                    : 'bg-white/[0.04] text-zinc-300 border-white/10 hover:bg-white/10'
-                                              }`}
-                                            >
-                                              {opt.letter}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    ))}
-                                  </div>
-                                  {pickedCount > 0 && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const replyLines = diagGroups
-                                          .filter((g) => Boolean(diagnosticPicks[g.qNumber]))
-                                          .map((g) => {
-                                            const letter = diagnosticPicks[g.qNumber];
-                                            const opt = g.options.find((o) => o.letter === letter);
-                                            return `${g.qNumber}-${letter}${opt ? ` (${opt.label})` : ''}`;
-                                          });
-                                        setDiagnosticPicks({});
-                                        void sendMessage(replyLines.join(', '));
-                                      }}
-                                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                                        isLight
-                                          ? 'bg-zinc-900 hover:bg-zinc-800 text-white'
-                                          : 'bg-white hover:bg-zinc-200 text-zinc-950'
-                                      }`}
-                                    >
-                                      <span>Send {pickedCount} answer{pickedCount > 1 ? 's' : ''} →</span>
-                                    </button>
-                                  )}
-                                </div>
-                              );
-                            }
-                            return null;
-                          })()}
+                          <KaAiAnswerCards
+                            content={msg.content}
+                            mode={mode}
+                            hasUserAttachment={Boolean(
+                              idx > 0 &&
+                                messages[idx - 1]?.role === 'user' &&
+                                (messages[idx - 1]?.attachmentNames?.length ||
+                                  messages[idx - 1]?.attachmentImages?.length)
+                            )}
+                            isLight={isLight}
+                            isLatest={idx === messages.length - 1}
+                            streaming={streaming}
+                            onSendMessage={(promptText) => void sendMessage(promptText)}
+                          />
 
                           {idx === messages.length - 1 &&
                             msg.followUps &&
@@ -2180,8 +2286,8 @@ export default function KaiAiPage() {
                                     onClick={() => void sendMessage(f)}
                                     className={`px-3 py-1.5 rounded-full text-[12.5px] border transition-colors cursor-pointer ${
                                       isLight
-                                        ? 'bg-white hover:bg-zinc-100 border-zinc-200 text-zinc-700'
-                                        : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/10 text-zinc-300'
+                                        ? 'bg-white hover:bg-blue-50 border-slate-200 text-slate-700'
+                                        : 'bg-[#111726] hover:bg-blue-500/15 border-blue-400/20 text-slate-200'
                                     }`}
                                   >
                                     {f} →
@@ -2198,9 +2304,9 @@ export default function KaiAiPage() {
             </div>
 
             <div
-              style={isLight ? { backgroundColor: '#FFFFFF' } : { backgroundColor: '#000000' }}
+              style={isLight ? { backgroundColor: '#F8FAFC' } : { backgroundColor: '#0A0D14' }}
               className={`px-3.5 sm:px-6 pb-[max(14px,env(safe-area-inset-bottom))] pt-2 shrink-0 ${
-                isLight ? 'bg-white' : 'bg-black'
+                isLight ? 'bg-[#F8FAFC]' : 'bg-[#0A0D14]'
               }`}
             >
               {(() => {
@@ -2287,7 +2393,15 @@ export default function KaiAiPage() {
         open={settingsOpen}
         isLight={isLight}
         activePlan={activePlan}
-        onClose={() => setSettingsOpen(false)}
+        onClose={() => {
+          setSettingsOpen(false);
+          fetch('/api/kai-ai/memory')
+            .then((r) => (r.ok ? r.json() : null))
+            .then((m) => {
+              if (Array.isArray(m?.facts)) setMemoryCount(m.facts.length);
+            })
+            .catch(() => {});
+        }}
         onOpenUpgrade={() => setQuotaModalOpen(true)}
         onAccountDeleted={() => {
           setSettingsOpen(false);

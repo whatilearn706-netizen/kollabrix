@@ -2,17 +2,43 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2, Moon, Sun, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  Camera,
+  CheckCircle2,
+  Compass,
+  Eye,
+  EyeOff,
+  Loader2,
+  MessageSquareHeart,
+  Moon,
+  Sparkles,
+  Sun,
+  X,
+} from 'lucide-react';
 import { supabase } from '@/lib/supabase/client';
 import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 import { KaiBrandEmblem } from '@/components/ka-ai/KaiBrandLogo';
 
-const ROTATING_PHRASES = [
-  'Tellver',
-  "Let's brainstorm",
-  "Let's learn",
-  "Let's explore",
-  "Let's collaborate",
+const SHOWCASE_CARDS = [
+  {
+    badge: 'Photo & Docs',
+    title: 'Snap a bill, notice, or homework',
+    desc: 'Instant summary, due dates & WhatsApp reply in 1 tap',
+    icon: Camera,
+  },
+  {
+    badge: 'Hinglish • हिंदी • EN',
+    title: 'Talk naturally, just like a friend',
+    desc: 'Remembers your goals, studies & projects across chats',
+    icon: MessageSquareHeart,
+  },
+  {
+    badge: 'Life & Career',
+    title: 'Zero-fluff interactive clarity',
+    desc: 'Tappable diagnostic choices instead of boring blog walls',
+    icon: Compass,
+  },
 ];
 
 function GoogleLogo({ className = 'w-5 h-5' }: { className?: string }) {
@@ -45,12 +71,11 @@ interface KaAiAuthGateProps {
 }
 
 /**
- * Full-screen ChatGPT-style onboarding & login gate for Tellver.
- * Requires users to sign in with Google or Email before chatting or claiming a pass.
+ * Tellver signature Midnight Cobalt & Glassmorphic login gate (replaces generic clone screens).
  */
 export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: KaAiAuthGateProps) {
   const safeNext = nextPath && nextPath.startsWith('/') ? nextPath : '/kai-ai';
-  const [phraseIdx, setPhraseIdx] = useState(0);
+  const [cardIdx, setCardIdx] = useState(0);
   const [showEmailForm, setShowEmailForm] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
   const [fullName, setFullName] = useState('');
@@ -65,8 +90,8 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setPhraseIdx((prev) => (prev + 1) % ROTATING_PHRASES.length);
-    }, 2200);
+      setCardIdx((prev) => (prev + 1) % SHOWCASE_CARDS.length);
+    }, 3000);
     return () => clearInterval(timer);
   }, []);
 
@@ -162,33 +187,44 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
     }
   };
 
+  const activeShowcase = SHOWCASE_CARDS[cardIdx];
+  const ShowcaseIcon = activeShowcase.icon;
+
   return (
     <div
       data-ka-chat-root="true"
       data-ka-light={isLight ? 'true' : undefined}
       style={
         isLight
-          ? { backgroundColor: '#FFFFFF', color: '#111827' }
-          : { backgroundColor: '#000000', color: '#FFFFFF' }
+          ? {
+              backgroundColor: '#F8FAFC',
+              color: '#0F172A',
+              backgroundImage:
+                'radial-gradient(60% 45% at 50% 0%, rgba(37, 99, 235, 0.10) 0%, transparent 100%)',
+            }
+          : {
+              backgroundColor: '#0A0D14',
+              color: '#F8FAFC',
+              backgroundImage:
+                'radial-gradient(65% 50% at 50% 0%, rgba(37, 99, 235, 0.22) 0%, rgba(29, 78, 216, 0.06) 55%, transparent 100%)',
+            }
       }
-      className={`h-[100dvh] w-full flex flex-col justify-between overflow-hidden font-sans ${
-        isLight ? 'bg-white text-zinc-900' : 'bg-black text-white'
-      }`}
+      className="h-[100dvh] w-full flex flex-col justify-between overflow-y-auto font-sans"
     >
       {/* Top Bar */}
       <header className="px-4 sm:px-6 pt-4 flex items-center justify-between shrink-0">
         <Link
           href="/ka-ai"
-          className={`h-9 px-3 rounded-full inline-flex items-center gap-1.5 text-[13px] font-medium transition-colors ${
+          className={`h-9 px-3 rounded-full inline-flex items-center gap-1.5 text-[13px] font-medium border transition-colors ${
             isLight
-              ? 'bg-zinc-100 hover:bg-zinc-200 text-zinc-700'
-              : 'bg-white/[0.1] hover:bg-white/[0.16] text-zinc-200'
+              ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
+              : 'bg-blue-500/10 hover:bg-blue-500/20 border-blue-400/20 text-blue-100'
           }`}
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span className="inline-flex items-center gap-1.5">
             <KaiBrandEmblem size="sm" isLight={isLight} />
-            <span>Tellver</span>
+            <span className="font-semibold tracking-tight">Tellver</span>
           </span>
         </Link>
 
@@ -197,10 +233,10 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
             type="button"
             onClick={onToggleTheme}
             aria-label={isLight ? 'Switch to Dark mode' : 'Switch to Light mode'}
-            className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+            className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
               isLight
-                ? 'bg-zinc-100 hover:bg-zinc-200 text-zinc-700'
-                : 'bg-white/[0.1] hover:bg-white/[0.16] text-zinc-200'
+                ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
+                : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-zinc-200'
             }`}
           >
             {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
@@ -214,10 +250,10 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
                 setInfoMsg('');
               }}
               aria-label="Close login form"
-              className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+              className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
                 isLight
-                  ? 'bg-zinc-100 hover:bg-zinc-200 text-zinc-700'
-                  : 'bg-white/[0.1] hover:bg-white/[0.16] text-zinc-200'
+                  ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
+                  : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-zinc-200'
               }`}
             >
               <X className="w-4 h-4" />
@@ -226,34 +262,89 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
         </div>
       </header>
 
-      {/* Center Rotating ChatGPT-style Headline + Solid Dot */}
-      <div className="flex-1 flex flex-col items-center justify-center px-6 text-center select-none">
-        <div
-          key={phraseIdx}
-          className="inline-flex items-center justify-center gap-2.5 animate-in fade-in duration-300"
-        >
-          <h1 className="text-[32px] sm:text-[42px] font-semibold tracking-tight leading-tight">
-            {ROTATING_PHRASES[phraseIdx]}
-          </h1>
+      {/* Center Tellver Glowing Cobalt Orb + Rotating Indian AI Showcase */}
+      <div className="flex-1 flex flex-col items-center justify-center px-5 py-6 text-center max-w-[540px] mx-auto w-full">
+        <div className="relative flex items-center justify-center mb-6">
           <span
             aria-hidden="true"
-            className={`inline-block w-6 h-6 sm:w-7 sm:h-7 rounded-full shrink-0 ${
-              isLight ? 'bg-zinc-950' : 'bg-white'
+            className="absolute w-32 h-32 rounded-full bg-blue-500/25 blur-2xl animate-pulse"
+          />
+          <span
+            aria-hidden="true"
+            className={`absolute w-24 h-24 rounded-full border ${
+              isLight ? 'border-blue-500/30 bg-blue-500/10' : 'border-blue-400/30 bg-blue-500/15'
             }`}
           />
+          <div className="relative w-16 h-16 rounded-full bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-700 shadow-[0_0_38px_rgba(37,99,235,0.65)] flex items-center justify-center border border-blue-300/35">
+            <KaiBrandEmblem size="md" isLight={false} />
+          </div>
+        </div>
+
+        <span
+          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-medium border mb-3 ${
+            isLight
+              ? 'bg-blue-50 border-blue-200 text-blue-700'
+              : 'bg-blue-500/15 border-blue-400/25 text-blue-200'
+          }`}
+        >
+          <Sparkles className="w-3 h-3" />
+          <span>Powered by Tellver T1 AI</span>
+        </span>
+
+        <h1 className="text-[28px] sm:text-[36px] font-semibold tracking-tight leading-[1.18]">
+          Your everyday Indian AI
+        </h1>
+        <p className={`mt-2 text-[14px] sm:text-[15px] max-w-[400px] leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
+          Built for Hinglish, Hindi &amp; English — talk life, solve homework, scan bills &amp; get things done fast.
+        </p>
+
+        {/* Live Rotating Use-Case Card */}
+        <div
+          key={cardIdx}
+          className={`mt-5 w-full rounded-2xl border px-4 py-3 text-left flex items-center gap-3.5 transition-all duration-300 ${
+            isLight
+              ? 'bg-white/90 border-slate-200 shadow-sm'
+              : 'bg-[#111726]/90 border-blue-400/20 shadow-[0_8px_30px_rgba(0,0,0,0.35)]'
+          }`}
+        >
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500/25 to-indigo-500/25 border border-blue-400/25 flex items-center justify-center shrink-0 text-blue-400">
+            <ShowcaseIcon className="w-5 h-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className={`text-[11px] font-semibold uppercase tracking-wide ${isLight ? 'text-blue-600' : 'text-blue-300'}`}>
+                {activeShowcase.badge}
+              </span>
+              <span className="flex items-center gap-1">
+                {SHOWCASE_CARDS.map((_, i) => (
+                  <span
+                    key={i}
+                    className={`h-1.5 rounded-full transition-all ${
+                      i === cardIdx
+                        ? 'w-4 bg-blue-500'
+                        : isLight
+                          ? 'w-1.5 bg-slate-300'
+                          : 'w-1.5 bg-white/20'
+                    }`}
+                  />
+                ))}
+              </span>
+            </div>
+            <p className="text-[14px] font-medium truncate mt-0.5">{activeShowcase.title}</p>
+            <p className={`text-[12px] truncate ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+              {activeShowcase.desc}
+            </p>
+          </div>
         </div>
       </div>
 
-      {/* Bottom ChatGPT-style Action Sheet */}
+      {/* Bottom Glassmorphic Sign-In Card */}
       <div className="w-full sm:max-w-[440px] sm:mx-auto sm:pb-6">
         <div
-          style={
+          className={`rounded-t-[28px] sm:rounded-[28px] border-t sm:border backdrop-blur-xl px-5 pt-5 pb-[max(22px,env(safe-area-inset-bottom))] space-y-3 ${
             isLight
-              ? { backgroundColor: '#F4F4F5', borderColor: '#E4E4E7' }
-              : { backgroundColor: '#1C1C1E', borderColor: 'rgba(255,255,255,0.08)' }
-          }
-          className={`rounded-t-[28px] sm:rounded-[28px] border-t sm:border px-5 pt-5 pb-[max(22px,env(safe-area-inset-bottom))] space-y-3 ${
-            isLight ? 'bg-[#F4F4F5] border-zinc-200' : 'bg-[#1C1C1E] border-white/[0.08]'
+              ? 'bg-white/95 border-slate-200 shadow-lg'
+              : 'bg-[#111726]/85 border-blue-400/20 shadow-[0_-10px_40px_rgba(0,0,0,0.5)]'
           }`}
         >
           {errorMsg && (
@@ -275,16 +366,14 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
                 type="button"
                 onClick={handleGoogleSignIn}
                 disabled={googleLoading}
-                className={`w-full h-[52px] rounded-2xl px-4 text-[15.5px] font-medium inline-flex items-center justify-center gap-3 transition-transform active:scale-[0.99] cursor-pointer disabled:opacity-60 ${
-                  isLight
-                    ? 'bg-zinc-950 hover:bg-zinc-800 text-white'
-                    : 'bg-white hover:bg-zinc-100 text-zinc-950'
-                }`}
+                className="w-full h-[52px] rounded-2xl px-4 text-[15.5px] font-semibold inline-flex items-center justify-center gap-3 transition-all active:scale-[0.99] cursor-pointer disabled:opacity-60 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-[0_6px_24px_rgba(37,99,235,0.35)]"
               >
                 {googleLoading ? (
                   <Loader2 className="w-5 h-5 animate-spin" />
                 ) : (
-                  <GoogleLogo className="w-5 h-5" />
+                  <span className="w-6 h-6 rounded-full bg-white flex items-center justify-center">
+                    <GoogleLogo className="w-4 h-4" />
+                  </span>
                 )}
                 <span>{googleLoading ? 'Connecting to Google...' : 'Continue with Google'}</span>
               </button>
@@ -296,17 +385,17 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
                   setShowEmailForm(true);
                   setErrorMsg('');
                 }}
-                className={`w-full h-[52px] rounded-2xl px-4 text-[15.5px] font-medium inline-flex items-center justify-center transition-colors cursor-pointer ${
+                className={`w-full h-[48px] rounded-2xl px-4 text-[14.5px] font-medium border inline-flex items-center justify-center transition-colors cursor-pointer ${
                   isLight
-                    ? 'bg-white hover:bg-zinc-100 border border-zinc-200 text-zinc-900'
-                    : 'bg-[#2C2C2E] hover:bg-[#3A3A3C] text-white'
+                    ? 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-900'
+                    : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-slate-100'
                 }`}
               >
-                Log in or sign up
+                Log in or sign up with Email
               </button>
 
-              <p className={`text-center text-[11.5px] pt-1 ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
-                Free everyday AI in Hindi, Hinglish &amp; English • Sign in to continue
+              <p className={`text-center text-[11.5px] pt-1 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                Free daily chats • Plans from <span className="font-semibold text-blue-400">₹229/mo via UPI</span>
               </p>
             </div>
           ) : (
@@ -322,9 +411,7 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
                     setErrorMsg('');
                     setInfoMsg('');
                   }}
-                  className={`text-xs font-medium underline underline-offset-2 cursor-pointer ${
-                    isLight ? 'text-zinc-600 hover:text-zinc-950' : 'text-zinc-300 hover:text-white'
-                  }`}
+                  className="text-xs font-medium text-blue-400 hover:text-blue-300 underline underline-offset-2 cursor-pointer"
                 >
                   {authMode === 'login' ? 'Create account' : 'Have an account? Log in'}
                 </button>
@@ -338,8 +425,8 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
                   placeholder="Your name"
                   className={`w-full h-11 px-4 rounded-xl border text-[14.5px] focus:outline-none ${
                     isLight
-                      ? 'bg-white border-zinc-200 text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400'
-                      : 'bg-[#2C2C2E] border-white/10 text-white placeholder:text-zinc-400 focus:border-white/30'
+                      ? 'bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-blue-500'
+                      : 'bg-white/[0.06] border-white/10 text-white placeholder:text-slate-400 focus:border-blue-400'
                   }`}
                 />
               )}
@@ -352,8 +439,8 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
                 placeholder="Email address"
                 className={`w-full h-11 px-4 rounded-xl border text-[14.5px] focus:outline-none ${
                   isLight
-                    ? 'bg-white border-zinc-200 text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400'
-                    : 'bg-[#2C2C2E] border-white/10 text-white placeholder:text-zinc-400 focus:border-white/30'
+                    ? 'bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-blue-500'
+                    : 'bg-white/[0.06] border-white/10 text-white placeholder:text-slate-400 focus:border-blue-400'
                 }`}
               />
 
@@ -366,8 +453,8 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
                   placeholder="Password"
                   className={`w-full h-11 pl-4 pr-11 rounded-xl border text-[14.5px] focus:outline-none ${
                     isLight
-                      ? 'bg-white border-zinc-200 text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400'
-                      : 'bg-[#2C2C2E] border-white/10 text-white placeholder:text-zinc-400 focus:border-white/30'
+                      ? 'bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-blue-500'
+                      : 'bg-white/[0.06] border-white/10 text-white placeholder:text-slate-400 focus:border-blue-400'
                   }`}
                 />
                 <button
@@ -375,7 +462,7 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   className={`absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer ${
-                    isLight ? 'text-zinc-500' : 'text-zinc-400'
+                    isLight ? 'text-slate-500' : 'text-slate-400'
                   }`}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -385,11 +472,7 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
               <button
                 type="submit"
                 disabled={formLoading}
-                className={`w-full h-11 rounded-xl text-[14.5px] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 ${
-                  isLight
-                    ? 'bg-zinc-950 hover:bg-zinc-800 text-white'
-                    : 'bg-white hover:bg-zinc-100 text-zinc-950'
-                }`}
+                className="w-full h-11 rounded-xl text-[14.5px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white"
               >
                 {formLoading && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>{authMode === 'login' ? 'Continue' : 'Sign up'}</span>
@@ -401,8 +484,8 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
                 disabled={googleLoading}
                 className={`w-full h-11 rounded-xl text-[14px] font-medium inline-flex items-center justify-center gap-2.5 border transition-colors cursor-pointer ${
                   isLight
-                    ? 'bg-white hover:bg-zinc-100 border-zinc-200 text-zinc-800'
-                    : 'bg-[#2C2C2E] hover:bg-[#3A3A3C] border-white/10 text-white'
+                    ? 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800'
+                    : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-white'
                 }`}
               >
                 <GoogleLogo className="w-4 h-4" />

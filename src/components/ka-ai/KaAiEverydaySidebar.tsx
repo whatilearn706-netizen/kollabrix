@@ -133,11 +133,11 @@ export function KaAiEverydaySidebar({
       <aside
         style={
           isLight
-            ? { backgroundColor: '#F9FAFB', color: '#111827', borderColor: '#E4E4E7' }
-            : { backgroundColor: '#09090B', color: '#F4F4F5', borderColor: 'rgba(255,255,255,0.08)' }
+            ? { backgroundColor: '#F8FAFC', color: '#0F172A', borderColor: '#E2E8F0' }
+            : { backgroundColor: '#070A11', color: '#F1F5F9', borderColor: 'rgba(59,130,246,0.16)' }
         }
         className={`fixed inset-y-0 left-0 z-50 w-[82vw] max-w-[300px] md:static md:w-[260px] h-full shrink-0 border-r flex flex-col justify-between select-none transition-transform ${
-          isLight ? 'bg-[#F9FAFB] border-zinc-200 text-zinc-900' : 'bg-[#09090B] border-white/[0.08] text-zinc-100'
+          isLight ? 'bg-[#F8FAFC] border-slate-200 text-slate-900' : 'bg-[#070A11] border-blue-500/15 text-slate-100'
         }`}
       >
         <div className="p-3.5 space-y-3">
@@ -205,11 +205,11 @@ export function KaAiEverydaySidebar({
                   className={`w-full px-2.5 py-2.5 rounded-xl flex items-center gap-3 transition-colors cursor-pointer ${
                     active
                       ? isLight
-                        ? 'bg-zinc-200/80 text-zinc-950 font-medium'
-                        : 'bg-white/[0.09] text-white font-medium'
+                        ? 'bg-blue-50 text-blue-700 border border-blue-200 font-medium'
+                        : 'bg-blue-500/15 text-blue-100 border border-blue-400/25 font-medium'
                       : isLight
-                        ? 'text-zinc-700 hover:bg-zinc-200/50 hover:text-zinc-950'
-                        : 'text-zinc-300 hover:bg-white/[0.06] hover:text-white'
+                        ? 'text-slate-700 hover:bg-slate-200/60 hover:text-slate-950'
+                        : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
                   }`}
                 >
                   <Icon className="w-[18px] h-[18px] opacity-85 shrink-0" />
@@ -328,11 +328,7 @@ export function KaAiEverydaySidebar({
               onNewChat();
               closeOnMobile();
             }}
-            className={`w-full px-4 py-2.5 rounded-full text-[14px] font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer ${
-              isLight
-                ? 'bg-gradient-to-b from-zinc-800 to-zinc-950 hover:opacity-95 text-white border border-zinc-700/60 shadow-xs'
-                : 'bg-gradient-to-b from-zinc-200 via-zinc-300 to-zinc-400 hover:brightness-95 text-zinc-950 border border-white/40 shadow-sm'
-            }`}
+            className="w-full px-4 py-2.5 rounded-full text-[14px] font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-[0_4px_18px_rgba(37,99,235,0.3)]"
           >
             <SquarePen className="w-4 h-4" />
             <span>New Chat</span>
@@ -340,11 +336,7 @@ export function KaAiEverydaySidebar({
 
           <div className="flex items-center justify-between gap-1.5 pt-0.5">
             <div className="flex items-center gap-2 min-w-0">
-              <div
-                className={`w-7 h-7 rounded-full text-[11px] font-semibold flex items-center justify-center shrink-0 ${
-                  isLight ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-950'
-                }`}
-              >
+              <div className="w-7 h-7 rounded-full text-[11px] font-semibold flex items-center justify-center shrink-0 bg-gradient-to-br from-blue-500 to-indigo-600 text-white">
                 {initials}
               </div>
               <span className={`text-[12.5px] font-medium truncate ${isLight ? 'text-zinc-800' : 'text-zinc-200'}`}>
