@@ -165,6 +165,12 @@ export default function KaiAiPage() {
       setSidebarOpen(true);
     }
     try {
+      const params = new URLSearchParams(window.location.search);
+      const claimCode = params.get('claim') || params.get('code');
+      if (claimCode) {
+        window.location.replace(`/kai-ai/claim?code=${encodeURIComponent(claimCode)}`);
+        return;
+      }
       const savedTheme = localStorage.getItem(THEME_KEY);
       if (savedTheme === 'dark') setIsLight(false);
       else if (savedTheme === 'light') setIsLight(true);
@@ -196,7 +202,12 @@ export default function KaiAiPage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!data) return;
-        if (data.usage?.activePlan === 'go' || data.usage?.activePlan === 'pro' || data.usage?.activePlan === 'free') {
+        if (
+          data.usage?.activePlan === 'go' ||
+          data.usage?.activePlan === 'pro' ||
+          data.usage?.activePlan === 'shop_pass' ||
+          data.usage?.activePlan === 'free'
+        ) {
           setActivePlan(data.usage.activePlan);
         }
         if (Array.isArray(data.usage?.chatTurnCaps)) {
@@ -637,7 +648,7 @@ export default function KaiAiPage() {
   const processFiles = async (files: File[]) => {
     if (!files.length) return;
     setErrorMsg('');
-    const maxPick = activePlan === 'pro' ? 3 : activePlan === 'go' ? 2 : 1;
+    const maxPick = activePlan === 'pro' ? 3 : activePlan === 'go' || activePlan === 'shop_pass' ? 2 : 1;
     const picked: EverydayAttachment[] = [];
     for (const f of files.slice(0, maxPick)) {
       if (f.size > 8 * 1024 * 1024) {
@@ -693,7 +704,12 @@ export default function KaiAiPage() {
       });
 
       const data = await res.json().catch(() => null);
-      if (data?.activePlan === 'go' || data?.activePlan === 'pro' || data?.activePlan === 'free') {
+      if (
+        data?.activePlan === 'go' ||
+        data?.activePlan === 'pro' ||
+        data?.activePlan === 'shop_pass' ||
+        data?.activePlan === 'free'
+      ) {
         setActivePlan(data.activePlan);
       }
 
@@ -844,7 +860,12 @@ export default function KaiAiPage() {
 
       if (!res.ok || !res.body) {
         const err = await res.json().catch(() => null);
-        if (err?.activePlan === 'go' || err?.activePlan === 'pro' || err?.activePlan === 'free') {
+        if (
+          err?.activePlan === 'go' ||
+          err?.activePlan === 'pro' ||
+          err?.activePlan === 'shop_pass' ||
+          err?.activePlan === 'free'
+        ) {
           setActivePlan(err.activePlan);
         }
 
@@ -926,7 +947,12 @@ export default function KaiAiPage() {
           if (!dataStr) continue;
           try {
             const p = JSON.parse(dataStr);
-            if (p.activePlan === 'go' || p.activePlan === 'pro' || p.activePlan === 'free') {
+            if (
+              p.activePlan === 'go' ||
+              p.activePlan === 'pro' ||
+              p.activePlan === 'shop_pass' ||
+              p.activePlan === 'free'
+            ) {
               setActivePlan(p.activePlan);
             }
             if (evt === 'meta' && p.cached) cached = true;
@@ -1417,7 +1443,7 @@ export default function KaiAiPage() {
                     : 'bg-white/[0.08] text-zinc-100 border-white/20'
                 }`}
               >
-                {activePlan}
+                {activePlan === 'shop_pass' ? '15D PASS' : activePlan}
               </button>
             )}
           </div>

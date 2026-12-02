@@ -32,6 +32,7 @@ import {
   Zap,
   Swords,
   CreditCard,
+  Store,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
@@ -39,6 +40,7 @@ export type AdminTab =
   | 'overview'
   | 'master'
   | 'subscriptions'
+  | 'kai_shops'
   | 'integrations'
   | 'campus_war'
   | 'arena'
@@ -87,6 +89,7 @@ export function AdminHeader({
   const tabs: { id: AdminTab; label: string; icon: any; category: TabCategory }[] = [
     { id: 'master', label: '👑 ALL 6 MASTER CONTROLS', icon: Crown, category: 'master' },
     { id: 'subscriptions', label: '💳 Subscriptions & Razorpay', icon: CreditCard, category: 'master' },
+    { id: 'kai_shops', label: '🏪 KΛI Shop QRs (15d Pass)', icon: Store, category: 'master' },
     { id: 'integrations', label: '⚡ Live Integrations & Email Test', icon: Zap, category: 'master' },
     { id: 'arena', label: '⚔️ 2v2 Battleground Arena', icon: Zap, category: 'code' },
     { id: 'arena_bounty', label: '🎯 Arena Bounty (100)', icon: Zap, category: 'code' },

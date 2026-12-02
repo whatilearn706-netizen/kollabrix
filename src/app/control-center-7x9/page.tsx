@@ -45,6 +45,7 @@ import { AdminArenaBountyTab } from '@/components/admin/AdminArenaBountyTab';
 import { AdminCampusWarTab } from '@/components/admin/AdminCampusWarTab';
 import { AdminSparkTab } from '@/components/admin/AdminSparkTab';
 import { AdminSubscriptionsTab } from '@/components/admin/AdminSubscriptionsTab';
+import { AdminKaiShopsTab } from '@/components/admin/AdminKaiShopsTab';
 import { AdminResourcesTab } from '@/components/admin/AdminResourcesTab';
 import { AdminIntegrationsPanel } from '@/components/admin/AdminIntegrationsPanel';
 
@@ -493,6 +494,12 @@ CREATE POLICY "Admins can update platform settings" ON public.platform_settings 
       {visitedTabs.has('spark') && (
         <div className={currentTab === 'spark' ? 'block' : 'hidden'}>
           <AdminSparkTab authToken={authToken} />
+        </div>
+      )}
+
+      {visitedTabs.has('kai_shops') && (
+        <div className={currentTab === 'kai_shops' ? 'block' : 'hidden'}>
+          <AdminKaiShopsTab authToken={authToken} />
         </div>
       )}
 

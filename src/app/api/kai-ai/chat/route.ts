@@ -331,10 +331,10 @@ export async function POST(request: NextRequest) {
       !hasExplicitUrls &&
       (webSearch === true || (webSearch === 'auto' && LIVE_SEARCH_REGEX.test(cleanPrompt)));
 
-    // Free users do NOT spend Google Search budget or receive hallucinated live weather/scores
+    // Free and 15-day Shop Pass users do NOT spend Google Search budget or receive hallucinated live weather/scores
     if (wantsLiveWeb) {
       const sub = await getKaiUserSubscription(user.id);
-      if (sub.plan === 'free') {
+      if (sub.plan === 'free' || sub.plan === 'shop_pass') {
         const noticeText =
           detectedLang === 'hi'
             ? '**आज का लाइव मौसम, क्रिकेट स्कोर या ताज़ा भाव जानने के लिए Live Web Search चाहिए (जो KΛI Go प्लान में उपलब्ध है)।**\n\n• पुराने या गलत आंकड़ों से बचने के लिए आज के लाइव अपडेट Google पर देखें।\n• आप यहाँ **पढ़ाई, गणित, कोडिंग, फोटो/बिल समझने या लिखने** के सवाल आराम से पूछ सकते हैं!'
@@ -352,7 +352,7 @@ export async function POST(request: NextRequest) {
               webUsed: false,
               model: 'KΛI',
               detectedLang,
-              activePlan: 'free',
+              activePlan: sub.plan,
               tierMode: 'fast',
             });
             sendSse('delta', { text: noticeText });
@@ -360,7 +360,7 @@ export async function POST(request: NextRequest) {
               followUps: buildFollowUps(mode, detectedLang),
               cached: true,
               detectedLang,
-              activePlan: 'free',
+              activePlan: sub.plan,
               tierMode: 'fast',
             });
             ctrl.close();

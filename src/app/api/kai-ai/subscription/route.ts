@@ -27,6 +27,7 @@ export async function GET() {
   return NextResponse.json({
     plan: sub.plan,
     expiresAt: sub.expiresAt,
+    sourceShopName: sub.sourceShopName,
     razorpayEnabled: Boolean(razorpay.enabled),
     plans: KAI_SUBSCRIPTION_PLANS,
   });

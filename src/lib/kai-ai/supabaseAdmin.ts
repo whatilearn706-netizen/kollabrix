@@ -7,7 +7,7 @@ import { DEFAULT_SUPABASE_SERVICE_ROLE_KEY } from '@/lib/supabase/serviceKey';
 export const FREE_DAILY_ATTACHMENTS = 6;
 export const LIFETIME_FREE_IMAGE_LIMIT = 0;
 
-export type KaiPlanId = 'free' | 'go' | 'pro';
+export type KaiPlanId = 'free' | 'go' | 'pro' | 'shop_pass';
 export type KaiTierMode = 'fast' | 'lean' | 'throttled';
 export type KaiDenialReason =
   | 'QUOTA_EXCEEDED'
@@ -182,7 +182,9 @@ export async function consumeSmartKaiUsage(params: {
             ? row.denial_reason
             : null;
         const plan: KaiPlanId =
-          row.active_plan === 'pro' || row.active_plan === 'go' ? row.active_plan : 'free';
+          row.active_plan === 'pro' || row.active_plan === 'go' || row.active_plan === 'shop_pass'
+            ? row.active_plan
+            : 'free';
         const tierMode: KaiTierMode =
           row.tier_mode === 'throttled' ? 'throttled' : row.tier_mode === 'lean' ? 'lean' : 'fast';
         const webAllowed = Boolean(row.web_allowed);
@@ -320,25 +322,30 @@ export async function reconcileActualKaiSpend(params: {
 export async function getKaiUserSubscription(userId: string): Promise<{
   plan: KaiPlanId;
   expiresAt: string | null;
+  sourceShopName: string | null;
 }> {
   const admin = getKaiAdminClient();
-  if (!admin) return { plan: 'free', expiresAt: null };
+  if (!admin) return { plan: 'free', expiresAt: null, sourceShopName: null };
   try {
     const { data } = await admin
       .from('kai_subscriptions')
-      .select('plan, status, expires_at')
+      .select('plan, status, expires_at, source_shop_name')
       .eq('user_id', userId)
       .maybeSingle();
     if (
       data &&
       data.status === 'active' &&
-      (data.plan === 'go' || data.plan === 'pro') &&
+      (data.plan === 'go' || data.plan === 'pro' || data.plan === 'shop_pass') &&
       (!data.expires_at || new Date(data.expires_at).getTime() > Date.now())
     ) {
-      return { plan: data.plan, expiresAt: data.expires_at || null };
+      return {
+        plan: data.plan,
+        expiresAt: data.expires_at || null,
+        sourceShopName: data.source_shop_name ? String(data.source_shop_name) : null,
+      };
     }
   } catch {}
-  return { plan: 'free', expiresAt: null };
+  return { plan: 'free', expiresAt: null, sourceShopName: null };
 }
 
 /**
@@ -350,6 +357,7 @@ export async function getKaiDailyUsage(
 ): Promise<{
   activePlan: KaiPlanId;
   expiresAt: string | null;
+  sourceShopName: string | null;
   threadOrder: string[];
   threadTurns: Record<string, number>;
   chatsAllowedToday: number;
@@ -363,6 +371,7 @@ export async function getKaiDailyUsage(
     return {
       activePlan: 'free',
       expiresAt: null,
+      sourceShopName: null,
       threadOrder: [],
       threadTurns: {},
       chatsAllowedToday: chatTurnCaps.length,
@@ -382,6 +391,7 @@ export async function getKaiDailyUsage(
     return {
       activePlan: sub.plan,
       expiresAt: sub.expiresAt,
+      sourceShopName: sub.sourceShopName,
       threadOrder: Array.isArray(data?.thread_order) ? (data.thread_order as string[]) : [],
       threadTurns:
         data?.thread_turns && typeof data.thread_turns === 'object'
@@ -394,6 +404,7 @@ export async function getKaiDailyUsage(
     return {
       activePlan: 'free',
       expiresAt: null,
+      sourceShopName: null,
       threadOrder: [],
       threadTurns: {},
       chatsAllowedToday: chatTurnCaps.length,

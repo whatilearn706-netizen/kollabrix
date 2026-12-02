@@ -285,7 +285,9 @@ export function KaAiSettingsModal({
                     ? 'KΛI Pro (₹899/mo)'
                     : activePlan === 'go'
                       ? 'KΛI Go (₹229/mo)'
-                      : 'Free Plan'}
+                      : activePlan === 'shop_pass'
+                        ? 'KΛI 15-Day Shop Pass'
+                        : 'Free Plan'}
                 </div>
               </div>
               {activePlan !== 'pro' && (
