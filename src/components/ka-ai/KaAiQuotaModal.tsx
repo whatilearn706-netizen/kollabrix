@@ -308,16 +308,6 @@ export function KaAiQuotaModal({
           <p className={`text-center text-[11.5px] ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
             Auto-renews monthly. Cancel anytime.
           </p>
-          <p className="text-center text-[11.5px]">
-            <a
-              href="/kai-ai/claim"
-              className={`underline underline-offset-2 ${
-                isLight ? 'text-zinc-600 hover:text-zinc-950' : 'text-zinc-400 hover:text-white'
-              }`}
-            >
-              Have a Shop QR code? Claim 15-day pass
-            </a>
-          </p>
         </div>
       </div>
     </div>
