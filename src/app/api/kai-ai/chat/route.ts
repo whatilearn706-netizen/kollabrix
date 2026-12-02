@@ -8,8 +8,9 @@ import {
   loadUserMemoryFacts,
   reconcileActualKaiSpend,
   resolveGeminiKeys,
-  resolveGroqKeys,
+  resolveOpenAiKeys,
 } from '@/lib/kai-ai/supabaseAdmin';
+import { maybeExtractAutoMemory } from '@/lib/kai-ai/autoMemory';
 import {
   buildSmartCacheMeta,
   lookupSmartCachedAnswer,
@@ -31,9 +32,9 @@ import {
   type EverydayMode,
 } from '@/lib/kai-ai/everydayPromptEngine';
 import {
-  openGroqStream,
-  parseGroqSsePayload,
-  shouldPreferGroq,
+  openOpenAiStream,
+  parseOpenAiSsePayload,
+  shouldPreferOpenAi,
 } from '@/lib/kai-ai/providerRouter';
 
 export type { EverydayMode, EverydayLang };
@@ -132,8 +133,9 @@ async function openGeminiStream(params: {
   temperature: number;
   maxOutputTokens: number;
   useGoogleSearch: boolean;
+  allowLightThinking?: boolean;
 }) {
-  const { keys, modelList, systemPrompt, contents, temperature, maxOutputTokens, useGoogleSearch } = params;
+  const { keys, modelList, systemPrompt, contents, temperature, maxOutputTokens, useGoogleSearch, allowLightThinking } = params;
   for (const model of modelList) {
     for (const apiKey of keys.slice(0, 2)) {
       try {
@@ -146,9 +148,11 @@ async function openGeminiStream(params: {
           generationConfig: {
             temperature,
             maxOutputTokens,
-            ...(model === 'gemini-3.1-flash-lite' || model === 'gemini-3-flash-preview'
+            ...(model === 'gemini-3.1-flash-lite'
               ? { thinkingConfig: { thinkingBudget: 0 } }
-              : {}),
+              : model === 'gemini-3-flash-preview'
+                ? { thinkingConfig: { thinkingBudget: allowLightThinking ? 256 : 0 } }
+                : {}),
           },
         };
         if (useGoogleSearch) reqBody.tools = [{ googleSearch: {} }];
@@ -325,7 +329,12 @@ export async function POST(request: NextRequest) {
       memoryTexts,
     });
 
-    if (intent !== 'emotional_talk' && smartCache.cacheable && smartCache.cacheKey) {
+    if (
+      intent !== 'emotional_talk' &&
+      intent !== 'life_coach' &&
+      smartCache.cacheable &&
+      smartCache.cacheKey
+    ) {
       const cached = await lookupSmartCachedAnswer({
         cacheKey: smartCache.cacheKey,
         keywordSig: smartCache.keywordSig,
@@ -352,8 +361,8 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const [geminiKeys, groqKeys] = await Promise.all([resolveGeminiKeys(), resolveGroqKeys()]);
-    if (geminiKeys.length === 0 && groqKeys.length === 0) {
+    const [geminiKeys, openAiKeys] = await Promise.all([resolveGeminiKeys(), resolveOpenAiKeys()]);
+    if (geminiKeys.length === 0 && openAiKeys.length === 0) {
       return NextResponse.json({ error: 'Tellver AI keys are not configured on the server.' }, { status: 500 });
     }
 
@@ -372,8 +381,8 @@ export async function POST(request: NextRequest) {
     });
 
     const temperature =
-      intent === 'emotional_talk' || intent === 'casual_chat'
-        ? 0.85
+      intent === 'emotional_talk' || intent === 'life_coach' || intent === 'casual_chat'
+        ? 0.8
         : intent === 'math_solve' || intent === 'coding' || mode === 'study'
           ? 0.25
           : 0.6;
@@ -389,16 +398,17 @@ export async function POST(request: NextRequest) {
       mode === 'study' ||
       intent === 'math_solve' ||
       intent === 'coding' ||
+      intent === 'life_coach' ||
       shapedPrompt.length >= 220 ||
       COMPLEX_PRO_REGEX.test(shapedPrompt);
 
-    let activeProvider: 'groq' | 'gemini' = 'gemini';
+    let activeProvider: 'openai' | 'gemini' = 'gemini';
     let upstreamResponse: Response | null = null;
     let chosenModel = LITE_MODELS[0];
 
     if (
-      shouldPreferGroq({
-        groqKeys,
+      shouldPreferOpenAi({
+        openAiKeys,
         hasAttachments: safeAttachments.length > 0,
         hasUrls: hasExplicitUrls,
         useGoogleSearch,
@@ -407,8 +417,8 @@ export async function POST(request: NextRequest) {
         isProTier,
       })
     ) {
-      const groqAttempt = await openGroqStream({
-        groqKeys,
+      const openAiAttempt = await openOpenAiStream({
+        openAiKeys,
         systemPrompt,
         history: safeHistory,
         userText: enrichedPromptParts.join('\n'),
@@ -417,10 +427,10 @@ export async function POST(request: NextRequest) {
         intent,
         isProTier,
       });
-      if (groqAttempt) {
-        activeProvider = 'groq';
-        upstreamResponse = groqAttempt.response;
-        chosenModel = groqAttempt.model;
+      if (openAiAttempt) {
+        activeProvider = 'openai';
+        upstreamResponse = openAiAttempt.response;
+        chosenModel = openAiAttempt.model;
       }
     }
 
@@ -442,6 +452,7 @@ export async function POST(request: NextRequest) {
         temperature,
         maxOutputTokens,
         useGoogleSearch,
+        allowLightThinking: needsProBrain && !isThrottled,
       });
       if (gemAttempt) {
         activeProvider = 'gemini';
@@ -454,13 +465,24 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unable to reach Tellver right now. Please try again.' }, { status: 502 });
     }
 
-    if (memory.enabled) void maybeSaveExplicitMemory(user.id, shapedPrompt);
+    if (memory.enabled) {
+      void maybeSaveExplicitMemory(user.id, shapedPrompt);
+      void maybeExtractAutoMemory({
+        userId: user.id,
+        prompt: shapedPrompt,
+        openAiKey: openAiKeys[0],
+      });
+    }
 
     const reader = upstreamResponse.body.getReader();
     const decoder = new TextDecoder();
     const encoder = new TextEncoder();
     const urlSources: SourceCitation[] = extractedUrls.map((u) => ({ title: u.title, uri: u.url }));
-    const usedProRate = chosenModel === 'gemini-3-flash-preview' || chosenModel === 'gemini-3.5-flash';
+    const usedProRate =
+      chosenModel === 'gpt-5-mini' ||
+      chosenModel === 'gpt-4.1-mini' ||
+      chosenModel === 'gemini-3-flash-preview' ||
+      chosenModel === 'gemini-3.5-flash';
 
     const sseStream = new ReadableStream({
       async start(ctrl) {
@@ -496,13 +518,13 @@ export async function POST(request: NextRequest) {
               if (!jsonStr || jsonStr === '[DONE]') continue;
               try {
                 const parsed = JSON.parse(jsonStr);
-                if (activeProvider === 'groq') {
-                  const g = parseGroqSsePayload(parsed);
-                  if (typeof g.promptTokens === 'number') promptTokens = g.promptTokens;
-                  if (typeof g.outputTokens === 'number') outputTokens = g.outputTokens;
-                  if (g.deltaText) {
-                    fullText += g.deltaText;
-                    sendSse('delta', { text: g.deltaText });
+                if (activeProvider === 'openai') {
+                  const oa = parseOpenAiSsePayload(parsed);
+                  if (typeof oa.promptTokens === 'number') promptTokens = oa.promptTokens;
+                  if (typeof oa.outputTokens === 'number') outputTokens = oa.outputTokens;
+                  if (oa.deltaText) {
+                    fullText += oa.deltaText;
+                    sendSse('delta', { text: oa.deltaText });
                   }
                 } else {
                   if (parsed?.usageMetadata) {
@@ -541,7 +563,13 @@ export async function POST(request: NextRequest) {
         const sources = Array.from(sourcesMap.values()).slice(0, 5);
         if (sources.length > 0) sendSse('sources', { sources });
 
-        if (smartCache.cacheable && smartCache.cacheKey && fullText.trim().length > 0 && intent !== 'emotional_talk') {
+        if (
+          smartCache.cacheable &&
+          smartCache.cacheKey &&
+          fullText.trim().length > 0 &&
+          intent !== 'emotional_talk' &&
+          intent !== 'life_coach'
+        ) {
           void storeSmartCachedAnswer({
             cacheKey: smartCache.cacheKey,
             keywordSig: smartCache.keywordSig,

@@ -1,19 +1,21 @@
 import type { QuestionIntent } from '@/lib/kai-ai/everydayPromptEngine';
 
-export interface GroqStreamAttemptResult {
+export interface OpenAiStreamAttemptResult {
   response: Response;
   model: string;
 }
 
-const GROQ_CHAT_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
-const GROQ_CONVERSATIONAL_MODELS = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
+const OPENAI_DEEP_MODELS = ['gpt-5-mini', 'gpt-4.1-mini', 'gpt-4o-mini'];
+const OPENAI_ECONOMY_MODELS = ['gpt-4o-mini', 'gpt-4.1-mini', 'gpt-5-mini'];
 
 /**
- * Decides whether a request should try ultra-fast Groq first (with Gemini failover),
- * keeping photos/PDFs, URLs, live search, and pure Devanagari syllabus accuracy on Gemini.
+ * Smart 2-provider cost/quality routing:
+ * - OpenAI leads everyday chats, life/career coaching, Hinglish conversations, writing, coding & math.
+ * - Gemini handles photos/PDFs, URLs, Live Google Search, pure Devanagari Hindi syllabus queries,
+ *   and serves as zero-error automatic backup if OpenAI balance/quota is exhausted.
  */
-export function shouldPreferGroq(params: {
-  groqKeys: string[];
+export function shouldPreferOpenAi(params: {
+  openAiKeys: string[];
   hasAttachments: boolean;
   hasUrls: boolean;
   useGoogleSearch: boolean;
@@ -21,8 +23,8 @@ export function shouldPreferGroq(params: {
   intent: QuestionIntent;
   isProTier: boolean;
 }): boolean {
-  const { groqKeys, hasAttachments, hasUrls, useGoogleSearch, detectedLang, intent } = params;
-  if (groqKeys.length === 0) return false;
+  const { openAiKeys, hasAttachments, hasUrls, useGoogleSearch, detectedLang, intent } = params;
+  if (openAiKeys.length === 0) return false;
   if (hasAttachments || hasUrls || useGoogleSearch) return false;
   if (detectedLang === 'hi' && (intent === 'concept' || intent === 'math_solve' || intent === 'quick_fact')) {
     return false;
@@ -30,8 +32,8 @@ export function shouldPreferGroq(params: {
   return true;
 }
 
-export async function openGroqStream(params: {
-  groqKeys: string[];
+export async function openOpenAiStream(params: {
+  openAiKeys: string[];
   systemPrompt: string;
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
   userText: string;
@@ -39,8 +41,8 @@ export async function openGroqStream(params: {
   maxTokens: number;
   intent: QuestionIntent;
   isProTier: boolean;
-}): Promise<GroqStreamAttemptResult | null> {
-  const { groqKeys, systemPrompt, history, userText, temperature, maxTokens, intent, isProTier } = params;
+}): Promise<OpenAiStreamAttemptResult | null> {
+  const { openAiKeys, systemPrompt, history, userText, temperature, maxTokens, intent, isProTier } = params;
 
   const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
     { role: 'system', content: systemPrompt },
@@ -48,32 +50,38 @@ export async function openGroqStream(params: {
     { role: 'user', content: userText },
   ];
 
-  // Low reasoning effort keeps emotional/casual chat crisp and avoids burning max_tokens inside hidden analysis
-  const reasoningEffort =
-    isProTier && (intent === 'math_solve' || intent === 'coding') ? 'medium' : 'low';
-  const modelList =
-    intent === 'emotional_talk' || intent === 'casual_chat'
-      ? GROQ_CONVERSATIONAL_MODELS
-      : GROQ_CHAT_MODELS;
+  const useDeepStack =
+    isProTier ||
+    intent === 'emotional_talk' ||
+    intent === 'life_coach' ||
+    intent === 'coding' ||
+    intent === 'math_solve' ||
+    intent === 'compare';
+
+  const modelList = useDeepStack ? OPENAI_DEEP_MODELS : OPENAI_ECONOMY_MODELS;
 
   for (const model of modelList) {
-    for (const key of groqKeys.slice(0, 2)) {
+    const isGpt5 = model.startsWith('gpt-5');
+    for (const key of openAiKeys.slice(0, 2)) {
       try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 16000);
+        const timer = setTimeout(() => controller.abort(), 22000);
         const body: Record<string, any> = {
           model,
           messages,
-          temperature,
-          max_tokens: maxTokens,
           stream: true,
           stream_options: { include_usage: true },
         };
-        if (model.startsWith('openai/gpt-oss-')) {
-          body.reasoning_effort = reasoningEffort;
+        if (isGpt5) {
+          body.max_completion_tokens = maxTokens;
+          body.reasoning_effort =
+            isProTier && (intent === 'coding' || intent === 'math_solve') ? 'low' : 'minimal';
+        } else {
+          body.max_tokens = maxTokens;
+          body.temperature = temperature;
         }
 
-        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        const res = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
           signal: controller.signal,
           headers: {
@@ -87,8 +95,8 @@ export async function openGroqStream(params: {
         if (res.ok && res.body) {
           return { response: res, model };
         }
-        // On 429 rate-limit / quota exhaustion, immediately bail out to Gemini backup without retrying slower variants
-        if (res.status === 429 || res.status === 401 || res.status === 402) {
+        // Immediately fail over to Gemini backup on quota exhaustion, auth failure, or rate-limit
+        if (res.status === 429 || res.status === 401 || res.status === 402 || res.status === 403) {
           return null;
         }
       } catch {
@@ -100,16 +108,15 @@ export async function openGroqStream(params: {
 }
 
 /**
- * Extracts visible text deltas and token usage from OpenAI/Groq-compatible SSE JSON chunks,
- * ignoring internal hidden reasoning channels.
+ * Extracts visible text deltas and usage from OpenAI SSE JSON chunks.
  */
-export function parseGroqSsePayload(parsed: any): {
+export function parseOpenAiSsePayload(parsed: any): {
   deltaText: string;
   promptTokens?: number;
   outputTokens?: number;
 } {
   const deltaText = String(parsed?.choices?.[0]?.delta?.content || '');
-  const usageObj = parsed?.usage || parsed?.x_groq?.usage;
+  const usageObj = parsed?.usage;
   return {
     deltaText,
     promptTokens: typeof usageObj?.prompt_tokens === 'number' ? usageObj.prompt_tokens : undefined,

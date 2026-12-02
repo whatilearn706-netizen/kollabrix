@@ -270,16 +270,16 @@ function renderLinesWithTables(text: string, isLight: boolean) {
       );
     } else if (/^[-*•]\s+/.test(trimmed)) {
       nodes.push(
-        <div key={i} className="flex items-start gap-2.5 pl-1">
-          <span className={isLight ? 'text-zinc-400 font-semibold mt-0.5' : 'text-zinc-500 font-semibold mt-0.5'}>•</span>
+        <div key={i} className="flex items-baseline gap-2.5 pl-1">
+          <span className={isLight ? 'text-zinc-700 font-semibold shrink-0' : 'text-white/85 font-semibold shrink-0'}>•</span>
           <span className="flex-1">{renderInline(trimmed.replace(/^[-*•]\s+/, ''), isLight)}</span>
         </div>
       );
     } else if (/^\d+\.\s+/.test(trimmed)) {
       const m = trimmed.match(/^(\d+\.)\s+(.*)$/);
       nodes.push(
-        <div key={i} className="flex items-start gap-2.5 pl-1">
-          <span className={`font-medium text-[14px] mt-0.5 ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
+        <div key={i} className="flex items-baseline gap-2.5 pl-0.5">
+          <span className={`font-semibold text-[15.5px] shrink-0 ${isLight ? 'text-zinc-800' : 'text-white/90'}`}>
             {m?.[1]}
           </span>
           <span className="flex-1">{renderInline(m?.[2] || trimmed, isLight)}</span>
@@ -307,8 +307,8 @@ export function KaAiEverydayMarkdown({
   const parts = content.split(/(```[\w+-]*\n[\s\S]*?```)/g);
   return (
     <div
-      className={`text-[15.5px] leading-[1.72] tracking-[-0.004em] space-y-2.5 ${
-        isLight ? 'text-[#1F2328]' : 'text-[#ECECEC]'
+      className={`text-[16px] leading-[1.62] tracking-[-0.01em] space-y-3 ${
+        isLight ? 'text-[#18181B]' : 'text-[#F5F5F5]'
       }`}
     >
       {parts.map((part, idx) => {

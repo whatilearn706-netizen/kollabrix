@@ -123,23 +123,23 @@ export async function resolveGeminiKeys(): Promise<string[]> {
 }
 
 /**
- * Resolves valid Groq API keys from Admin Control config and env vars.
+ * Resolves valid OpenAI API keys from Admin Control config and env vars.
  */
-export async function resolveGroqKeys(): Promise<string[]> {
+export async function resolveOpenAiKeys(): Promise<string[]> {
   let settingsKey = '';
   try {
-    const settings = await getMasterControlSubkey<{ groqApiKey?: string }>('sparkSettings', {});
-    settingsKey = settings?.groqApiKey || '';
+    const settings = await getMasterControlSubkey<{ openaiApiKey?: string }>('sparkSettings', {});
+    settingsKey = settings?.openaiApiKey || '';
   } catch {}
   return Array.from(
     new Set(
       [
         settingsKey,
-        process.env.GROQ_API_KEY || '',
-        ...(process.env.GROQ_API_KEYS || '').split(','),
+        process.env.OPENAI_API_KEY || '',
+        ...(process.env.OPENAI_API_KEYS || '').split(','),
       ]
         .map((k) => k.trim())
-        .filter((k) => k.startsWith('gsk_'))
+        .filter((k) => k.startsWith('sk-'))
     )
   );
 }
@@ -304,7 +304,7 @@ export async function consumeSmartKaiUsage(params: {
 }
 
 /**
- * Reconciles estimated reserved spend against actual Gemini token usage after streaming completes.
+ * Reconciles estimated reserved spend against actual provider token usage after streaming completes.
  */
 export async function reconcileActualKaiSpend(params: {
   userId: string;
@@ -314,7 +314,7 @@ export async function reconcileActualKaiSpend(params: {
   usedProModel: boolean;
   webUsed: boolean;
   cachedHit?: boolean;
-  provider?: 'gemini' | 'groq';
+  provider?: 'gemini' | 'openai';
 }) {
   const admin = getKaiAdminClient();
   if (!admin) return;
@@ -323,9 +323,13 @@ export async function reconcileActualKaiSpend(params: {
     let actualPaise = 0;
     if (!params.cachedHit) {
       const inRatePerMillionUsd =
-        params.provider === 'groq' ? 0.15 : params.usedProModel ? 0.5 : 0.25;
+        params.provider === 'openai'
+          ? (params.usedProModel ? 0.35 : 0.15)
+          : (params.usedProModel ? 0.5 : 0.25);
       const outRatePerMillionUsd =
-        params.provider === 'groq' ? 0.6 : params.usedProModel ? 3.0 : 1.5;
+        params.provider === 'openai'
+          ? (params.usedProModel ? 1.8 : 0.6)
+          : (params.usedProModel ? 3.0 : 1.5);
       const usdCost =
         (params.promptTokens * inRatePerMillionUsd + params.outputTokens * outRatePerMillionUsd) /
         1_000_000;

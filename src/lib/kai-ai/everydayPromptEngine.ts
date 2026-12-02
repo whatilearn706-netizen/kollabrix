@@ -3,6 +3,7 @@ export type EverydayLang = 'auto' | 'en' | 'hi' | 'hinglish';
 
 export type QuestionIntent =
   | 'emotional_talk'
+  | 'life_coach'
   | 'casual_chat'
   | 'write'
   | 'photo_doc'
@@ -27,6 +28,9 @@ export const CASUAL_GREETING_REGEX =
 
 const EMOTIONAL_TALK_REGEX =
   /\b(sad|lonely|alone|depressed|anxious|anxiety|stress|stressed|worried|worry|scared|afraid|fear|cry|crying|heartbreak|breakup|broke\s+up|tired|exhausted|burnout|overwhelmed|hopeless|worthless|hurt|pain|fail|failing|nervous|panic|tension|udaas|dukhi|akela|akelapan|akela\s+lag|rona|ro\s+raha|ro\s+rha|ro\s+rahi|darr|dar\s+lag|ghabrahat|mood\s+(kharab|off|bekar)|man\s+(nhi|nahi)|mann\s+(nhi|nahi)|dil\s+toot|pyar|relationship|family\s+problem|parents\s+pressure|demotivated|motivate|confidence|pareshan|thak\s+(gaya|gayi|gya|gyi)|toot\s+(gaya|gayi)|dimag\s+kharab|low\s+feel|feel(ing)?\s+(lost|low|empty|broken|down)|kya\s+karu|kya\s+karun|(kuch\s+)?samajh\s+(nhi|nahi|na)\s+(aa\s*rha|aarha|aa\s*raha|aara)|kuch\s+(aacha|acha|accha|sahi|theek|thik)\s+(nhi|nahi)\s+(chl|chal)\s+(rha|raha|rhi|rahi)|(life|zindagi)\s+(me|mein|mai)\s+(kuch\s+)?(aacha|acha|accha|sahi|theek|thik)\s+(nhi|nahi))\b|😔|😢|😭|💔|😞|😟|😰/i;
+
+const LIFE_COACH_REGEX =
+  /\b(do\s+something\s+in\s+life|what\s+to\s+do\s+in\s+life|what\s+should\s+i\s+do\s+with\s+(my\s+)?life|still\s+not\s+sure|confused\s+about\s+(my\s+)?(life|future|career)|no\s+direction|directionless|figure\s+out\s+(my\s+)?life|which\s+career|career\s+(advice|confusion|option|path)|life\s+(me|mein|mai)\s+(kuch\s+)?bada|future\s+ka\s+kya|kya\s+banu|kuch\s+karna\s+hai)\b/i;
 
 const CASUAL_CHAT_REGEX =
   /\b(joke|funny|laugh|roast|story|kahani|chutkula|shayari|poem|bored|bore\s+ho|chat\s+with\s+me|talk\s+to\s+me|baat\s+karo|baatein|kuch\s+batao|suggest\s+(a\s+)?(movie|song|game|gift|name)|recommend|opinion|your\s+favorite|do\s+you\s+like|how'?s\s+your\s+day|masti|mazak|dost|friend|timepass)\b/i;
@@ -79,6 +83,7 @@ export function detectQuestionIntent(params: {
   if (mode === 'write' && !hasFiles) return 'write';
   if (mode === 'photo' || hasFiles) return 'photo_doc';
 
+  if (LIFE_COACH_REGEX.test(trimmed)) return 'life_coach';
   if (EMOTIONAL_TALK_REGEX.test(trimmed)) return 'emotional_talk';
   if (CASUAL_GREETING_REGEX.test(trimmed) || CASUAL_CHAT_REGEX.test(trimmed)) return 'casual_chat';
 
@@ -137,7 +142,11 @@ export function buildOptimizedEverydayPrompt(params: {
   switch (intent) {
     case 'emotional_talk':
       styleRule =
-        'HUMAN FRIEND EMOTIONAL STYLE: Talk like a genuinely caring, emotionally smart close friend sitting right next to them — NEVER like a counselor bot, self-help blog, or textbook. STRICTLY FORBIDDEN: cliché numbered advice checklists ("1. Write in a diary, 2. Wake up early, 3. Listen to music, 4. Talk to family, 5. See a therapist"), generic philosophical slogans, preachy motivational gyaan, or robotic disclaimers. Open naturally like a real friend acknowledging what they are going through in 1-2 short grounded paragraphs, avoid stiff formal prose, and ask 2-3 honest, relatable questions (e.g., whether it is career/studies pressure, personal stress, or pure burnout) so they feel heard without pressure.';
+        'HUMAN FRIEND EMOTIONAL STYLE: Talk like a genuinely caring, emotionally smart close friend sitting right next to them — NEVER like a counselor bot, self-help blog, or textbook. STRICTLY FORBIDDEN: ALL bullet points (`-`, `*`, `•`), ALL numbered advice lists (`1.`, `2.`), cliché tips ("walk", "diary", "checklist", "weekly plan", "see a therapist"), or long essays. Keep your reply under ~110 words in 2-3 short conversational prose paragraphs ONLY. Open warmly matching their vibe (e.g. "Bhai, ek baat bolun?" if Hinglish), weave in remembered user facts if available, normalize what they feel without preaching, and ask 2-3 honest questions to listen first.';
+      break;
+    case 'life_coach':
+      styleRule =
+        'INTERACTIVE DIAGNOSTIC COACH MODE: Do NOT write generic self-help blog advice ("pockets of flow", "mini-projects", "mix and match", "talk it out", "trust the process"). Open in 2-3 short sharp lines calling out motivational clichés; if Remembered preferences/context exist about this user, explicitly bring up 2-3 of them cleanly ("From what you\'ve shared, I notice...") before the questions. Then ask 3-4 sharp, brutally honest diagnostic questions formatted cleanly as:\n**1. Question here?**\n- A. Short option\n- B. Short option\n- C. Short option\n- D. Short option\nEnd with 1 grounding line inviting them to pick letters (e.g., "1-B, 2-C...") or reply freely.';
       break;
     case 'casual_chat':
       styleRule =
@@ -193,6 +202,11 @@ export function buildOptimizedEverydayPrompt(params: {
 }
 
 export function buildFollowUps(mode: EverydayMode, lang: 'en' | 'hi' | 'hinglish', intent?: QuestionIntent): string[] {
+  if (intent === 'life_coach') {
+    if (lang === 'hi') return ['मुझे कुछ बड़ा बनाना है', 'फाइनेंशियल आज़ादी सबसे जरूरी है', 'मुझे समझ नहीं आ रहा कहाँ से शुरू करूँ'];
+    if (lang === 'hinglish') return ['Mujhe kuch bada build karna hai', 'Financial independence priority hai', 'Samajh nahi aa raha kahan se start karun'];
+    return ['I want to build something big', 'Financial freedom matters most', 'Help me narrow down one clear path'];
+  }
   if (intent === 'emotional_talk') {
     if (lang === 'hi') return ['मैं बस मन हल्का करना चाहता हूँ', 'अभी शांत होने में मदद करो', 'छोटा सा अगला कदम बताओ'];
     if (lang === 'hinglish') return ['Career / padhai ki tension hai', 'Bas andar se thak gaya hoon', 'Aaj ke liye ek chhota step batao'];

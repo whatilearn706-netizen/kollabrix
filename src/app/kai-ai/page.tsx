@@ -17,6 +17,7 @@ import {
   Loader2,
   Mic,
   Moon,
+  MoreHorizontal,
   Pencil,
   Plus,
   RotateCcw,
@@ -40,6 +41,7 @@ import { KaAiQuotaModal } from '@/components/ka-ai/KaAiQuotaModal';
 import { KaAiSettingsModal } from '@/components/ka-ai/KaAiSettingsModal';
 import { KaAiImageLightboxModal } from '@/components/ka-ai/KaAiImageLightboxModal';
 import { classifyEverydayOutputIntent } from '@/lib/kai-ai/kaiIntentRouter';
+import { extractDiagnosticQuestions } from '@/lib/kai-ai/diagnosticOptions';
 import {
   createLightThumbnail,
   exportAnswerAsPdf,
@@ -126,6 +128,8 @@ export default function KaiAiPage() {
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [reportedIdx, setReportedIdx] = useState<Record<number, boolean>>({});
+  const [moreMenuIdx, setMoreMenuIdx] = useState<number | null>(null);
+  const [diagnosticPicks, setDiagnosticPicks] = useState<Record<number, string>>({});
   const [editingMsgIdx, setEditingMsgIdx] = useState<number | null>(null);
   const [editDraft, setEditDraft] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -1779,9 +1783,9 @@ export default function KaiAiPage() {
                         )}
                       </div>
                     ) : (
-                      <div className="w-full flex items-start gap-3">
+                      <div className="w-full flex items-start gap-0 sm:gap-3">
                         <div
-                          className={`w-7 h-7 rounded-full border flex items-center justify-center shrink-0 mt-0.5 overflow-hidden px-0.5 ${
+                          className={`hidden sm:flex w-7 h-7 rounded-full border items-center justify-center shrink-0 mt-0.5 overflow-hidden px-0.5 ${
                             isLight ? 'bg-zinc-900 border-zinc-900' : 'bg-zinc-900 border-white/15'
                           }`}
                         >
@@ -1957,7 +1961,7 @@ export default function KaiAiPage() {
 
                           {msg.content && !msg.limitNotice && !msg.choicePayload && (
                             <div
-                              className={`flex flex-wrap items-center gap-3.5 pt-1 text-[12px] ${
+                              className={`relative flex items-center gap-3.5 pt-1 text-[12px] ${
                                 isLight ? 'text-zinc-500' : 'text-zinc-400'
                               }`}
                             >
@@ -2005,27 +2009,6 @@ export default function KaiAiPage() {
                                 <span>WhatsApp</span>
                               </a>
 
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const prevQ =
-                                    idx > 0 && messages[idx - 1]?.role === 'user'
-                                      ? messages[idx - 1].content
-                                      : 'Tellver Study Notes';
-                                  exportAnswerAsPdf({
-                                    title: prevQ.slice(0, 80),
-                                    content: msg.content,
-                                    sources: msg.sources,
-                                  });
-                                }}
-                                className={`inline-flex items-center gap-1 cursor-pointer transition-colors ${
-                                  isLight ? 'hover:text-zinc-900' : 'hover:text-zinc-100'
-                                }`}
-                              >
-                                <FileText className="w-3.5 h-3.5" />
-                                <span>Save PDF</span>
-                              </button>
-
                               {idx === messages.length - 1 && idx > 0 && (
                                 <button
                                   type="button"
@@ -2044,22 +2027,146 @@ export default function KaiAiPage() {
                                 </button>
                               )}
 
-                              <button
-                                type="button"
-                                onClick={() => void handleReportMessage(idx, msg.content)}
-                                className={`inline-flex items-center gap-1 cursor-pointer transition-colors ${
-                                  reportedIdx[idx]
-                                    ? 'text-amber-500'
-                                    : isLight
-                                      ? 'hover:text-zinc-900'
-                                      : 'hover:text-zinc-100'
-                                }`}
-                              >
-                                <Flag className="w-3 h-3" />
-                                <span>{reportedIdx[idx] ? 'Reported' : 'Report'}</span>
-                              </button>
+                              <div className="relative">
+                                <button
+                                  type="button"
+                                  aria-label="More message actions"
+                                  onClick={() => setMoreMenuIdx(moreMenuIdx === idx ? null : idx)}
+                                  className={`p-1 rounded-md cursor-pointer transition-colors ${
+                                    isLight ? 'hover:bg-zinc-100 hover:text-zinc-900' : 'hover:bg-white/10 hover:text-zinc-100'
+                                  }`}
+                                >
+                                  <MoreHorizontal className="w-4 h-4" />
+                                </button>
+                                {moreMenuIdx === idx && (
+                                  <div
+                                    className={`absolute left-0 bottom-7 z-30 min-w-[140px] rounded-xl border p-1 shadow-lg ${
+                                      isLight
+                                        ? 'bg-white border-zinc-200 text-zinc-800'
+                                        : 'bg-[#171717] border-white/15 text-zinc-200'
+                                    }`}
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setMoreMenuIdx(null);
+                                        const prevQ =
+                                          idx > 0 && messages[idx - 1]?.role === 'user'
+                                            ? messages[idx - 1].content
+                                            : 'Tellver Notes';
+                                        exportAnswerAsPdf({
+                                          title: prevQ.slice(0, 80),
+                                          content: msg.content,
+                                          sources: msg.sources,
+                                        });
+                                      }}
+                                      className={`w-full px-2.5 py-1.5 rounded-lg flex items-center gap-2 text-xs cursor-pointer ${
+                                        isLight ? 'hover:bg-zinc-100' : 'hover:bg-white/10'
+                                      }`}
+                                    >
+                                      <FileText className="w-3.5 h-3.5" />
+                                      <span>Save PDF</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setMoreMenuIdx(null);
+                                        void handleReportMessage(idx, msg.content);
+                                      }}
+                                      className={`w-full px-2.5 py-1.5 rounded-lg flex items-center gap-2 text-xs cursor-pointer ${
+                                        reportedIdx[idx]
+                                          ? 'text-amber-500'
+                                          : isLight
+                                            ? 'hover:bg-zinc-100'
+                                            : 'hover:bg-white/10'
+                                      }`}
+                                    >
+                                      <Flag className="w-3.5 h-3.5" />
+                                      <span>{reportedIdx[idx] ? 'Reported' : 'Report'}</span>
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           )}
+
+                          {idx === messages.length - 1 && !streaming && (() => {
+                            const diagGroups = extractDiagnosticQuestions(msg.content);
+                            if (diagGroups.length >= 2) {
+                              const pickedCount = diagGroups.filter((g) => Boolean(diagnosticPicks[g.qNumber])).length;
+                              return (
+                                <div
+                                  className={`mt-2.5 rounded-2xl border p-3 space-y-2.5 ${
+                                    isLight ? 'bg-zinc-50 border-zinc-200' : 'bg-white/[0.03] border-white/10'
+                                  }`}
+                                >
+                                  <p className={`text-[11.5px] font-medium ${isLight ? 'text-zinc-600' : 'text-zinc-400'}`}>
+                                    Quick tap your answers:
+                                  </p>
+                                  <div className="space-y-2">
+                                    {diagGroups.map((g) => (
+                                      <div key={g.qNumber} className="flex flex-wrap items-center gap-1.5">
+                                        <span className={`text-[12px] font-semibold mr-1 ${isLight ? 'text-zinc-700' : 'text-zinc-300'}`}>
+                                          Q{g.qNumber}:
+                                        </span>
+                                        {g.options.map((opt) => {
+                                          const active = diagnosticPicks[g.qNumber] === opt.letter;
+                                          return (
+                                            <button
+                                              key={opt.letter}
+                                              type="button"
+                                              title={opt.label}
+                                              onClick={() =>
+                                                setDiagnosticPicks((prev) => ({
+                                                  ...prev,
+                                                  [g.qNumber]: active ? '' : opt.letter,
+                                                }))
+                                              }
+                                              className={`px-2.5 py-1 rounded-full text-[12px] font-medium border transition-colors cursor-pointer ${
+                                                active
+                                                  ? isLight
+                                                    ? 'bg-zinc-900 text-white border-zinc-900'
+                                                    : 'bg-white text-zinc-950 border-white'
+                                                  : isLight
+                                                    ? 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                                                    : 'bg-white/[0.04] text-zinc-300 border-white/10 hover:bg-white/10'
+                                              }`}
+                                            >
+                                              {opt.letter}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                    ))}
+                                  </div>
+                                  {pickedCount > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const replyLines = diagGroups
+                                          .filter((g) => Boolean(diagnosticPicks[g.qNumber]))
+                                          .map((g) => {
+                                            const letter = diagnosticPicks[g.qNumber];
+                                            const opt = g.options.find((o) => o.letter === letter);
+                                            return `${g.qNumber}-${letter}${opt ? ` (${opt.label})` : ''}`;
+                                          });
+                                        setDiagnosticPicks({});
+                                        void sendMessage(replyLines.join(', '));
+                                      }}
+                                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                                        isLight
+                                          ? 'bg-zinc-900 hover:bg-zinc-800 text-white'
+                                          : 'bg-white hover:bg-zinc-200 text-zinc-950'
+                                      }`}
+                                    >
+                                      <span>Send {pickedCount} answer{pickedCount > 1 ? 's' : ''} →</span>
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            }
+                            return null;
+                          })()}
 
                           {idx === messages.length - 1 &&
                             msg.followUps &&
