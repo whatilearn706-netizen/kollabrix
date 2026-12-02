@@ -32,11 +32,13 @@ export interface EverydayThread {
     role: 'user' | 'assistant';
     content: string;
     attachmentNames?: string[];
+    attachmentImages?: Array<{ name: string; thumbUrl: string }>;
     imageDataUrl?: string;
     sources?: Array<{ title: string; uri: string }>;
     followUps?: string[];
     cached?: boolean;
     limitNotice?: boolean;
+    choicePayload?: { title: string; sourceText: string; topicPrompt: string };
   }>;
   updatedAt: string;
 }

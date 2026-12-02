@@ -38,6 +38,13 @@ import { KaAiPhotoDropzone, type EverydayAttachment } from '@/components/ka-ai/K
 import { KaAiAuthGate } from '@/components/ka-ai/KaAiAuthGate';
 import { KaAiQuotaModal } from '@/components/ka-ai/KaAiQuotaModal';
 import { KaAiSettingsModal } from '@/components/ka-ai/KaAiSettingsModal';
+import { KaAiImageLightboxModal } from '@/components/ka-ai/KaAiImageLightboxModal';
+import { classifyEverydayOutputIntent } from '@/lib/kai-ai/kaiIntentRouter';
+import {
+  createLightThumbnail,
+  exportAnswerAsPdf,
+  exportAnswerAsPngCard,
+} from '@/lib/kai-ai/kaiAnswerExport';
 
 const THREADS_KEY = 'kai_ai_everyday_threads_v1';
 const THEME_KEY = 'kai_ai_everyday_theme_v1';
@@ -138,6 +145,7 @@ export default function KaiAiPage() {
   });
   const [quotaModalOpen, setQuotaModalOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState<{ src: string; name?: string } | null>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -261,7 +269,18 @@ export default function KaiAiPage() {
     setThreads(next);
     try {
       localStorage.setItem(threadsStorageKey, JSON.stringify(next.slice(0, 30)));
-    } catch {}
+    } catch {
+      try {
+        // Fallback: keep text intact by trimming heavy inline image previews from older threads
+        const slim = next.slice(0, 20).map((t, i) => ({
+          ...t,
+          messages: t.messages.map((m) =>
+            i > 1 ? { ...m, attachmentImages: undefined, imageDataUrl: undefined } : m
+          ),
+        }));
+        localStorage.setItem(threadsStorageKey, JSON.stringify(slim));
+      } catch {}
+    }
   };
 
   const syncThreadToCloud = (thread: EverydayThread) => {
@@ -690,15 +709,20 @@ export default function KaiAiPage() {
     if (cameraRef.current) cameraRef.current.value = '';
   };
 
-  const handleGenerateImage = async (promptText: string, baseHistory: EverydayThread['messages']) => {
+  const handleGenerateImage = async (
+    promptText: string,
+    baseHistory: EverydayThread['messages'],
+    displayUserText?: string
+  ) => {
+    const shownPrompt = displayUserText || promptText;
     const threadId = activeThreadId || `kai-${Date.now()}`;
     if (!activeThreadId) setActiveThreadId(threadId);
     const existingThread = threads.find((t) => t.id === threadId);
-    const safeTitleBase = promptText.replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim();
+    const safeTitleBase = shownPrompt.replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim();
     const threadTitle =
       existingThread?.title || safeTitleBase.slice(0, 42) + (safeTitleBase.length > 42 ? '...' : '');
 
-    const userMsg: EverydayThread['messages'][number] = { role: 'user', content: promptText };
+    const userMsg: EverydayThread['messages'][number] = { role: 'user', content: shownPrompt };
     setMessages([...baseHistory, userMsg, { role: 'assistant', content: '' }]);
     setStreaming(true);
 
@@ -807,7 +831,18 @@ export default function KaiAiPage() {
     if ((!text && usedAttachments.length === 0) || streaming) return;
 
     const baseHistory = historyOverride ?? messages;
-    const wantsImage = imageMode && usedAttachments.length === 0;
+    const lastAssistantMsg =
+      [...baseHistory].reverse().find((m) => m.role === 'assistant' && !m.limitNotice && m.content) || null;
+    const lastUserMsg =
+      [...baseHistory].reverse().find((m) => m.role === 'user' && m.content) || null;
+
+    const intentDecision = classifyEverydayOutputIntent({
+      prompt: text,
+      imageMode,
+      hasAttachments: usedAttachments.length > 0,
+      lastUserMsg: lastUserMsg?.content || '',
+      lastAssistantMsg: lastAssistantMsg?.content || '',
+    });
 
     if (shouldAttach) {
       setInput('');
@@ -819,10 +854,79 @@ export default function KaiAiPage() {
     stopSpeaking();
     if (listeningRef.current) stopVoiceInput();
 
-    if (wantsImage) {
-      await handleGenerateImage(text, baseHistory);
+    const saveLocalExchange = (
+      userText: string,
+      assistantMsg: EverydayThread['messages'][number]
+    ) => {
+      const tid = activeThreadId || `kai-${Date.now()}`;
+      if (!activeThreadId) setActiveThreadId(tid);
+      const existing = threads.find((t) => t.id === tid);
+      const safeBase = userText.replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim() || 'Notes';
+      const title = existing?.title || safeBase.slice(0, 42) + (safeBase.length > 42 ? '...' : '');
+      const uMsg: EverydayThread['messages'][number] = { role: 'user', content: userText };
+      const nextMsgs = [...baseHistory, uMsg, assistantMsg];
+      setMessages(nextMsgs);
+      const nextThread: EverydayThread = {
+        id: tid,
+        title,
+        mode: usedMode,
+        pinned: existing?.pinned,
+        messages: nextMsgs,
+        updatedAt: new Date().toISOString(),
+      };
+      saveThreadsLocal([nextThread, ...threads.filter((t) => t.id !== tid)]);
+    };
+
+    if (intentDecision.kind === 'export_pdf' && lastAssistantMsg) {
+      const noteTitle = lastUserMsg?.content?.slice(0, 80) || 'Tellver Study Notes';
+      saveLocalExchange(text, {
+        role: 'assistant',
+        content:
+          '**Ready to save or print (₹0 free export)** — use the buttons below to download as a clean **PDF / Study Page** or **PNG Image Card**.',
+        choicePayload: {
+          title: noteTitle,
+          sourceText: lastAssistantMsg.content,
+          topicPrompt: '',
+        },
+      });
+      exportAnswerAsPdf({
+        title: noteTitle,
+        content: lastAssistantMsg.content,
+        sources: lastAssistantMsg.sources,
+      });
       return;
     }
+
+    if (intentDecision.kind === 'ambiguous_choice' && lastAssistantMsg) {
+      const noteTitle = lastUserMsg?.content?.slice(0, 80) || 'Tellver Study Notes';
+      saveLocalExchange(text, {
+        role: 'assistant',
+        content:
+          'Would you like a **clean printable PDF / PNG page of this answer (Free · ₹0)** or an **AI illustration / diagram**?',
+        choicePayload: {
+          title: noteTitle,
+          sourceText: lastAssistantMsg.content,
+          topicPrompt: intentDecision.topicPrompt,
+        },
+      });
+      return;
+    }
+
+    if (intentDecision.kind === 'generate_image') {
+      await handleGenerateImage(intentDecision.resolvedPrompt, baseHistory, text);
+      return;
+    }
+
+    const attachmentImages = (
+      await Promise.all(
+        usedAttachments
+          .filter((att) => Boolean(att.previewUrl))
+          .map(async (att) => {
+            const thumbUrl = (await createLightThumbnail(att.previewUrl || '')) || att.previewUrl || '';
+            return thumbUrl ? { name: att.name, thumbUrl } : null;
+          })
+      )
+    ).filter((x): x is { name: string; thumbUrl: string } => Boolean(x));
 
     const promptDisplay = text || `Explain uploaded file: ${usedAttachments.map((a) => a.name).join(', ')}`;
     const safeTitleBase =
@@ -837,6 +941,7 @@ export default function KaiAiPage() {
       role: 'user',
       content: promptDisplay,
       ...(usedAttachments.length > 0 ? { attachmentNames: usedAttachments.map((a) => a.name) } : {}),
+      ...(attachmentImages.length > 0 ? { attachmentImages } : {}),
     };
 
     setMessages([...baseHistory, userMsg, { role: 'assistant', content: '' }]);
@@ -1603,26 +1708,56 @@ export default function KaiAiPage() {
                           </div>
                         ) : (
                           <>
+                            {msg.attachmentImages && msg.attachmentImages.length > 0 && (
+                              <div className="flex flex-wrap justify-end gap-2 mb-1">
+                                {msg.attachmentImages.map((imgAtt, imgIdx) => (
+                                  <button
+                                    key={`${imgAtt.name}-${imgIdx}`}
+                                    type="button"
+                                    onClick={() =>
+                                      setLightboxImage({ src: imgAtt.thumbUrl, name: imgAtt.name })
+                                    }
+                                    title="Tap to view uploaded image"
+                                    className={`group/thumb relative rounded-2xl overflow-hidden border shadow-sm cursor-zoom-in transition-transform hover:scale-[1.02] ${
+                                      isLight ? 'border-zinc-200 bg-white' : 'border-white/15 bg-zinc-900'
+                                    }`}
+                                  >
+                                    <img
+                                      src={imgAtt.thumbUrl}
+                                      alt={imgAtt.name}
+                                      className="w-36 sm:w-44 max-h-44 object-cover block"
+                                    />
+                                  </button>
+                                ))}
+                              </div>
+                            )}
                             <div
                               className={`rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed space-y-1.5 ${
                                 isLight ? 'bg-zinc-100 text-zinc-900' : 'bg-[#27272A] text-zinc-100'
                               }`}
                             >
-                              {msg.attachmentNames && msg.attachmentNames.length > 0 && (
-                                <div className="flex flex-wrap gap-1">
-                                  {msg.attachmentNames.map((n) => (
-                                    <span
-                                      key={n}
-                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono ${
-                                        isLight ? 'bg-zinc-200/80 text-zinc-700' : 'bg-black/30 text-zinc-200'
-                                      }`}
-                                    >
-                                      <FileText className="w-3 h-3" />
-                                      <span>{n}</span>
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
+                              {msg.attachmentNames &&
+                                msg.attachmentNames.filter(
+                                  (n) => !msg.attachmentImages?.some((img) => img.name === n)
+                                ).length > 0 && (
+                                  <div className="flex flex-wrap gap-1">
+                                    {msg.attachmentNames
+                                      .filter((n) => !msg.attachmentImages?.some((img) => img.name === n))
+                                      .map((n) => (
+                                        <span
+                                          key={n}
+                                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono ${
+                                            isLight
+                                              ? 'bg-zinc-200/80 text-zinc-700'
+                                              : 'bg-black/30 text-zinc-200'
+                                          }`}
+                                        >
+                                          <FileText className="w-3 h-3" />
+                                          <span>{n}</span>
+                                        </span>
+                                      ))}
+                                  </div>
+                                )}
                               <div className="whitespace-pre-wrap">{msg.content}</div>
                             </div>
                             {!streaming && (
@@ -1656,13 +1791,25 @@ export default function KaiAiPage() {
                         <div className="flex-1 min-w-0 space-y-2.5">
                           {msg.imageDataUrl && (
                             <div className="space-y-2">
-                              <img
-                                src={msg.imageDataUrl}
-                                alt="Generated by Tellver"
-                                className={`max-w-full sm:max-w-[380px] rounded-2xl border ${
-                                  isLight ? 'border-zinc-200' : 'border-white/10'
-                                }`}
-                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setLightboxImage({
+                                    src: msg.imageDataUrl!,
+                                    name: `tellver-image-${idx}.png`,
+                                  })
+                                }
+                                title="Tap to view full size"
+                                className="block cursor-zoom-in rounded-2xl overflow-hidden border border-transparent hover:opacity-95 transition-opacity"
+                              >
+                                <img
+                                  src={msg.imageDataUrl}
+                                  alt="Generated by Tellver"
+                                  className={`max-w-full sm:max-w-[380px] rounded-2xl border ${
+                                    isLight ? 'border-zinc-200' : 'border-white/10'
+                                  }`}
+                                />
+                              </button>
                               <div>
                                 <a
                                   href={msg.imageDataUrl}
@@ -1728,6 +1875,65 @@ export default function KaiAiPage() {
                             </div>
                           ) : null}
 
+                          {msg.choicePayload && (
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  exportAnswerAsPdf({
+                                    title: msg.choicePayload!.title,
+                                    content: msg.choicePayload!.sourceText,
+                                  })
+                                }
+                                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                                  isLight
+                                    ? 'bg-zinc-900 hover:bg-zinc-800 text-white'
+                                    : 'bg-white hover:bg-zinc-200 text-zinc-950'
+                                }`}
+                              >
+                                <FileText className="w-3.5 h-3.5" />
+                                <span>Save Answer as PDF (Free)</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  exportAnswerAsPngCard({
+                                    title: msg.choicePayload!.title,
+                                    content: msg.choicePayload!.sourceText,
+                                  })
+                                }
+                                className={`px-3.5 py-1.5 rounded-full text-xs font-medium border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                                  isLight
+                                    ? 'bg-zinc-50 hover:bg-zinc-100 border-zinc-200 text-zinc-800'
+                                    : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/15 text-zinc-200'
+                                }`}
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                                <span>Save PNG Card (Free)</span>
+                              </button>
+                              {msg.choicePayload.topicPrompt && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleGenerateImage(
+                                      msg.choicePayload!.topicPrompt,
+                                      messages.slice(0, idx + 1),
+                                      'Create an AI diagram / visual of this'
+                                    )
+                                  }
+                                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                                    isLight
+                                      ? 'bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-900'
+                                      : 'bg-amber-400/15 hover:bg-amber-400/25 border-amber-400/35 text-amber-200'
+                                  }`}
+                                >
+                                  <ImageIcon className="w-3.5 h-3.5" />
+                                  <span>Generate AI Visual (1 Image)</span>
+                                </button>
+                              )}
+                            </div>
+                          )}
+
                           {msg.sources && msg.sources.length > 0 && (
                             <div className="flex flex-wrap gap-1.5 pt-1">
                               {msg.sources.map((src, sIdx) => (
@@ -1749,7 +1955,7 @@ export default function KaiAiPage() {
                             </div>
                           )}
 
-                          {msg.content && !msg.limitNotice && (
+                          {msg.content && !msg.limitNotice && !msg.choicePayload && (
                             <div
                               className={`flex flex-wrap items-center gap-3.5 pt-1 text-[12px] ${
                                 isLight ? 'text-zinc-500' : 'text-zinc-400'
@@ -1798,6 +2004,27 @@ export default function KaiAiPage() {
                                 <Share2 className="w-3.5 h-3.5" />
                                 <span>WhatsApp</span>
                               </a>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const prevQ =
+                                    idx > 0 && messages[idx - 1]?.role === 'user'
+                                      ? messages[idx - 1].content
+                                      : 'Tellver Study Notes';
+                                  exportAnswerAsPdf({
+                                    title: prevQ.slice(0, 80),
+                                    content: msg.content,
+                                    sources: msg.sources,
+                                  });
+                                }}
+                                className={`inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                                  isLight ? 'hover:text-zinc-900' : 'hover:text-zinc-100'
+                                }`}
+                              >
+                                <FileText className="w-3.5 h-3.5" />
+                                <span>Save PDF</span>
+                              </button>
 
                               {idx === messages.length - 1 && idx > 0 && (
                                 <button
@@ -1961,6 +2188,7 @@ export default function KaiAiPage() {
           void signOut();
         }}
       />
+      <KaAiImageLightboxModal image={lightboxImage} onClose={() => setLightboxImage(null)} />
     </div>
   );
 }
