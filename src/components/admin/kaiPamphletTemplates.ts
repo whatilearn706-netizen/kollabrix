@@ -5,6 +5,7 @@ export interface PrintableQrCard {
   code: string;
   shop_name: string;
   pass_days: number;
+  pass_tier?: 'go' | 'pro';
   qrDataUrl: string;
   claimUrl: string;
 }
@@ -82,6 +83,7 @@ export function buildPrintablePamphletHtml(params: {
   const cardsHtml = cards
     .map((c, idx) => {
       const safeShop = escapeHtml(c.shop_name);
+      const isProGift = c.pass_tier === 'pro';
       const prismSvg = `<svg width="${isLarge ? 20 : isCompact ? 13 : 16}" height="${isLarge ? 20 : isCompact ? 13 : 16}" viewBox="26 26 148 148" fill="none" aria-hidden="true" style="display:inline-block;flex-shrink:0;">
         <defs>
           <clipPath id="tvClip${idx}"><rect x="0" y="-80" width="85" height="160"/></clipPath>
@@ -105,20 +107,32 @@ export function buildPrintablePamphletHtml(params: {
             <div class="brand-lockup">
               ${prismSvg}
               <span class="brand-mark">Tellver</span>
-              ${isNewYear ? '<span class="ny-tag">NEW YEAR 2027</span>' : '<span class="ny-tag">STUDY AI</span>'}
+              <span class="ny-tag">${
+                isProGift
+                  ? 'T1 PRO · ₹1,099'
+                  : isNewYear
+                    ? 'NEW YEAR 2027'
+                    : 'T1 GO · STUDY AI'
+              }</span>
             </div>
-            <span class="gift-pill">${c.pass_days} DAYS FREE</span>
+            <span class="gift-pill">${c.pass_days} DAYS ${isProGift ? 'PRO' : 'FREE'}</span>
           </div>
 
           <div class="hero-copy">
             ${
-              isNewYear
-                ? `<div class="headline">${isCompact ? '2027 Study Gift ✨' : 'A Smart New Year 2027 Gift for Your Family'}</div>`
-                : `<div class="headline">${isCompact ? 'Free Study AI Gift' : 'Your Personal Study & Daily AI Helper'}</div>`
+              isProGift
+                ? `<div class="headline">${isCompact ? '₹1,099 T1 Pro Gift ✨' : 'T1 Pro AI Plan Unlocked (Worth ₹1,099)'}</div>`
+                : isNewYear
+                  ? `<div class="headline">${isCompact ? '2027 Study Gift ✨' : 'A Smart New Year 2027 Gift for Your Family'}</div>`
+                  : `<div class="headline">${isCompact ? 'Free Study AI Gift' : 'Your Personal Study & Daily AI Helper'}</div>`
             }
             ${
               !isCompact
-                ? `<div class="subline">Homework, exam prep, photo solving &amp; Hindi/English help</div>`
+                ? `<div class="subline">${
+                    isProGift
+                      ? 'Pro reasoning, live web search, photo solving &amp; Hindi/English AI'
+                      : 'Homework, exam prep, photo solving &amp; Hindi/English help'
+                  }</div>`
                 : ''
             }
           </div>
@@ -132,12 +146,18 @@ export function buildPrintablePamphletHtml(params: {
 
           ${
             !isCompact
-              ? `<ul class="benefits">
-                   <li>Click photo of any Math/Science question → step-by-step solve</li>
-                   <li>Easy answers in English, Hindi &amp; Hinglish</li>
-                   <li>1-Time Special Gift · 100% Free, No Card Needed</li>
-                 </ul>`
-              : `<div class="mini-pts">✓ Photo Homework Solve · ✓ Hindi &amp; English</div>`
+              ? isProGift
+                ? `<ul class="benefits">
+                     <li>Pro AI reasoning for study, coding, business &amp; homework photos</li>
+                     <li>Live web search + custom AI visuals in Hindi, Hinglish &amp; English</li>
+                     <li>1-Time ₹1,099 Value Shop Gift · ₹0 Cost, Zero Auto-Charge</li>
+                   </ul>`
+                : `<ul class="benefits">
+                     <li>Click photo of any Math/Science question → step-by-step solve</li>
+                     <li>Easy answers in English, Hindi &amp; Hinglish</li>
+                     <li>1-Time Special Gift · 100% Free, No Card Needed</li>
+                   </ul>`
+              : `<div class="mini-pts">${isProGift ? '✓ T1 Pro AI · ✓ Live Search &amp; Visuals' : '✓ Photo Homework Solve · ✓ Hindi &amp; English'}</div>`
           }
 
           <div class="footer-strip">

@@ -282,12 +282,14 @@ export function KaAiSettingsModal({
                 <div className="font-medium">Subscription Plan</div>
                 <div className={`text-xs ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
                   {activePlan === 'pro'
-                    ? 'T1 Pro (₹899/mo)'
-                    : activePlan === 'go'
-                      ? 'T1 Go (₹229/mo)'
-                      : activePlan === 'shop_pass'
-                        ? 'Tellver 15-Day Shop Pass'
-                        : 'Free Plan'}
+                    ? 'T1 Pro (₹1,099/mo)'
+                    : activePlan === 'shop_pro_pass'
+                      ? 'T1 Pro (Shop Gift Pass)'
+                      : activePlan === 'go'
+                        ? 'T1 Go (₹229/mo)'
+                        : activePlan === 'shop_pass'
+                          ? 'T1 Go (Shop Gift Pass)'
+                          : 'Free Plan'}
                 </div>
               </div>
               {activePlan !== 'pro' && (

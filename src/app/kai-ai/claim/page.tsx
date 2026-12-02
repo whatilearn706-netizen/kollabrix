@@ -69,17 +69,20 @@ function ClaimPassContent() {
     deviceLocked: boolean;
     shopName: string;
     passDays: number;
+    passTier: 'go' | 'pro';
   }>({
     status: urlCode ? 'checking' : 'no_code',
     eligible: false,
     deviceLocked: false,
     shopName: '',
     passDays: 15,
+    passTier: 'go',
   });
 
   const [claimedResult, setClaimedResult] = useState<{
     shopName: string;
     passDays: number;
+    passTier: 'go' | 'pro';
     expiresAt: string;
   } | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
@@ -135,6 +138,7 @@ function ClaimPassContent() {
           deviceLocked: isLocked,
           shopName: data.shopName || '',
           passDays: Number(data.passDays || 15),
+          passTier: data.passTier === 'pro' ? 'pro' : 'go',
         });
       }
     } catch {
@@ -192,6 +196,7 @@ function ClaimPassContent() {
       setClaimedResult({
         shopName: data.shopName || checkState.shopName || 'Partner Shop',
         passDays: Number(data.passDays || 15),
+        passTier: data.passTier === 'pro' ? 'pro' : checkState.passTier,
         expiresAt: data.expiresAt || '',
       });
     } catch {
@@ -199,7 +204,7 @@ function ClaimPassContent() {
     } finally {
       setClaiming(false);
     }
-  }, [checkState.shopName]);
+  }, [checkState.shopName, checkState.passTier]);
 
   // Auto-claim cleanly the instant a user finishes logging in / returning from Google OAuth
   useEffect(() => {
@@ -238,7 +243,9 @@ function ClaimPassContent() {
           }`}
         >
           Log in or create your free account to unlock your{' '}
-          <strong>{checkState.passDays}-Day Student Pass</strong>
+          <strong>
+            {checkState.passDays}-Day {checkState.passTier === 'pro' ? 'T1 Pro' : 'T1 Go'} Pass
+          </strong>
           {checkState.shopName ? ` from ${checkState.shopName}` : ''}
         </div>
         <div className="flex-1">
@@ -295,10 +302,12 @@ function ClaimPassContent() {
             </div>
             <div className="space-y-1.5">
               <h1 className="text-2xl font-bold tracking-tight">
-                {claimedResult.passDays}-Day Student Pass Active!
+                {claimedResult.passDays}-Day{' '}
+                {claimedResult.passTier === 'pro' ? 'T1 Pro' : 'T1 Go'} Pass Active!
               </h1>
               <p className={`text-sm ${isLight ? 'text-zinc-600' : 'text-zinc-300'}`}>
                 Gifted by <strong>{claimedResult.shopName}</strong>
+                {claimedResult.passTier === 'pro' ? ' · ₹1,099 Plan Unlocked' : ''}
               </p>
             </div>
             <div
@@ -362,10 +371,12 @@ function ClaimPassContent() {
                 </p>
               )}
               <h1 className="text-2xl font-bold tracking-tight">
-                Unlock {checkState.passDays} Days Free
+                Unlock {checkState.passDays} Days {checkState.passTier === 'pro' ? 'T1 Pro' : 'T1 Go'} Free
               </h1>
               <p className={`text-[13.5px] ${isLight ? 'text-zinc-600' : 'text-zinc-400'}`}>
-                Personal study &amp; everyday assistant in English, Hindi, and Hinglish.
+                {checkState.passTier === 'pro'
+                  ? '₹1,099 Plan Gift — Pro reasoning, live web search & visuals in Hindi, Hinglish & English.'
+                  : 'Personal study & everyday assistant in English, Hindi, and Hinglish.'}
               </p>
             </div>
 

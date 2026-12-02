@@ -91,7 +91,7 @@ export async function GET(request: NextRequest) {
     const sub = await getKaiUserSubscription(user.id);
     if (sub.plan === 'go' || sub.plan === 'pro') {
       accountStatus = 'paid_plan';
-    } else if (sub.plan === 'shop_pass') {
+    } else if (sub.plan === 'shop_pass' || sub.plan === 'shop_pro_pass') {
       accountStatus = 'account_claimed';
     } else {
       const { data: prevClaim } = await admin
@@ -118,13 +118,14 @@ export async function GET(request: NextRequest) {
     | 'paid_plan' = code ? 'invalid' : 'no_code';
   let shopName = '';
   let passDays = 15;
+  let passTier: 'go' | 'pro' = 'go';
 
   if (dbDeviceLocked) {
     status = 'device_locked';
   } else if (code && admin) {
     const { data: pass } = await admin
       .from('kai_shop_qr_passes')
-      .select('code, shop_id, shop_name, pass_days, is_revoked, claimed_at, expires_at')
+      .select('code, shop_id, shop_name, pass_days, pass_tier, is_revoked, claimed_at, expires_at')
       .eq('code', code)
       .maybeSingle();
 
@@ -133,6 +134,7 @@ export async function GET(request: NextRequest) {
     } else {
       shopName = pass.shop_name;
       passDays = pass.pass_days || 15;
+      passTier = pass.pass_tier === 'pro' ? 'pro' : 'go';
       const { data: shop } = await admin
         .from('kai_shops')
         .select('is_active')
@@ -164,6 +166,7 @@ export async function GET(request: NextRequest) {
     accountStatus,
     shopName,
     passDays,
+    passTier,
   });
 
   if (ctx.isNewCookie) {
@@ -297,6 +300,7 @@ export async function POST(request: NextRequest) {
     ok: true,
     shopName: row.shop_name,
     passDays: row.pass_days || 15,
+    passTier: row.pass_tier === 'pro' ? 'pro' : 'go',
     expiresAt: row.expires_at,
   });
 

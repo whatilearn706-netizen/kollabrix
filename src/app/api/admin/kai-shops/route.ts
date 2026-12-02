@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
         admin
           .from('kai_subscriptions')
           .select('*', { count: 'exact', head: true })
-          .eq('plan', 'shop_pass')
+          .in('plan', ['shop_pass', 'shop_pro_pass'])
           .eq('status', 'active'),
       ]);
 
@@ -147,6 +147,7 @@ export async function POST(request: NextRequest) {
     const phone = String(body?.phone || '').trim().slice(0, 20);
     const city = String(body?.city || '').trim().slice(0, 50);
     const passDays = Math.min(30, Math.max(1, Number(body?.passDays || 15)));
+    const passTier = body?.passTier === 'pro' ? 'pro' : 'go';
 
     if (!name) {
       return NextResponse.json({ error: 'Shop name is required.' }, { status: 400 });
@@ -160,6 +161,7 @@ export async function POST(request: NextRequest) {
         phone,
         city,
         pass_days: passDays,
+        pass_tier: passTier,
         is_active: true,
       })
       .select()
@@ -215,12 +217,17 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const requestedTier = body?.passTier === 'pro' ? 'pro' : body?.passTier === 'go' ? 'go' : null;
+    const effectiveTier = requestedTier || (shop.pass_tier === 'pro' ? 'pro' : 'go');
+    const effectiveDays = Math.min(30, Math.max(1, Number(body?.passDays || shop.pass_days || 15)));
+
     const rows = Array.from(uniqueCodes).map((code) => ({
       code,
       shop_id: shop.id,
       shop_name: shop.name,
       batch_label: batchLabel,
-      pass_days: shop.pass_days || 15,
+      pass_days: effectiveDays,
+      pass_tier: effectiveTier,
     }));
 
     const { data: inserted, error: insErr } = await admin

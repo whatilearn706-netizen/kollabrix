@@ -206,6 +206,7 @@ export default function KaiAiPage() {
           data.usage?.activePlan === 'go' ||
           data.usage?.activePlan === 'pro' ||
           data.usage?.activePlan === 'shop_pass' ||
+          data.usage?.activePlan === 'shop_pro_pass' ||
           data.usage?.activePlan === 'free'
         ) {
           setActivePlan(data.usage.activePlan);
@@ -648,7 +649,12 @@ export default function KaiAiPage() {
   const processFiles = async (files: File[]) => {
     if (!files.length) return;
     setErrorMsg('');
-    const maxPick = activePlan === 'pro' ? 3 : activePlan === 'go' || activePlan === 'shop_pass' ? 2 : 1;
+    const maxPick =
+      activePlan === 'pro' || activePlan === 'shop_pro_pass'
+        ? 3
+        : activePlan === 'go' || activePlan === 'shop_pass'
+          ? 2
+          : 1;
     const picked: EverydayAttachment[] = [];
     for (const f of files.slice(0, maxPick)) {
       if (f.size > 8 * 1024 * 1024) {
@@ -708,6 +714,7 @@ export default function KaiAiPage() {
         data?.activePlan === 'go' ||
         data?.activePlan === 'pro' ||
         data?.activePlan === 'shop_pass' ||
+        data?.activePlan === 'shop_pro_pass' ||
         data?.activePlan === 'free'
       ) {
         setActivePlan(data.activePlan);
@@ -864,6 +871,7 @@ export default function KaiAiPage() {
           err?.activePlan === 'go' ||
           err?.activePlan === 'pro' ||
           err?.activePlan === 'shop_pass' ||
+          err?.activePlan === 'shop_pro_pass' ||
           err?.activePlan === 'free'
         ) {
           setActivePlan(err.activePlan);
@@ -951,6 +959,7 @@ export default function KaiAiPage() {
               p.activePlan === 'go' ||
               p.activePlan === 'pro' ||
               p.activePlan === 'shop_pass' ||
+              p.activePlan === 'shop_pro_pass' ||
               p.activePlan === 'free'
             ) {
               setActivePlan(p.activePlan);
@@ -1443,7 +1452,7 @@ export default function KaiAiPage() {
                     : 'bg-white/[0.08] text-zinc-100 border-white/20'
                 }`}
               >
-                {activePlan === 'shop_pass' ? '15D PASS' : activePlan}
+                {activePlan === 'pro' || activePlan === 'shop_pro_pass' ? 'T1 Pro' : 'T1 Go'}
               </button>
             )}
           </div>

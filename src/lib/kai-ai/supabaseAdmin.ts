@@ -7,7 +7,7 @@ import { DEFAULT_SUPABASE_SERVICE_ROLE_KEY } from '@/lib/supabase/serviceKey';
 export const FREE_DAILY_ATTACHMENTS = 6;
 export const LIFETIME_FREE_IMAGE_LIMIT = 0;
 
-export type KaiPlanId = 'free' | 'go' | 'pro' | 'shop_pass';
+export type KaiPlanId = 'free' | 'go' | 'pro' | 'shop_pass' | 'shop_pro_pass';
 export type KaiTierMode = 'fast' | 'lean' | 'throttled';
 export type KaiDenialReason =
   | 'QUOTA_EXCEEDED'
@@ -21,7 +21,7 @@ export type KaiDenialReason =
 export const KAI_SUBSCRIPTION_PLANS = {
   go: {
     id: 'go' as const,
-    name: 'KΛI Go',
+    name: 'T1 Go',
     priceInr: 229,
     dailyMessages: 300,
     dailyAttachments: 30,
@@ -30,8 +30,8 @@ export const KAI_SUBSCRIPTION_PLANS = {
   },
   pro: {
     id: 'pro' as const,
-    name: 'KΛI Pro',
-    priceInr: 899,
+    name: 'T1 Pro',
+    priceInr: 1099,
     dailyMessages: 600,
     dailyAttachments: 100,
     monthlyImages: 80,
@@ -132,7 +132,7 @@ function estimateReservedPaise(params: {
   if (params.isImage) return 335;
   const clamped = Math.min(params.estInputChars, 24000);
   const base =
-    params.plan === 'pro' && params.tierMode === 'fast'
+    (params.plan === 'pro' || params.plan === 'shop_pro_pass') && params.tierMode === 'fast'
       ? Math.max(12, Math.round(14 + (clamped / 4000) * 18))
       : Math.max(5, Math.round(6 + (clamped / 4000) * 6));
   return base + (params.webAllowed ? 120 : 0);
@@ -182,7 +182,10 @@ export async function consumeSmartKaiUsage(params: {
             ? row.denial_reason
             : null;
         const plan: KaiPlanId =
-          row.active_plan === 'pro' || row.active_plan === 'go' || row.active_plan === 'shop_pass'
+          row.active_plan === 'pro' ||
+          row.active_plan === 'go' ||
+          row.active_plan === 'shop_pass' ||
+          row.active_plan === 'shop_pro_pass'
             ? row.active_plan
             : 'free';
         const tierMode: KaiTierMode =
@@ -335,7 +338,10 @@ export async function getKaiUserSubscription(userId: string): Promise<{
     if (
       data &&
       data.status === 'active' &&
-      (data.plan === 'go' || data.plan === 'pro' || data.plan === 'shop_pass') &&
+      (data.plan === 'go' ||
+        data.plan === 'pro' ||
+        data.plan === 'shop_pass' ||
+        data.plan === 'shop_pro_pass') &&
       (!data.expires_at || new Date(data.expires_at).getTime() > Date.now())
     ) {
       return {

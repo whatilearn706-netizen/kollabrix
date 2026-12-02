@@ -32,6 +32,7 @@ interface ShopRow {
   phone: string;
   city: string;
   pass_days: number;
+  pass_tier?: 'go' | 'pro';
   is_active: boolean;
   created_at: string;
   stats?: { total: number; claimed: number; unused: number };
@@ -43,6 +44,7 @@ interface QrPassRow {
   shop_name: string;
   batch_label: string;
   pass_days: number;
+  pass_tier?: 'go' | 'pro';
   is_revoked: boolean;
   claimed_by: string | null;
   claimed_name: string | null;
@@ -78,10 +80,13 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
   const [city, setCity] = useState('');
   const [phone, setPhone] = useState('');
   const [passDays, setPassDays] = useState(15);
+  const [passTier, setPassTier] = useState<'go' | 'pro'>('go');
   const [creatingShop, setCreatingShop] = useState(false);
 
   // Per-shop QR Generator
   const [qrCount, setQrCount] = useState(20);
+  const [batchTier, setBatchTier] = useState<'go' | 'pro'>('go');
+  const [batchDays, setBatchDays] = useState(15);
   const [batchLabel, setBatchLabel] = useState('');
   const [baseOrigin, setBaseOrigin] = useState('https://www.kollabrix.in');
   const [generatingQrs, setGeneratingQrs] = useState(false);
@@ -148,6 +153,8 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
 
   const handleOpenShop = async (shop: ShopRow) => {
     setActiveShopId(shop.id);
+    setBatchTier(shop.pass_tier === 'pro' ? 'pro' : 'go');
+    setBatchDays(shop.pass_days || 15);
     setStatusMsg('');
     const unused = allPasses.filter((p) => p.shop_id === shop.id && !p.claimed_at && !p.is_revoked).slice(0, 40);
     if (unused.length > 0) {
@@ -174,6 +181,7 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
           city: city.trim(),
           phone: phone.trim(),
           passDays,
+          passTier,
         }),
       });
       const data = await res.json();
@@ -204,6 +212,8 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
           action: 'generate_qrs',
           shopId: activeShop.id,
           count: qrCount,
+          passTier: batchTier,
+          passDays: batchDays,
           batchLabel: batchLabel.trim(),
         }),
       });
@@ -389,7 +399,15 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
                   onChange={(e) => setPassDays(Number(e.target.value || 15))}
                   className="w-20 px-3 py-2 rounded-xl bg-charcoal-950 border border-charcoal-800 text-sm text-white focus:outline-none"
                 />
-                <span className="text-xs text-zinc-400">days free pass</span>
+                <span className="text-xs text-zinc-400">days</span>
+                <select
+                  value={passTier}
+                  onChange={(e) => setPassTier(e.target.value === 'pro' ? 'pro' : 'go')}
+                  className="flex-1 px-2.5 py-2 rounded-xl bg-charcoal-950 border border-charcoal-800 text-xs text-white focus:outline-none"
+                >
+                  <option value="go">T1 Go · ₹500+ (₹45 cap)</option>
+                  <option value="pro">T1 Pro · ₹2,500+ (₹100 cap)</option>
+                </select>
               </div>
             </div>
             <Button type="submit" disabled={creatingShop} size="sm">
@@ -417,7 +435,7 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
                       </span>
                     </div>
                     <div className="text-xs text-zinc-400 mt-0.5">
-                      {[s.owner_name, s.city, `${s.pass_days}-day pass`].filter(Boolean).join(' · ')} ·{' '}
+                      {[s.owner_name, s.city, s.pass_tier === 'pro' ? 'T1 Pro Gift' : 'T1 Go Gift', `${s.pass_days}-day pass`].filter(Boolean).join(' · ')} ·{' '}
                       {s.stats?.claimed ?? 0}/{s.stats?.total ?? 0} claimed ({s.stats?.unused ?? 0} unused)
                     </div>
                   </div>
@@ -471,7 +489,7 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
               <QrCode className="w-4 h-4 text-sky-400" />
               <span>Generate Unique 1-Time QRs for {activeShop.name}</span>
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="flex items-center gap-2">
                 <input
                   type="number"
@@ -479,9 +497,29 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
                   max={100}
                   value={qrCount}
                   onChange={(e) => setQrCount(Math.min(100, Math.max(1, Number(e.target.value || 1))))}
-                  className="w-24 px-3 py-2 rounded-xl bg-charcoal-950 border border-charcoal-800 text-sm text-white focus:outline-none"
+                  className="w-20 px-3 py-2 rounded-xl bg-charcoal-950 border border-charcoal-800 text-sm text-white focus:outline-none"
                 />
-                <span className="text-xs text-zinc-400">unique 1-use QRs</span>
+                <span className="text-xs text-zinc-400">1-use QRs</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  value={batchTier}
+                  onChange={(e) => setBatchTier(e.target.value === 'pro' ? 'pro' : 'go')}
+                  className="flex-1 px-2.5 py-2 rounded-xl bg-charcoal-950 border border-charcoal-800 text-xs text-white focus:outline-none"
+                >
+                  <option value="go">T1 Go (₹500+ Bill · ₹45 cap)</option>
+                  <option value="pro">T1 Pro (₹2,500+ · ₹100 cap)</option>
+                </select>
+                <input
+                  type="number"
+                  min={1}
+                  max={30}
+                  value={batchDays}
+                  onChange={(e) => setBatchDays(Math.min(30, Math.max(1, Number(e.target.value || 15))))}
+                  className="w-16 px-2.5 py-2 rounded-xl bg-charcoal-950 border border-charcoal-800 text-xs text-white focus:outline-none"
+                  title="Pass validity in days"
+                />
+                <span className="text-[11px] text-zinc-400">d</span>
               </div>
               <input
                 type="text"
@@ -617,7 +655,11 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
                                     : 'bg-white/10 text-zinc-200 border-white/20'
                               }`}
                             >
-                              {isRoyal || isIvory ? 'NEW YEAR 2027' : 'STUDY AI'}
+                              {sample.pass_tier === 'pro'
+                                ? 'T1 PRO · ₹1,099'
+                                : isRoyal || isIvory
+                                  ? 'NEW YEAR 2027'
+                                  : 'T1 GO · STUDY AI'}
                             </span>
                           </div>
                           <span
@@ -627,7 +669,7 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
                                 : 'bg-zinc-200 text-zinc-950'
                             }`}
                           >
-                            {sample.pass_days} DAYS FREE
+                            {sample.pass_days} DAYS {sample.pass_tier === 'pro' ? 'PRO' : 'FREE'}
                           </span>
                         </div>
                         <div className="text-center space-y-0.5">
@@ -689,9 +731,9 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
                         className="rounded-xl bg-white text-zinc-950 p-2 text-center border border-dashed border-zinc-400 space-y-1"
                       >
                         <div className="flex items-center justify-between text-[9.5px] font-bold">
-                          <span>Tellver 2027</span>
+                          <span>Tellver {c.pass_tier === 'pro' ? 'PRO' : '2027'}</span>
                           <span className="px-1.5 py-0.5 rounded-full bg-zinc-950 text-white text-[8.5px]">
-                            {c.pass_days}D
+                            {c.pass_days}D {c.pass_tier === 'pro' ? 'PRO' : 'GO'}
                           </span>
                         </div>
                         <img src={c.qrDataUrl} alt="Shop QR" className="w-20 h-20 mx-auto" />
@@ -753,7 +795,18 @@ export function AdminKaiShopsTab({ authToken }: { authToken?: string }) {
                           </span>
                         )}
                       </td>
-                      <td className="py-2.5 px-4 text-zinc-400">{p.batch_label || '—'}</td>
+                      <td className="py-2.5 px-4 text-zinc-400">
+                        <span
+                          className={`mr-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                            p.pass_tier === 'pro'
+                              ? 'bg-amber-500/20 text-amber-300'
+                              : 'bg-sky-500/15 text-sky-300'
+                          }`}
+                        >
+                          {p.pass_tier === 'pro' ? 'Pro' : 'Go'}
+                        </span>
+                        {p.batch_label || '—'}
+                      </td>
                       <td className="py-2.5 px-4 font-mono text-zinc-400">{p.code}</td>
                       <td className="py-2.5 px-4 text-right">
                         <button

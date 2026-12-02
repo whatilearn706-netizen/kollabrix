@@ -48,10 +48,12 @@ export async function POST(request: NextRequest) {
           : usage.activePlan === 'free'
             ? 'AI image creation is available on T1 Go & T1 Pro. Upgrade your plan to unlock image generation.'
             : usage.activePlan === 'shop_pass' && usage.denialReason === 'IMAGE_LIMIT'
-              ? 'You used both complimentary images on your 15-day Shop Pass. Upgrade to T1 Go to unlock 20 monthly images.'
-              : usage.denialReason === 'IMAGE_LIMIT'
-                ? 'Monthly image creation limit reached for your plan. Upgrade to T1 Pro for more monthly images.'
-              : "You've reached today's usage limit. Resets at midnight IST, or upgrade for higher limits.";
+              ? 'You have used your gift pass image allocation. Upgrade to T1 Go for 20 monthly images.'
+              : usage.activePlan === 'shop_pro_pass' && usage.denialReason === 'IMAGE_LIMIT'
+                ? 'You have used your T1 Pro gift pass image allocation. Upgrade to T1 Pro for 80 monthly images.'
+                : usage.denialReason === 'IMAGE_LIMIT'
+                  ? 'Monthly image creation limit reached for your plan. Upgrade to T1 Pro for more monthly images.'
+                  : "You've reached today's usage limit. Resets at midnight IST, or upgrade for higher limits.";
       return NextResponse.json(
         {
           error: msg,

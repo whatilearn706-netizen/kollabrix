@@ -70,7 +70,7 @@ export function KaAiQuotaModal({
   if (!open) return null;
 
   const isPro = selectedTier === 'pro';
-  const priceInr = isPro ? 899 : 229;
+  const priceInr = isPro ? 1099 : 229;
   const rows = isPro ? PRO_FEATURES : GO_FEATURES;
   const isCurrentTier = activePlan === selectedTier;
 

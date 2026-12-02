@@ -399,7 +399,11 @@ export async function POST(request: NextRequest) {
             ? 'Daily photo & file upload limit reached — you can still ask text questions anytime, or upgrade to T1 Go.'
             : code === 'GLOBAL_CAP'
               ? 'Free capacity is temporarily busy — resets automatically at midnight IST, or upgrade to T1 Go for uninterrupted access.'
-              : "You've reached today's free limit. Limits reset automatically at midnight IST, or upgrade for unlimited conversations.";
+              : usage.activePlan === 'free'
+                ? "You've reached today's free limit. Limits reset automatically at midnight IST, or upgrade to T1 Go / T1 Pro for expanded access."
+                : usage.activePlan === 'shop_pass' || usage.activePlan === 'go'
+                  ? "You've reached your T1 Go cycle limit. Upgrade to T1 Pro for expanded monthly access."
+                  : "You've reached your current T1 Pro cycle capacity. Capacity resets cleanly on your next billing cycle.";
       return NextResponse.json(
         {
           error: errMsg,
@@ -414,15 +418,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const isProTier = usage.activePlan === 'pro' || usage.activePlan === 'shop_pro_pass';
+    const isGoTier = usage.activePlan === 'go' || usage.activePlan === 'shop_pass';
     const isThrottled = usage.tierMode === 'throttled';
     const isLean = usage.tierMode === 'lean';
     const promptCap = isThrottled
-      ? usage.activePlan === 'pro'
+      ? isProTier
         ? 4000
         : 1800
-      : usage.activePlan === 'pro'
+      : isProTier
         ? 12000
-        : usage.activePlan === 'go'
+        : isGoTier
           ? 6500
           : isLean
             ? 2000
@@ -434,18 +440,18 @@ export async function POST(request: NextRequest) {
         : cleanPrompt;
 
     const historyLimit = isThrottled
-      ? usage.activePlan === 'pro'
+      ? isProTier
         ? 4
         : 2
-      : usage.activePlan === 'pro'
+      : isProTier
         ? 8
-        : usage.activePlan === 'go'
+        : isGoTier
           ? 6
           : isLean
             ? 2
             : 4;
     const safeHistory = rawHistory.slice(-historyLimit);
-    const maxFiles = isThrottled ? 1 : usage.activePlan === 'pro' ? 3 : usage.activePlan === 'go' ? 2 : 1;
+    const maxFiles = isThrottled ? 1 : isProTier ? 3 : isGoTier ? 2 : 1;
     const safeAttachments = rawAttachments.slice(0, maxFiles);
     const useGoogleSearch = wantsLiveWeb && usage.webAllowed;
 
@@ -582,21 +588,21 @@ export async function POST(request: NextRequest) {
       COMPLEX_PRO_REGEX.test(shapedPrompt);
 
     let modelList = LITE_MODELS;
-    if (usage.activePlan === 'pro' && !isThrottled && needsProBrain) {
+    if (isProTier && !isThrottled && needsProBrain) {
       modelList = PRO_MODELS;
-    } else if (usage.activePlan === 'go' && !isThrottled && safeAttachments.length > 0) {
+    } else if (isGoTier && !isThrottled && safeAttachments.length > 0) {
       modelList = GO_OCR_MODELS;
     }
 
     const maxOutputTokens = isThrottled
-      ? usage.activePlan === 'pro'
+      ? isProTier
         ? 500
         : 380
-      : usage.activePlan === 'pro'
+      : isProTier
         ? needsProBrain
           ? 1600
           : 900
-        : usage.activePlan === 'go'
+        : isGoTier
           ? 900
           : isLean
             ? 380
