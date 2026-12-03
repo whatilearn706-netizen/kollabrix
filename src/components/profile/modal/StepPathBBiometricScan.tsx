@@ -172,9 +172,9 @@ async function cropPassportPhotoFromCard(
             xmax /= 1000;
           }
 
-          // Add 6% margin around the portrait box
-          const padY = (ymax - ymin) * 0.06;
-          const padX = (xmax - xmin) * 0.06;
+          // Add 26% margin around the portrait box so OpenCV YuNet/SFace has full head/chin context
+          const padY = (ymax - ymin) * 0.26;
+          const padX = (xmax - xmin) * 0.26;
           ymin = Math.max(0, ymin - padY);
           xmin = Math.max(0, xmin - padX);
           ymax = Math.min(1, ymax + padY);
@@ -349,7 +349,9 @@ export function StepPathBBiometricScan({
   >(isVerified ? 'verified_done' : 'consent');
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const cardBoxRef = useRef<HTMLDivElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const [cardOrientation, setCardOrientation] = useState<'vertical' | 'horizontal'>('vertical');
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const continuousScanTimerRef = useRef<NodeJS.Timeout | null>(null);
   const frameIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -552,20 +554,45 @@ export function StepPathBBiometricScan({
     try {
       const vw = video.videoWidth || 1280;
       const vh = video.videoHeight || 720;
-      // Target the central card bounding box (75% width, 1.58:1 aspect)
-      const cw = Math.floor(vw * 0.75);
-      const ch = Math.floor(cw / 1.58);
-      const cx = Math.max(0, Math.floor((vw - cw) / 2));
-      const cy = Math.max(0, Math.floor((vh - ch) / 2));
+      const cardBox = cardBoxRef.current;
 
+      let sx = 0;
+      let sy = 0;
+      let sw = vw;
+      let sh = vh;
+
+      if (cardBox) {
+        const vRect = video.getBoundingClientRect();
+        const bRect = cardBox.getBoundingClientRect();
+        if (vRect.width > 0 && vRect.height > 0 && bRect.width > 0 && bRect.height > 0) {
+          const scale = Math.max(vRect.width / vw, vRect.height / vh);
+          const drawnW = vw * scale;
+          const drawnH = vh * scale;
+          const offsetX = (drawnW - vRect.width) / 2;
+          const offsetY = (drawnH - vRect.height) / 2;
+          const rawW = bRect.width / scale;
+          const rawH = bRect.height / scale;
+          const padX = rawW * 0.03;
+          const padY = rawH * 0.03;
+          sx = Math.max(0, Math.floor((bRect.left - vRect.left + offsetX) / scale - padX));
+          sy = Math.max(0, Math.floor((bRect.top - vRect.top + offsetY) / scale - padY));
+          sw = Math.min(vw - sx, Math.floor(rawW + padX * 2));
+          sh = Math.min(vh - sy, Math.floor(rawH + padY * 2));
+        }
+      }
+
+      if (sw < 40 || sh < 40) return null;
+
+      const maxDim = 760;
+      const outScale = Math.min(1, maxDim / Math.max(sw, sh));
       const canvas = document.createElement('canvas');
-      canvas.width = 640;
-      canvas.height = Math.floor(640 / 1.58);
+      canvas.width = Math.max(1, Math.round(sw * outScale));
+      canvas.height = Math.max(1, Math.round(sh * outScale));
       const ctx = canvas.getContext('2d');
       if (!ctx) return null;
 
-      ctx.drawImage(video, cx, cy, cw, ch, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL('image/jpeg', 0.90);
+      ctx.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/jpeg', 0.92);
     } catch (e) {
       return null;
     }
@@ -621,11 +648,23 @@ export function StepPathBBiometricScan({
             return;
           }
 
-          // Strictly isolate the student passport photo before locking card scan
-          const crop = await cropPassportPhotoFromCard(frameBase64, ext.portraitBox);
+          // Strictly isolate the student passport photo & ensure card isn't too far away
+          const pb = ext.portraitBox;
+          if (pb) {
+            const normW = pb.xmax > 1 ? (pb.xmax - pb.xmin) / 1000 : pb.xmax - pb.xmin;
+            const normH = pb.ymax > 1 ? (pb.ymax - pb.ymin) / 1000 : pb.ymax - pb.ymin;
+            if (normW < 0.08 || normH < 0.08) {
+              if (!isCardDetectedRef.current) {
+                setLastLiveDetection('Card is too far — hold your ID card closer inside the box so your photo is clear.');
+              }
+              return;
+            }
+          }
+
+          const crop = await cropPassportPhotoFromCard(frameBase64, pb);
           if (!crop) {
             if (!isCardDetectedRef.current) {
-              setLastLiveDetection('Card text read — hold card steady to capture ID portrait photo...');
+              setLastLiveDetection('Card text read — hold card closer inside the box to capture your ID photo...');
             }
             return;
           }
@@ -715,9 +754,9 @@ export function StepPathBBiometricScan({
         });
       }, 1000);
 
-      // 2. Periodic Continuous Frame Sampling (Every 1.6s — preserves full horizontal & vertical cards)
+      // 2. Periodic Continuous Frame Sampling (Every 1.6s — cropped strictly to the card cutout box)
       frameIntervalRef.current = setInterval(() => {
-        const frame = captureCurrentFrame();
+        const frame = captureCardCropFrame();
         if (frame) {
           setScanFramesCount((c) => c + 1);
           sendFrameToBackend(frame);
@@ -730,7 +769,7 @@ export function StepPathBBiometricScan({
       if (continuousScanTimerRef.current) clearInterval(continuousScanTimerRef.current);
       if (frameIntervalRef.current) clearInterval(frameIntervalRef.current);
     };
-  }, [stage, startCamera, captureCurrentFrame, sendFrameToBackend, finalizeCardScan]);
+  }, [stage, startCamera, captureCardCropFrame, sendFrameToBackend, finalizeCardScan]);
 
   // ── Face Continuous Camera Initializer ──
   useEffect(() => {
@@ -1156,9 +1195,16 @@ export function StepPathBBiometricScan({
                 className="w-full h-full object-cover"
               />
 
-              {/* ID Card Alignment Bounding Frame */}
-              <div className="absolute inset-0 flex items-center justify-center p-6 pointer-events-none">
-                <div className="relative w-[85%] max-w-[440px] aspect-[1.58/1] rounded-2xl border-2 border-dashed border-emerald-400/80 bg-emerald-950/15 shadow-[0_0_35px_rgba(16,185,129,0.35)]">
+              {/* ID Card Alignment Cutout Frame (Dims background so only card is inside box) */}
+              <div className="absolute inset-0 flex items-center justify-center p-4 pointer-events-none">
+                <div
+                  ref={cardBoxRef}
+                  className={`relative rounded-2xl border-2 border-dashed border-emerald-400/90 bg-transparent shadow-[0_0_0_9999px_rgba(0,0,0,0.68),0_0_35px_rgba(16,185,129,0.35)] transition-all duration-200 ${
+                    cardOrientation === 'vertical'
+                      ? 'h-[86%] aspect-[1/1.55]'
+                      : 'w-[78%] max-w-[400px] aspect-[1.58/1]'
+                  }`}
+                >
                   {/* Glowing Corner Accents */}
                   <div className="absolute -top-1 -left-1 w-6 h-6 border-t-4 border-l-4 border-emerald-400 rounded-tl-lg" />
                   <div className="absolute -top-1 -right-1 w-6 h-6 border-t-4 border-r-4 border-emerald-400 rounded-tr-lg" />
@@ -1169,15 +1215,34 @@ export function StepPathBBiometricScan({
                   <div className="absolute left-0 right-0 h-[2.5px] bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_15px_rgba(34,211,238,1)] animate-bounce" />
 
                   {/* Watermark Label */}
-                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-4">
-                    <span className="text-[11px] font-mono font-bold text-emerald-300 drop-shadow-md uppercase tracking-wider">
-                      Hold Physical College ID Card in Frame
-                    </span>
-                    <span className="text-[10px] text-slate-300 drop-shadow">
-                      Continuous 20s AI scan is extracting details...
+                  <div className="absolute inset-x-2 bottom-3 flex flex-col items-center justify-end text-center">
+                    <span className="px-2 py-0.5 rounded-md bg-black/75 text-[10px] font-mono font-bold text-emerald-300 uppercase tracking-wider">
+                      Fit Only Card Inside Box
                     </span>
                   </div>
                 </div>
+              </div>
+
+              {/* Card Orientation Toggle */}
+              <div className="absolute top-3 left-3 flex items-center gap-1 p-1 rounded-xl bg-black/80 backdrop-blur-md border border-white/15 text-[10px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setCardOrientation('vertical')}
+                  className={`px-2 py-1 rounded-lg transition-colors ${
+                    cardOrientation === 'vertical' ? 'bg-emerald-500 text-black' : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  Vertical
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCardOrientation('horizontal')}
+                  className={`px-2 py-1 rounded-lg transition-colors ${
+                    cardOrientation === 'horizontal' ? 'bg-emerald-500 text-black' : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  Horizontal
+                </button>
               </div>
 
               {/* 20-Second Countdown Circular HUD */}
@@ -1232,7 +1297,7 @@ export function StepPathBBiometricScan({
                     type="button"
                     disabled={isBackendScanning}
                     onClick={() => {
-                      const frame = captureCurrentFrame();
+                      const frame = captureCardCropFrame();
                       if (frame) {
                         setLastLiveDetection('Scanning high-res card frame with KΛ Neural Vision...');
                         sendFrameToBackend(frame);
