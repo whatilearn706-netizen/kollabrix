@@ -234,7 +234,7 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
       className="min-h-[100dvh] w-full flex flex-col justify-between overflow-x-hidden font-sans"
     >
       {/* Minimal Top Bar */}
-      <header className="w-full max-w-[1120px] mx-auto px-4 sm:px-8 pt-4 sm:pt-5 flex items-center justify-between shrink-0">
+      <header className="w-full max-w-[1220px] mx-auto px-4 sm:px-8 pt-4 sm:pt-5 flex items-center justify-between shrink-0">
         <Link
           href="/ka-ai"
           className={`inline-flex items-center gap-2 text-[14px] font-medium transition-opacity hover:opacity-75 ${
@@ -269,8 +269,8 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
       </header>
 
       {/* Main Content: Mobile puts Showcase Preview on TOP & Login below; Desktop splits cleanly side-by-side */}
-      <main className="flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-8 py-4 lg:py-10 flex flex-col justify-between lg:justify-center">
-        <div className="w-full flex-1 lg:flex-initial grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-14 items-center">
+      <main className="flex-1 w-full max-w-[1220px] mx-auto px-4 sm:px-8 py-4 lg:py-10 flex flex-col justify-between lg:justify-center">
+        <div className="w-full flex-1 lg:flex-initial grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-12 items-center">
           {/* Top on Mobile / Right on Desktop: Live Tellver T1 Preview Frame */}
           <div className="order-1 lg:order-2 lg:col-span-7 w-full self-start lg:self-center">
             {/* Compact minimal mobile label above preview */}
@@ -288,13 +288,13 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
               onMouseLeave={() => setPausedCycle(false)}
               className={`rounded-2xl border overflow-hidden transition-colors ${
                 isLight
-                  ? 'bg-white border-zinc-200 shadow-[0_8px_30px_rgba(0,0,0,0.05)]'
-                  : 'bg-[#161619] border-white/[0.08] shadow-[0_18px_60px_rgba(0,0,0,0.45)]'
+                  ? 'bg-white border-zinc-200 shadow-[0_8px_30px_rgba(0,0,0,0.05)] lg:shadow-[0_18px_55px_rgba(0,0,0,0.07)]'
+                  : 'bg-[#161619] border-white/[0.08] shadow-[0_18px_60px_rgba(0,0,0,0.45)] lg:shadow-[0_26px_85px_rgba(0,0,0,0.58)]'
               }`}
             >
               {/* Frame Title Bar */}
               <div
-                className={`px-3.5 sm:px-4 py-2.5 sm:py-3 border-b flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between ${
+                className={`px-3.5 sm:px-4 lg:px-5 py-2.5 sm:py-3 lg:py-3.5 border-b flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between ${
                   isLight ? 'border-zinc-200/80 bg-zinc-50/70' : 'border-white/[0.06] bg-[#19191C]'
                 }`}
               >
@@ -304,7 +304,7 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
                     <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-current" />
                     <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-current" />
                   </span>
-                  <span className={`text-[11.5px] sm:text-[12px] font-medium ml-1 whitespace-nowrap ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                  <span className={`text-[11.5px] sm:text-[12px] lg:text-[12.5px] font-medium ml-1 whitespace-nowrap ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
                     Tellver T1
                   </span>
                 </div>
@@ -323,7 +323,7 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
                           setPausedCycle(true);
                           setScenarioIdx(idx);
                         }}
-                        className={`px-1.5 sm:px-2.5 py-1.5 sm:py-1 rounded-md text-[10.5px] sm:text-[11.5px] font-medium inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
+                        className={`px-1.5 sm:px-2.5 lg:px-3 py-1.5 sm:py-1 rounded-md text-[10.5px] sm:text-[11.5px] lg:text-[12px] font-medium inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                           active
                             ? isLight
                               ? 'bg-zinc-900 text-white'
@@ -342,12 +342,12 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
               </div>
 
               {/* Conversation Body Preview */}
-              <div className="p-3.5 sm:p-6 space-y-3.5 sm:space-y-5 sm:min-h-[285px] flex flex-col justify-between">
-                <div className="space-y-3 sm:space-y-4">
+              <div className="p-3.5 sm:p-6 lg:p-7 space-y-3.5 sm:space-y-5 lg:min-h-[365px] flex flex-col justify-between">
+                <div className="space-y-3 sm:space-y-4 lg:space-y-5">
                   {/* User Bubble */}
                   <div className="flex justify-end">
                     <div
-                      className={`max-w-[88%] sm:max-w-[85%] rounded-2xl border px-3 sm:px-3.5 py-2 sm:py-2.5 text-[12.5px] sm:text-[13.5px] leading-relaxed space-y-1.5 ${
+                      className={`max-w-[88%] sm:max-w-[85%] rounded-2xl border px-3 sm:px-3.5 lg:px-4 py-2 sm:py-2.5 lg:py-3 text-[12.5px] sm:text-[13.5px] lg:text-[14.5px] leading-relaxed space-y-1.5 ${
                         isLight
                           ? 'bg-[#F1F1EF] border-zinc-200/80 text-zinc-900'
                           : 'bg-[#222226] border-white/[0.08] text-zinc-100'
@@ -370,22 +370,22 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
                   {/* Tellver Reply */}
                   <div className="flex items-start gap-2.5 sm:gap-3">
                     <div
-                      className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 mt-0.5 ${
+                      className={`w-6 h-6 lg:w-7 lg:h-7 rounded-full border flex items-center justify-center shrink-0 mt-0.5 ${
                         isLight ? 'bg-zinc-900 border-zinc-900' : 'bg-[#19191C] border-white/15'
                       }`}
                     >
                       <KaiBrandEmblem size="sm" isLight={false} className="w-3.5 h-3.5" />
                     </div>
                     <div className="flex-1 space-y-2 sm:space-y-2.5 min-w-0">
-                      <p className={`text-[12.5px] sm:text-[13.5px] leading-relaxed font-medium ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>
+                      <p className={`text-[12.5px] sm:text-[13.5px] lg:text-[14.5px] leading-relaxed font-medium ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>
                         {scenario.replyLead}
                       </p>
 
-                      <div className="space-y-1.5">
+                      <div className="space-y-1.5 lg:space-y-2">
                         {scenario.highlights.map((item, i) => (
                           <div
                             key={i}
-                            className={`rounded-xl border px-2.5 sm:px-3 py-1.5 sm:py-2 text-[12px] sm:text-[12.5px] flex items-center gap-2 sm:gap-2.5 ${
+                            className={`rounded-xl border px-2.5 sm:px-3 lg:px-3.5 py-1.5 sm:py-2 lg:py-2.5 text-[12px] sm:text-[12.5px] lg:text-[13.5px] flex items-center gap-2 sm:gap-2.5 ${
                               i === 0 && scenario.id === 'life'
                                 ? isLight
                                   ? 'bg-zinc-50 border-blue-500/40 text-zinc-900'
@@ -418,7 +418,7 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
                       {scenario.footerChip && (
                         <div className="hidden sm:block pt-0.5">
                           <span
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] lg:text-[11.5px] font-medium border ${
                               isLight
                                 ? 'bg-zinc-50 border-zinc-200 text-zinc-600'
                                 : 'bg-white/[0.03] border-white/10 text-zinc-400'
@@ -435,13 +435,13 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
 
                 {/* Quiet Mock Composer Bar (hidden on small mobile to preserve breathing room) */}
                 <div
-                  className={`hidden sm:flex rounded-xl border px-3.5 py-2 items-center justify-between ${
+                  className={`hidden sm:flex rounded-xl border px-3.5 lg:px-4 py-2 lg:py-2.5 items-center justify-between ${
                     isLight ? 'bg-zinc-50 border-zinc-200 text-zinc-400' : 'bg-[#111113] border-white/[0.08] text-zinc-500'
                   }`}
                 >
-                  <span className="text-[12.5px]">Ask anything in English, Hindi, or Hinglish...</span>
+                  <span className="text-[12.5px] lg:text-[13px]">Ask anything in English, Hindi, or Hinglish...</span>
                   <span
-                    className={`w-6 h-6 rounded-full flex items-center justify-center ${
+                    className={`w-6 h-6 lg:w-7 lg:h-7 rounded-full flex items-center justify-center ${
                       isLight ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-950'
                     }`}
                   >
@@ -453,7 +453,7 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
           </div>
 
           {/* Bottom on Mobile / Left on Desktop: Small Minimal Title + Clean Auth Buttons */}
-          <div className="order-2 lg:order-1 lg:col-span-5 space-y-4 sm:space-y-5 max-w-[420px] mx-auto lg:mx-0 w-full mt-auto lg:mt-0 pt-2 lg:pt-0 pb-[max(12px,env(safe-area-inset-bottom))] lg:pb-0">
+          <div className="order-2 lg:order-1 lg:col-span-5 space-y-4 sm:space-y-5 max-w-[400px] mx-auto lg:mx-0 w-full mt-auto lg:mt-0 pt-2 lg:pt-0 pb-[max(12px,env(safe-area-inset-bottom))] lg:pb-0">
             <div className="hidden lg:block space-y-2">
               <div className="inline-flex items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
@@ -631,7 +631,7 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
       </main>
 
       {/* Quiet Footer (Desktop only so mobile stays crisp & uncluttered above Safari bar) */}
-      <footer className="hidden lg:flex w-full max-w-[1120px] mx-auto px-8 pb-5 items-center justify-between text-[11.5px] text-zinc-500">
+      <footer className="hidden lg:flex w-full max-w-[1220px] mx-auto px-8 pb-5 items-center justify-between text-[11.5px] text-zinc-500">
         <span>Tellver · Built for India</span>
         <span>Kollabrix</span>
       </footer>

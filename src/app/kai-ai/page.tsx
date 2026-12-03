@@ -18,6 +18,7 @@ import {
   Globe,
   Image as ImageIcon,
   Loader2,
+  MessageCircle,
   Mic,
   Moon,
   MoreHorizontal,
@@ -1668,7 +1669,7 @@ export default function KaiAiPage() {
           }
           className="backdrop-blur-md shrink-0"
         >
-          <div className="h-[52px] px-3.5 sm:px-6 flex items-center justify-between gap-2">
+          <div className="relative h-[54px] px-3.5 sm:px-6 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -1683,8 +1684,26 @@ export default function KaiAiPage() {
                 <PanelLeft className="w-[18px] h-[18px]" />
               </button>
 
-              {/* Single Clean Mode Selector (`Tellver T1 · Ask ▾`) */}
-              <div className="relative" ref={modeMenuRef}>
+              {/* Desktop Quiet Brand Label (no dropdown clutter on laptop; modes live in top-center dock) */}
+              <div
+                className={`hidden md:inline-flex h-8 px-2 rounded-lg text-[14px] font-medium items-center gap-2 ${
+                  isLight ? 'text-zinc-900' : 'text-zinc-100'
+                }`}
+              >
+                {!sidebarOpen && (
+                  <span
+                    className={`w-5 h-5 rounded-md inline-flex items-center justify-center ${
+                      isLight ? 'bg-zinc-900' : 'bg-[#19191C] border border-white/10'
+                    }`}
+                  >
+                    <KaiBrandEmblem size="sm" isLight={false} className="w-3 h-3" />
+                  </span>
+                )}
+                <span>Tellver T1</span>
+              </div>
+
+              {/* Mobile Only Clean Mode Dropdown (`Tellver T1 · Ask ▾`) */}
+              <div className="relative md:hidden" ref={modeMenuRef}>
                 <button
                   type="button"
                   onClick={() => setModeMenuOpen((v) => !v)}
@@ -1692,15 +1711,6 @@ export default function KaiAiPage() {
                     isLight ? 'text-zinc-900 hover:bg-zinc-200/60' : 'text-zinc-100 hover:bg-white/[0.06]'
                   }`}
                 >
-                  {!sidebarOpen && (
-                    <span
-                      className={`w-5 h-5 rounded-md hidden sm:inline-flex items-center justify-center mr-0.5 ${
-                        isLight ? 'bg-zinc-900' : 'bg-[#19191C] border border-white/10'
-                      }`}
-                    >
-                      <KaiBrandEmblem size="sm" isLight={false} className="w-3 h-3" />
-                    </span>
-                  )}
                   <span>Tellver T1</span>
                   <span className="opacity-35">·</span>
                   <span className={isLight ? 'text-zinc-600' : 'text-zinc-400'}>
@@ -1756,6 +1766,62 @@ export default function KaiAiPage() {
                 )}
               </div>
             </div>
+
+            {/* Laptop / Desktop Only Minimal Precision Top-Center Dock */}
+            <nav
+              aria-label="Tellver modes dock"
+              className={`hidden md:flex md:absolute md:left-1/2 md:-translate-x-1/2 items-center gap-0.5 p-1 rounded-full border backdrop-blur-xl transition-all ${
+                isLight
+                  ? 'bg-white/95 border-zinc-200/90 shadow-[0_4px_20px_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.9)]'
+                  : 'bg-[#161619]/95 border-white/[0.08] shadow-[0_8px_28px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.06)]'
+              }`}
+            >
+              {MODE_OPTIONS.map((m) => {
+                const active = mode === m.id;
+                const Icon =
+                  m.id === 'study'
+                    ? BookOpen
+                    : m.id === 'photo'
+                      ? Camera
+                      : m.id === 'write'
+                        ? FileEdit
+                        : MessageCircle;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    title={m.desc}
+                    onClick={() => {
+                      setMode(m.id);
+                      setImageMode(false);
+                      setErrorMsg('');
+                    }}
+                    className={`px-3.5 py-1.5 rounded-full text-[12.5px] font-medium inline-flex items-center gap-1.5 transition-all duration-200 cursor-pointer whitespace-nowrap ${
+                      active
+                        ? isLight
+                          ? 'bg-zinc-900 text-white shadow-xs'
+                          : 'bg-[#26262B] text-white border border-white/[0.10] shadow-[0_2px_8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)]'
+                        : isLight
+                          ? 'text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100/80 border border-transparent'
+                          : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] border border-transparent'
+                    }`}
+                  >
+                    <Icon
+                      className={`w-3.5 h-3.5 shrink-0 transition-opacity ${
+                        active ? 'opacity-100' : 'opacity-65'
+                      }`}
+                    />
+                    <span>{m.shortLabel}</span>
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.9)]"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
 
             <div className="flex items-center gap-1.5">
               <button
