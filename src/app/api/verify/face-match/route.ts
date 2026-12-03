@@ -8,13 +8,22 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 function getGeminiApiKeys(): string[] {
-  const envRaw = [
-    process.env.GEMINI_API_KEYS,
-    process.env.GEMINI_API_KEY,
-    process.env.GOOGLE_API_KEY,
+  const dedicated = [
+    process.env.CARD_SCAN_GEMINI_API_KEYS,
+    process.env.CARD_SCAN_GEMINI_API_KEY,
   ]
     .filter(Boolean)
     .join(',');
+
+  const envRaw =
+    dedicated ||
+    [
+      process.env.GEMINI_API_KEYS,
+      process.env.GEMINI_API_KEY,
+      process.env.GOOGLE_API_KEY,
+    ]
+      .filter(Boolean)
+      .join(',');
 
   return Array.from(
     new Set(
