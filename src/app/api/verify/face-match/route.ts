@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import {
-  RekognitionClient,
-  CompareFacesCommand,
-  DetectFacesCommand,
-} from '@aws-sdk/client-rekognition';
 import { resolveVerifiedSupabaseUser, signBiometricAttestation } from '@/lib/security/serverAuth';
 import { checkIpRateLimit } from '@/lib/security/ipRateLimit';
+import { compareLocalFaces, detectLocalFaces } from '@/lib/security/localBiometric';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -136,19 +132,6 @@ Return ONLY a valid JSON object matching this schema:
   return null;
 }
 
-function getRekognitionClient(): RekognitionClient | null {
-  const accessKeyId = (process.env.AWS_ACCESS_KEY_ID || '').trim();
-  const secretAccessKey = (process.env.AWS_SECRET_ACCESS_KEY || '').trim();
-  const region = (process.env.AWS_REGION || 'ap-southeast-2').trim();
-
-  if (!accessKeyId || !secretAccessKey) return null;
-
-  return new RekognitionClient({
-    region,
-    credentials: { accessKeyId, secretAccessKey },
-  });
-}
-
 export async function POST(request: NextRequest) {
   try {
     const { user } = await resolveVerifiedSupabaseUser(request);
@@ -205,14 +188,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const client = getRekognitionClient();
-    
-    // If AWS client is offline or unconfigured, use Gemini Multimodal Biometric Engine
-    if (!client) {
+    // ── 1. Live Camera Human Face Detection (Local OpenCV YuNet) ──
+    const liveFaceDetails = await detectLocalFaces(cleanLive);
+
+    // If local biometric service is offline, fall back cleanly to Gemini Multimodal Biometric Engine
+    if (liveFaceDetails === null) {
       const geminiResult = await verifyBiometricWithGemini(cleanLive, cleanRef);
       if (geminiResult) {
         return NextResponse.json({
           ...geminiResult,
+          ...(geminiResult.isMatched
+            ? { biometricToken: signBiometricAttestation(user.id, Number(geminiResult.matchScore) || 90) }
+            : {}),
           engine: 'Gemini-Multimodal-Biometric',
           verifiedAt: new Date().toISOString(),
         });
@@ -229,26 +216,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const liveBuffer = Buffer.from(cleanLive, 'base64');
-    const refBuffer = cleanRef ? Buffer.from(cleanRef, 'base64') : null;
-    const fullCardBuffer = cleanFullCard ? Buffer.from(cleanFullCard, 'base64') : null;
-
-    // ── 1. Live Camera Human Face Detection ──
-    let liveFaceDetails: any[] = [];
-    try {
-      const liveDetect = await client.send(
-        new DetectFacesCommand({
-          Image: { Bytes: liveBuffer },
-          Attributes: ['DEFAULT'],
-        })
-      );
-      liveFaceDetails = liveDetect.FaceDetails || [];
-    } catch (liveErr: any) {
-      console.warn('Live face detection note:', liveErr?.name, liveErr?.message);
-    }
-
     if (liveFaceDetails.length === 0) {
-      // Double check with Gemini before giving up
       const geminiResult = await verifyBiometricWithGemini(cleanLive, cleanRef);
       if (geminiResult && geminiResult.isMatched) {
         return NextResponse.json({
@@ -264,145 +232,115 @@ export async function POST(request: NextRequest) {
         hasFace: false,
         isMatched: false,
         matchScore: 0,
-        engine: 'AWS-Rekognition-Biometric',
+        engine: 'Kollabrix-SFace-Biometric',
         reason: 'No clear human face detected in camera viewport. Please look directly into the circle.',
         verifiedAt: new Date().toISOString(),
       });
     }
 
     // ── 2. Strictly Isolate Card Portrait (Zero Tolerance for Background Live Face Contamination) ──
-    let sourceBufferToCompare: Buffer | null = null;
+    let sourceToCompare: string | null = null;
     let isolatedCropUsed = false;
 
-    if (refBuffer && refBuffer !== fullCardBuffer) {
-      try {
-        const cropDetect = await client.send(
-          new DetectFacesCommand({
-            Image: { Bytes: refBuffer },
-            Attributes: ['DEFAULT'],
-          })
-        );
-        const cropFaces = cropDetect.FaceDetails || [];
-        // Card portrait crop MUST isolate 1 portrait face cleanly (never multiple faces)
-        if (cropFaces.length === 1) {
-          sourceBufferToCompare = refBuffer;
-          isolatedCropUsed = true;
-        }
-      } catch (cropErr: any) {
-        console.warn('Crop face detection note:', cropErr?.name, cropErr?.message);
+    if (cleanRef && cleanRef !== cleanFullCard) {
+      const cropFaces = await detectLocalFaces(cleanRef);
+      if (cropFaces && cropFaces.length === 1) {
+        sourceToCompare = cleanRef;
+        isolatedCropUsed = true;
       }
     }
 
-    // Only inspect fullCardBuffer if it contains strictly ONE small card portrait (Width < 0.25) and NO background user head
-    if (!sourceBufferToCompare && fullCardBuffer) {
-      try {
-        const cardDetect = await client.send(
-          new DetectFacesCommand({
-            Image: { Bytes: fullCardBuffer },
-            Attributes: ['DEFAULT'],
-          })
-        );
-        const cardFaces = cardDetect.FaceDetails || [];
-        if (cardFaces.length === 1 && (cardFaces[0]?.BoundingBox?.Width || 1) < 0.25) {
-          sourceBufferToCompare = fullCardBuffer;
-        }
-      } catch (cardErr: any) {
-        console.warn('Card detect note:', cardErr?.name, cardErr?.message);
+    // Only inspect fullCard if it contains strictly ONE small card portrait (Width < 0.25) and NO background user head
+    if (!sourceToCompare && cleanFullCard) {
+      const cardFaces = await detectLocalFaces(cleanFullCard);
+      if (cardFaces && cardFaces.length === 1 && (cardFaces[0]?.BoundingBox?.Width || 1) < 0.25) {
+        sourceToCompare = cleanFullCard;
       }
     }
 
-    if (!sourceBufferToCompare) {
+    if (!sourceToCompare) {
       return NextResponse.json({
         success: true,
         hasFace: true,
         isMatched: false,
         matchScore: 0,
-        engine: 'AWS-Rekognition-Biometric',
+        engine: 'Kollabrix-SFace-Biometric',
         reason: 'Could not cleanly isolate the student photo from the ID card without background interference. Please rescan your ID card closer inside the box.',
         verifiedAt: new Date().toISOString(),
       });
     }
 
-    // ── 3. Forensic 1:1 Vector Landmark Comparison (Fail-Closed Against Friend/Proxy IDs) ──
-    try {
-      const [compareRes, geminiConsensus] = await Promise.all([
-        client.send(
-          new CompareFacesCommand({
-            SourceImage: { Bytes: sourceBufferToCompare },
-            TargetImage: { Bytes: liveBuffer },
-            SimilarityThreshold: 50,
-          })
-        ),
-        // Run fast Gemini check in parallel ONLY on the isolated reference portrait
-        isolatedCropUsed ? verifyBiometricWithGemini(cleanLive, cleanRef).catch(() => null) : Promise.resolve(null),
-      ]);
+    // ── 3. Forensic 1:1 Vector Landmark Comparison (OpenCV SFace + Gemini Consensus) ──
+    const [compareRes, geminiConsensus] = await Promise.all([
+      compareLocalFaces(sourceToCompare, cleanLive),
+      isolatedCropUsed ? verifyBiometricWithGemini(cleanLive, cleanRef).catch(() => null) : Promise.resolve(null),
+    ]);
 
-      const matches = compareRes.FaceMatches || [];
-      const topSimilarity = matches[0]?.Similarity || 0;
-      const awsScore = Math.round(topSimilarity * 10) / 10;
-
-      // Hard Fail-Closed Rejection: Anything below 82% in AWS Rekognition is NEVER approved (friend/impersonator protection)
-      if (matches.length === 0 || topSimilarity < 82) {
-        return NextResponse.json({
-          success: true,
-          hasFace: true,
-          isMatched: false,
-          matchScore: awsScore,
-          engine: 'AWS-Rekognition-Biometric',
-          reason: `Biometric Mismatch (${awsScore}% similarity): Live face does not match the student photo on this ID card. You cannot verify using a friend's or another student's ID card.`,
-          verifiedAt: new Date().toISOString(),
-        });
-      }
-
-      // High-Confidence Match (>= 92%) on isolated portrait
-      if (topSimilarity >= 92) {
-        return NextResponse.json({
-          success: true,
-          hasFace: true,
-          isMatched: true,
-          matchScore: awsScore,
-          biometricToken: signBiometricAttestation(user.id, awsScore),
-          engine: 'AWS-Rekognition-Biometric',
-          reason: `Biometric face signature verified against ID card portrait (${awsScore}% similarity).`,
-          verifiedAt: new Date().toISOString(),
-        });
-      }
-
-      // Gray Zone (82% - 91.9%): Require explicit Gemini Vision consensus (never approve borderline alone)
-      if (geminiConsensus && geminiConsensus.isMatched && geminiConsensus.matchScore >= 80) {
-        return NextResponse.json({
-          success: true,
-          hasFace: true,
-          isMatched: true,
-          matchScore: awsScore,
-          biometricToken: signBiometricAttestation(user.id, awsScore),
-          engine: 'AWS-Gemini-Dual-Biometric-Consensus',
-          reason: `Dual biometric consensus verified (${awsScore}% similarity).`,
-          verifiedAt: new Date().toISOString(),
-        });
-      }
-
-      return NextResponse.json({
-        success: true,
-        hasFace: true,
-        isMatched: false,
-        matchScore: awsScore,
-        engine: 'AWS-Rekognition-Biometric',
-        reason: geminiConsensus?.reason || `Biometric confidence too low (${awsScore}%) or inconsistent with ID card portrait. Hold your own ID card clearly and look straight into the camera.`,
-        verifiedAt: new Date().toISOString(),
-      });
-    } catch (compErr: any) {
-      console.warn('CompareFaces execution note:', compErr?.name, compErr?.message);
+    if (!compareRes) {
       return NextResponse.json({
         success: true,
         hasFace: true,
         isMatched: false,
         matchScore: 0,
-        engine: 'AWS-Rekognition-Biometric',
+        engine: 'Kollabrix-SFace-Biometric',
         reason: 'Biometric comparison failed to verify identity. Please ensure good lighting and hold your own physical ID card flat.',
         verifiedAt: new Date().toISOString(),
       });
     }
+
+    const topSimilarity = compareRes.similarity || 0;
+    const sfaceScore = Math.round(topSimilarity * 10) / 10;
+
+    // Hard Fail-Closed Rejection: Anything below 82% is NEVER approved (friend/impersonator protection)
+    if (!compareRes.matched || topSimilarity < 82) {
+      return NextResponse.json({
+        success: true,
+        hasFace: true,
+        isMatched: false,
+        matchScore: sfaceScore,
+        engine: 'Kollabrix-SFace-Biometric',
+        reason: `Biometric Mismatch (${sfaceScore}% similarity): Live face does not match the student photo on this ID card. You cannot verify using a friend's or another student's ID card.`,
+        verifiedAt: new Date().toISOString(),
+      });
+    }
+
+    // High-Confidence Match (>= 92%) on isolated portrait
+    if (topSimilarity >= 92) {
+      return NextResponse.json({
+        success: true,
+        hasFace: true,
+        isMatched: true,
+        matchScore: sfaceScore,
+        biometricToken: signBiometricAttestation(user.id, sfaceScore),
+        engine: 'Kollabrix-SFace-Biometric',
+        reason: `Biometric face signature verified against ID card portrait (${sfaceScore}% similarity).`,
+        verifiedAt: new Date().toISOString(),
+      });
+    }
+
+    // Gray Zone (82% - 91.9%): Require explicit Gemini Vision consensus (never approve borderline alone)
+    if (geminiConsensus && geminiConsensus.isMatched && geminiConsensus.matchScore >= 80) {
+      return NextResponse.json({
+        success: true,
+        hasFace: true,
+        isMatched: true,
+        matchScore: sfaceScore,
+        biometricToken: signBiometricAttestation(user.id, sfaceScore),
+        engine: 'SFace-Gemini-Dual-Biometric-Consensus',
+        reason: `Dual biometric consensus verified (${sfaceScore}% similarity).`,
+        verifiedAt: new Date().toISOString(),
+      });
+    }
+
+    return NextResponse.json({
+      success: true,
+      hasFace: true,
+      isMatched: false,
+      matchScore: sfaceScore,
+      engine: 'Kollabrix-SFace-Biometric',
+      reason: geminiConsensus?.reason || `Biometric confidence too low (${sfaceScore}%) or inconsistent with ID card portrait. Hold your own ID card clearly and look straight into the camera.`,
+      verifiedAt: new Date().toISOString(),
+    });
   } catch (err: any) {
     console.error('Face match API error:', err);
     return NextResponse.json(

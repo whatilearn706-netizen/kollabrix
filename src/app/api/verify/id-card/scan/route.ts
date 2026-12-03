@@ -1,12 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import {
-  RekognitionClient,
-  DetectTextCommand,
-  DetectFacesCommand,
-} from '@aws-sdk/client-rekognition';
 import { getStrictServiceClient, resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 import { checkIpRateLimit } from '@/lib/security/ipRateLimit';
 import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
+import { detectLocalFaces } from '@/lib/security/localBiometric';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -643,81 +639,33 @@ function parseCollegiateData(rawText: string, _userDisplayName?: string, existin
   };
 }
 
-async function extractWithAwsRekognition(
-  base64Data: string,
-  userDisplayName?: string,
-  existingCollege?: string
-) {
-  const accessKeyId = (process.env.AWS_ACCESS_KEY_ID || '').trim();
-  const secretAccessKey = (process.env.AWS_SECRET_ACCESS_KEY || '').trim();
-  const region = (process.env.AWS_REGION || 'ap-southeast-2').trim();
+async function extractLocalPortraitBox(base64Data: string) {
+  const faces = await detectLocalFaces(base64Data);
+  if (!faces || faces.length === 0) return null;
 
-  if (!accessKeyId || !secretAccessKey) return null;
-
-  const cleanBase64 = base64Data.includes('base64,') ? base64Data.split('base64,')[1] : base64Data;
-  const imgBytes = Buffer.from(cleanBase64, 'base64');
-  const client = new RekognitionClient({
-    region,
-    credentials: { accessKeyId, secretAccessKey },
+  // When multiple faces are present (user behind card + portrait on card), select the smaller ID card photo
+  const sortedFaces = [...faces].sort((a, b) => {
+    const areaA = (a.BoundingBox?.Width || 1) * (a.BoundingBox?.Height || 1);
+    const areaB = (b.BoundingBox?.Width || 1) * (b.BoundingBox?.Height || 1);
+    return areaA - areaB;
   });
-
-  const [textSettled, facesSettled] = await Promise.allSettled([
-    client.send(new DetectTextCommand({ Image: { Bytes: imgBytes } })),
-    client.send(new DetectFacesCommand({ Image: { Bytes: imgBytes }, Attributes: ['DEFAULT'] })),
-  ]);
-
-  if (textSettled.status !== 'fulfilled') {
-    console.warn('AWS Rekognition DetectText note:', textSettled.reason?.message || textSettled.reason);
-    return null;
+  const cardFace = sortedFaces.find((f) => (f.BoundingBox?.Width || 0) < 0.35) || sortedFaces[0];
+  const bb = cardFace?.BoundingBox;
+  if (
+    bb &&
+    typeof bb.Top === 'number' &&
+    typeof bb.Left === 'number' &&
+    typeof bb.Height === 'number' &&
+    typeof bb.Width === 'number'
+  ) {
+    return {
+      ymin: Math.max(0, bb.Top - bb.Height * 0.12),
+      xmin: Math.max(0, bb.Left - bb.Width * 0.1),
+      ymax: Math.min(1, bb.Top + bb.Height * 1.12),
+      xmax: Math.min(1, bb.Left + bb.Width * 1.1),
+    };
   }
-
-  const allDetections = textSettled.value.TextDetections || [];
-  let lineDetections = allDetections
-    .filter((t) => t.Type === 'LINE' && (t.Confidence || 0) >= 55 && t.DetectedText)
-    .map((t) => t.DetectedText!.trim());
-
-  if (lineDetections.length < 2) {
-    lineDetections = allDetections
-      .filter((t) => (t.Confidence || 0) >= 55 && t.DetectedText)
-      .map((t) => t.DetectedText!.trim());
-  }
-
-  const recognizedText = lineDetections.join('\n');
-  console.info('AWS Rekognition OCR lines:', lineDetections);
-  const parsed = parseCollegiateData(recognizedText, userDisplayName, existingCollege);
-
-  let portraitBox: { ymin: number; xmin: number; ymax: number; xmax: number } | null = null;
-  if (facesSettled.status === 'fulfilled') {
-    const faces = facesSettled.value.FaceDetails || [];
-    // When multiple faces are present (user behind card + portrait on card), select the smaller ID card photo
-    const sortedFaces = [...faces].sort((a, b) => {
-      const areaA = (a.BoundingBox?.Width || 1) * (a.BoundingBox?.Height || 1);
-      const areaB = (b.BoundingBox?.Width || 1) * (b.BoundingBox?.Height || 1);
-      return areaA - areaB;
-    });
-    const cardFace = sortedFaces.find((f) => (f.BoundingBox?.Width || 0) < 0.35) || sortedFaces[0];
-    const bb = cardFace?.BoundingBox;
-    if (
-      bb &&
-      typeof bb.Top === 'number' &&
-      typeof bb.Left === 'number' &&
-      typeof bb.Height === 'number' &&
-      typeof bb.Width === 'number'
-    ) {
-      portraitBox = {
-        ymin: Math.max(0, bb.Top - bb.Height * 0.12),
-        xmin: Math.max(0, bb.Left - bb.Width * 0.1),
-        ymax: Math.min(1, bb.Top + bb.Height * 1.12),
-        xmax: Math.min(1, bb.Left + bb.Width * 1.1),
-      };
-    }
-  }
-
-  return {
-    ...parsed,
-    portraitBox: portraitBox || parsed.portraitBox,
-    source: 'aws-rekognition-ocr',
-  };
+  return null;
 }
 
 export async function POST(request: NextRequest) {
@@ -745,11 +693,8 @@ export async function POST(request: NextRequest) {
 
     let extractedData: any = null;
 
-    // 1. Primary + Zero-Quota AWS OCR in Parallel: Fast Gemini attempt (1 key) + AWS Rekognition (<500ms)
-    const awsPromise = extractWithAwsRekognition(cardImage, displayName, existingCollege).catch((awsErr: any) => {
-      console.warn('AWS Rekognition OCR note:', awsErr?.message);
-      return null;
-    });
+    // 1. Local YuNet Portrait Isolation + Gemini Flash OCR in Parallel
+    const localFacePromise = extractLocalPortraitBox(cardImage).catch(() => null);
 
     const geminiPromise = (async () => {
       if (geminiKeys.length === 0) return null;
@@ -764,27 +709,32 @@ export async function POST(request: NextRequest) {
       }
     })();
 
-    const [geminiRes, awsRes] = await Promise.all([geminiPromise, awsPromise]);
+    const [geminiRes, localPortraitBox] = await Promise.all([geminiPromise, localFacePromise]);
 
     if (geminiRes && geminiRes.isCardDetected && geminiRes.studentName) {
       extractedData = {
         ...geminiRes,
-        portraitBox: geminiRes.portraitBox || awsRes?.portraitBox || null,
-        studentRollNo: geminiRes.studentRollNo || awsRes?.studentRollNo || '',
+        portraitBox: geminiRes.portraitBox || localPortraitBox || null,
+        studentRollNo: geminiRes.studentRollNo || '',
       };
-    } else if (awsRes && awsRes.isCardDetected && awsRes.studentName) {
-      extractedData = awsRes;
-    } else {
-      extractedData = geminiRes || awsRes;
+    } else if (geminiRes) {
+      extractedData = {
+        ...geminiRes,
+        portraitBox: geminiRes.portraitBox || localPortraitBox || null,
+      };
     }
 
-    // 2. Secondary: Ultra-fast Groq Qwen Vision Multi-Engine Fallback (only if both above missed)
+    // 2. Secondary: Ultra-fast Groq Qwen Vision Multi-Engine Fallback (only if Gemini missed)
     if (!extractedData) {
       for (let attempt = 0; attempt < groqKeys.length; attempt++) {
         const currentGroqKey = groqKeys[(groqPoolIndex + attempt) % groqKeys.length];
         try {
           extractedData = await extractWithGroqVision(cardImage, currentGroqKey, displayName, existingCollege);
           if (extractedData) {
+            extractedData = {
+              ...extractedData,
+              portraitBox: extractedData.portraitBox || localPortraitBox || null,
+            };
             groqPoolIndex = (groqPoolIndex + attempt + 1) % groqKeys.length;
             break;
           }
