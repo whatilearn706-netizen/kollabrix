@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useState, useEffect, useCallback } from 'react';
+import { supabase } from '@/lib/supabase/client';
 import {
   Camera,
   ShieldCheck,
@@ -605,9 +606,14 @@ export function StepPathBBiometricScan({
       isBackendScanningRef.current = true;
       try {
         setIsBackendScanning(true);
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData?.session?.access_token;
         const res = await fetch('/api/verify/id-card/scan', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
           signal: AbortSignal.timeout(16000),
           body: JSON.stringify({
             cardImage: frameBase64,
@@ -930,9 +936,14 @@ export function StepPathBBiometricScan({
           setFaceSnapshot(liveFace);
 
           try {
+            const { data: sessionData } = await supabase.auth.getSession();
+            const accessToken = sessionData?.session?.access_token;
             const matchRes = await fetch('/api/verify/face-match', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+              },
               signal: AbortSignal.timeout(20000),
               body: JSON.stringify({
                 liveFaceImage: liveFace,

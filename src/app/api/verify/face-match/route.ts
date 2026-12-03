@@ -232,7 +232,7 @@ export async function POST(request: NextRequest) {
         hasFace: false,
         isMatched: false,
         matchScore: 0,
-        engine: 'Kollabrix-SFace-Biometric',
+        engine: 'Kollabrix-InsightFace-Biometric',
         reason: 'No clear human face detected in camera viewport. Please look directly into the circle.',
         verifiedAt: new Date().toISOString(),
       });
@@ -264,7 +264,7 @@ export async function POST(request: NextRequest) {
         hasFace: true,
         isMatched: false,
         matchScore: 0,
-        engine: 'Kollabrix-SFace-Biometric',
+        engine: 'Kollabrix-InsightFace-Biometric',
         reason: 'Could not cleanly isolate the student photo from the ID card without background interference. Please rescan your ID card closer inside the box.',
         verifiedAt: new Date().toISOString(),
       });
@@ -282,7 +282,7 @@ export async function POST(request: NextRequest) {
         hasFace: true,
         isMatched: false,
         matchScore: 0,
-        engine: 'Kollabrix-SFace-Biometric',
+        engine: 'Kollabrix-InsightFace-Biometric',
         reason: 'Biometric comparison failed to verify identity. Please ensure good lighting and hold your own physical ID card flat.',
         verifiedAt: new Date().toISOString(),
       });
@@ -298,7 +298,7 @@ export async function POST(request: NextRequest) {
         hasFace: true,
         isMatched: false,
         matchScore: sfaceScore,
-        engine: 'Kollabrix-SFace-Biometric',
+        engine: 'Kollabrix-InsightFace-Biometric',
         reason: `Biometric Mismatch (${sfaceScore}% similarity): Live face does not match the student photo on this ID card. You cannot verify using a friend's or another student's ID card.`,
         verifiedAt: new Date().toISOString(),
       });
@@ -312,7 +312,7 @@ export async function POST(request: NextRequest) {
         isMatched: true,
         matchScore: sfaceScore,
         biometricToken: signBiometricAttestation(user.id, sfaceScore),
-        engine: 'Kollabrix-SFace-Biometric',
+        engine: 'Kollabrix-InsightFace-Biometric',
         reason: `Biometric face signature verified against ID card portrait (${sfaceScore}% similarity).`,
         verifiedAt: new Date().toISOString(),
       });
@@ -326,7 +326,7 @@ export async function POST(request: NextRequest) {
         isMatched: true,
         matchScore: sfaceScore,
         biometricToken: signBiometricAttestation(user.id, sfaceScore),
-        engine: 'SFace-Gemini-Dual-Biometric-Consensus',
+        engine: 'InsightFace-Gemini-Dual-Biometric-Consensus',
         reason: `Dual biometric consensus verified (${sfaceScore}% similarity).`,
         verifiedAt: new Date().toISOString(),
       });

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getStrictServiceClient, resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 import { checkIpRateLimit } from '@/lib/security/ipRateLimit';
 import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
-import { detectLocalFaces, ocrLocalCard } from '@/lib/security/localBiometric';
+import { detectLocalFaces } from '@/lib/security/localBiometric';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -714,14 +714,8 @@ export async function POST(request: NextRequest) {
 
     let extractedData: any = null;
 
-    // 1. Local YuNet Portrait Isolation + Local RapidOCR + Gemini Flash OCR in Parallel
+    // 1. Local InsightFace Portrait Isolation + Gemini 3.5 Flash Lite Vision in Parallel
     const localFacePromise = extractLocalPortraitBox(cardImage).catch(() => null);
-    const localOcrPromise = ocrLocalCard(cardImage)
-      .then((ocr) => {
-        if (!ocr?.text) return null;
-        return parseCollegiateData(ocr.text, displayName, existingCollege);
-      })
-      .catch(() => null);
 
     const geminiPromise = (async () => {
       if (geminiKeys.length === 0) return null;
@@ -736,9 +730,8 @@ export async function POST(request: NextRequest) {
       }
     })();
 
-    const [geminiRes, localOcrRes, localPortraitBox] = await Promise.all([
+    const [geminiRes, localPortraitBox] = await Promise.all([
       geminiPromise,
-      localOcrPromise,
       localFacePromise,
     ]);
 
@@ -760,28 +753,21 @@ export async function POST(request: NextRequest) {
     if (geminiRes && isCompleteExtraction(geminiRes)) {
       extractedData = {
         ...geminiRes,
-        portraitBox: geminiRes.portraitBox || localPortraitBox || null,
+        portraitBox: localPortraitBox || geminiRes.portraitBox || null,
         studentRollNo: geminiRes.studentRollNo.trim(),
       };
-    } else if (localOcrRes && isCompleteExtraction(localOcrRes)) {
+    } else if (geminiRes) {
       extractedData = {
-        ...localOcrRes,
-        portraitBox: localPortraitBox || null,
-        source: 'local-rapidocr-yunet',
-      };
-    } else if (geminiRes || localOcrRes) {
-      const partial = geminiRes || localOcrRes;
-      extractedData = {
-        ...partial,
+        ...geminiRes,
         isCardDetected: false,
         reason:
-          partial?.reason ||
+          geminiRes?.reason ||
           'ID card spotted — hold steady and clear so your printed Name, University, and Roll Number can all be read.',
-        portraitBox: partial?.portraitBox || localPortraitBox || null,
+        portraitBox: localPortraitBox || geminiRes?.portraitBox || null,
       };
     }
 
-    // 2. Secondary: Ultra-fast Groq Qwen Vision Multi-Engine Fallback (only if neither Gemini nor Local OCR got a complete card)
+    // 2. Secondary: Groq Vision Multi-Engine Fallback (only if Gemini missed)
     if (!isCompleteExtraction(extractedData)) {
       for (let attempt = 0; attempt < groqKeys.length; attempt++) {
         const currentGroqKey = groqKeys[(groqPoolIndex + attempt) % groqKeys.length];
