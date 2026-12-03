@@ -120,8 +120,8 @@ Return ONLY a valid JSON object matching this schema:
 }`;
 
   const modelsToTry = [
-    'gemini-2.5-flash-lite',
-    'gemini-2.5-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-3.5-flash',
   ];
   let lastError: any = null;
 
