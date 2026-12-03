@@ -100,7 +100,9 @@ interface KaAiAuthGateProps {
 }
 
 /**
- * Tellver clean 50/50 split-screen Matte Obsidian auth page with live framed workspace preview.
+ * Tellver minimal Matte Obsidian auth page:
+ * - Mobile: Live Tellver T1 preview clearly at the top; Google/Email login cleanly anchored at bottom.
+ * - Desktop: Minimal small headline + Google/Email login on left; live preview window on right.
  */
 export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: KaAiAuthGateProps) {
   const safeNext = nextPath && nextPath.startsWith('/') ? nextPath : '/kai-ai';
@@ -232,7 +234,7 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
       className="min-h-[100dvh] w-full flex flex-col justify-between overflow-x-hidden font-sans"
     >
       {/* Minimal Top Bar */}
-      <header className="w-full max-w-[1160px] mx-auto px-5 sm:px-8 pt-5 flex items-center justify-between">
+      <header className="w-full max-w-[1120px] mx-auto px-4 sm:px-8 pt-4 sm:pt-5 flex items-center justify-between shrink-0">
         <Link
           href="/ka-ai"
           className={`inline-flex items-center gap-2 text-[14px] font-medium transition-opacity hover:opacity-75 ${
@@ -256,7 +258,7 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
           type="button"
           onClick={onToggleTheme}
           aria-label={isLight ? 'Switch to Dark mode' : 'Switch to Light mode'}
-          className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
+          className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
             isLight
               ? 'bg-white hover:bg-zinc-100 border-zinc-200 text-zinc-700'
               : 'bg-[#19191C] hover:bg-zinc-800 border-white/10 text-zinc-300'
@@ -266,32 +268,207 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
         </button>
       </header>
 
-      {/* Center 50/50 Editorial Split Screen */}
-      <main className="flex-1 w-full max-w-[1160px] mx-auto px-5 sm:px-8 py-8 lg:py-10 flex items-center">
-        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-          {/* Left Column: Confident Copy + Crisp Sign-In */}
-          <div className="lg:col-span-5 space-y-6 max-w-[440px] mx-auto lg:mx-0 w-full">
-            <div className="space-y-3.5">
+      {/* Main Content: Mobile puts Showcase Preview on TOP & Login below; Desktop splits cleanly side-by-side */}
+      <main className="flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-8 py-4 lg:py-10 flex flex-col justify-between lg:justify-center">
+        <div className="w-full flex-1 lg:flex-initial grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-14 items-center">
+          {/* Top on Mobile / Right on Desktop: Live Tellver T1 Preview Frame */}
+          <div className="order-1 lg:order-2 lg:col-span-7 w-full self-start lg:self-center">
+            {/* Compact minimal mobile label above preview */}
+            <div className="lg:hidden mb-3 flex items-center justify-between px-0.5">
               <div className="inline-flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-blue-500" />
-                <span
-                  className={`text-[12.5px] font-medium tracking-tight ${
-                    isLight ? 'text-zinc-600' : 'text-zinc-400'
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                <span className={`text-[14px] font-medium tracking-tight ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>
+                  Ask in English, Hindi &amp; Hinglish
+                </span>
+              </div>
+            </div>
+
+            <div
+              onMouseEnter={() => setPausedCycle(true)}
+              onMouseLeave={() => setPausedCycle(false)}
+              className={`rounded-2xl border overflow-hidden transition-colors ${
+                isLight
+                  ? 'bg-white border-zinc-200 shadow-[0_8px_30px_rgba(0,0,0,0.05)]'
+                  : 'bg-[#161619] border-white/[0.08] shadow-[0_18px_60px_rgba(0,0,0,0.45)]'
+              }`}
+            >
+              {/* Frame Title Bar */}
+              <div
+                className={`px-3.5 sm:px-4 py-2.5 sm:py-3 border-b flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between ${
+                  isLight ? 'border-zinc-200/80 bg-zinc-50/70' : 'border-white/[0.06] bg-[#19191C]'
+                }`}
+              >
+                <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
+                  <span className="flex items-center gap-1.5 opacity-45">
+                    <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-current" />
+                    <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-current" />
+                    <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-current" />
+                  </span>
+                  <span className={`text-[11.5px] sm:text-[12px] font-medium ml-1 whitespace-nowrap ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                    Tellver T1
+                  </span>
+                </div>
+
+                {/* Interactive Scenario Tabs */}
+                <div className="grid grid-cols-3 sm:flex items-center gap-1">
+                  {PREVIEW_SCENARIOS.map((s, idx) => {
+                    const active = idx === scenarioIdx;
+                    const Icon =
+                      s.id === 'bill' ? Camera : s.id === 'study' ? BookOpen : MessageSquare;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => {
+                          setPausedCycle(true);
+                          setScenarioIdx(idx);
+                        }}
+                        className={`px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-md text-[11px] sm:text-[11.5px] font-medium inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
+                          active
+                            ? isLight
+                              ? 'bg-zinc-900 text-white'
+                              : 'bg-white text-zinc-950'
+                            : isLight
+                              ? 'text-zinc-600 hover:bg-zinc-200/70'
+                              : 'text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200'
+                        }`}
+                      >
+                        <Icon className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{s.tabLabel}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Conversation Body Preview */}
+              <div className="p-3.5 sm:p-6 space-y-3.5 sm:space-y-5 sm:min-h-[285px] flex flex-col justify-between">
+                <div className="space-y-3 sm:space-y-4">
+                  {/* User Bubble */}
+                  <div className="flex justify-end">
+                    <div
+                      className={`max-w-[88%] sm:max-w-[85%] rounded-2xl border px-3 sm:px-3.5 py-2 sm:py-2.5 text-[12.5px] sm:text-[13.5px] leading-relaxed space-y-1.5 ${
+                        isLight
+                          ? 'bg-[#F1F1EF] border-zinc-200/80 text-zinc-900'
+                          : 'bg-[#222226] border-white/[0.08] text-zinc-100'
+                      }`}
+                    >
+                      {scenario.attachment && (
+                        <div
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono ${
+                            isLight ? 'bg-white text-zinc-700 border border-zinc-200' : 'bg-black/35 text-zinc-300'
+                          }`}
+                        >
+                          <Paperclip className="w-3 h-3" />
+                          <span>{scenario.attachment}</span>
+                        </div>
+                      )}
+                      <div>{scenario.userPrompt}</div>
+                    </div>
+                  </div>
+
+                  {/* Tellver Reply */}
+                  <div className="flex items-start gap-2.5 sm:gap-3">
+                    <div
+                      className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 mt-0.5 ${
+                        isLight ? 'bg-zinc-900 border-zinc-900' : 'bg-[#19191C] border-white/15'
+                      }`}
+                    >
+                      <KaiBrandEmblem size="sm" isLight={false} className="w-3.5 h-3.5" />
+                    </div>
+                    <div className="flex-1 space-y-2 sm:space-y-2.5 min-w-0">
+                      <p className={`text-[12.5px] sm:text-[13.5px] leading-relaxed font-medium ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>
+                        {scenario.replyLead}
+                      </p>
+
+                      <div className="space-y-1.5">
+                        {scenario.highlights.map((item, i) => (
+                          <div
+                            key={i}
+                            className={`rounded-xl border px-2.5 sm:px-3 py-1.5 sm:py-2 text-[12px] sm:text-[12.5px] flex items-center gap-2 sm:gap-2.5 ${
+                              i === 0 && scenario.id === 'life'
+                                ? isLight
+                                  ? 'bg-zinc-50 border-blue-500/40 text-zinc-900'
+                                  : 'bg-[#1F1F23] border-blue-400/35 text-zinc-100'
+                                : isLight
+                                  ? 'bg-zinc-50/70 border-zinc-200/80 text-zinc-700'
+                                  : 'bg-white/[0.025] border-white/[0.07] text-zinc-300'
+                            }`}
+                          >
+                            {item.tag ? (
+                              <span
+                                className={`w-5 h-5 rounded-md text-[10.5px] font-semibold flex items-center justify-center shrink-0 ${
+                                  i === 0
+                                    ? 'bg-blue-500 text-white'
+                                    : isLight
+                                      ? 'bg-zinc-200 text-zinc-700'
+                                      : 'bg-white/10 text-zinc-300'
+                                }`}
+                              >
+                                {item.tag}
+                              </span>
+                            ) : (
+                              <Check className={`w-3.5 h-3.5 shrink-0 ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`} />
+                            )}
+                            <span className="leading-snug">{item.label}</span>
+                          </div>
+                        ))}
+                      </div>
+
+                      {scenario.footerChip && (
+                        <div className="hidden sm:block pt-0.5">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${
+                              isLight
+                                ? 'bg-zinc-50 border-zinc-200 text-zinc-600'
+                                : 'bg-white/[0.03] border-white/10 text-zinc-400'
+                            }`}
+                          >
+                            <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                            <span>{scenario.footerChip}</span>
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Quiet Mock Composer Bar (hidden on small mobile to preserve breathing room) */}
+                <div
+                  className={`hidden sm:flex rounded-xl border px-3.5 py-2 items-center justify-between ${
+                    isLight ? 'bg-zinc-50 border-zinc-200 text-zinc-400' : 'bg-[#111113] border-white/[0.08] text-zinc-500'
                   }`}
                 >
-                  Tellver Everyday AI
+                  <span className="text-[12.5px]">Ask anything in English, Hindi, or Hinglish...</span>
+                  <span
+                    className={`w-6 h-6 rounded-full flex items-center justify-center ${
+                      isLight ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-950'
+                    }`}
+                  >
+                    <ArrowUp className="w-3.5 h-3.5" />
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom on Mobile / Left on Desktop: Small Minimal Title + Clean Auth Buttons */}
+          <div className="order-2 lg:order-1 lg:col-span-5 space-y-4 sm:space-y-5 max-w-[420px] mx-auto lg:mx-0 w-full mt-auto pt-2 lg:pt-0 pb-[max(12px,env(safe-area-inset-bottom))] lg:pb-0">
+            <div className="hidden lg:block space-y-2">
+              <div className="inline-flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                <span
+                  className={`text-[12.5px] font-medium tracking-tight ${
+                    isLight ? 'text-zinc-500' : 'text-zinc-400'
+                  }`}
+                >
+                  Tellver T1
                 </span>
               </div>
 
-              <h1 className="text-[32px] sm:text-[40px] leading-[1.12] tracking-[-0.03em] font-medium">
-                Think clearer.
-                <br />
-                In Hinglish, Hindi &amp; English.
+              <h1 className="text-[26px] leading-[1.25] tracking-[-0.02em] font-medium">
+                Ask in Hindi, Hinglish &amp; English.
               </h1>
-
-              <p className={`text-[15px] leading-relaxed ${isLight ? 'text-zinc-600' : 'text-zinc-400'}`}>
-                Ask everyday doubts, scan bills &amp; homework, and talk things out with an assistant that remembers your context.
-              </p>
             </div>
 
             {errorMsg && (
@@ -308,12 +485,12 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
             )}
 
             {!showEmailForm ? (
-              <div className="space-y-3 pt-1">
+              <div className="space-y-2.5">
                 <button
                   type="button"
                   onClick={handleGoogleSignIn}
                   disabled={googleLoading}
-                  className={`w-full h-[50px] rounded-xl px-4 text-[14.5px] font-medium inline-flex items-center justify-center gap-3 transition-colors cursor-pointer disabled:opacity-60 ${
+                  className={`w-full h-[48px] sm:h-[50px] rounded-xl px-4 text-[14.5px] font-medium inline-flex items-center justify-center gap-3 transition-colors cursor-pointer disabled:opacity-60 ${
                     isLight
                       ? 'bg-zinc-900 hover:bg-zinc-800 text-white'
                       : 'bg-white hover:bg-zinc-200 text-zinc-950'
@@ -334,7 +511,7 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
                     setShowEmailForm(true);
                     setErrorMsg('');
                   }}
-                  className={`w-full h-[46px] rounded-xl px-4 text-[14px] font-medium border inline-flex items-center justify-center transition-colors cursor-pointer ${
+                  className={`w-full h-[44px] sm:h-[46px] rounded-xl px-4 text-[14px] font-medium border inline-flex items-center justify-center transition-colors cursor-pointer ${
                     isLight
                       ? 'bg-white hover:bg-zinc-100 border-zinc-200 text-zinc-800'
                       : 'bg-[#19191C] hover:bg-white/[0.06] border-white/10 text-zinc-200'
@@ -342,10 +519,6 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
                 >
                   Log in or sign up with Email
                 </button>
-
-                <p className={`text-[12px] pt-1 ${isLight ? 'text-zinc-500' : 'text-zinc-500'}`}>
-                  Free daily chats · Upgrade plans from ₹229/mo via UPI
-                </p>
               </div>
             ) : (
               <form
@@ -454,182 +627,11 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
               </form>
             )}
           </div>
-
-          {/* Right Column: Framed Interactive Tellver Workspace Preview */}
-          <div className="lg:col-span-7 w-full">
-            <div
-              onMouseEnter={() => setPausedCycle(true)}
-              onMouseLeave={() => setPausedCycle(false)}
-              className={`rounded-2xl border overflow-hidden transition-colors ${
-                isLight
-                  ? 'bg-white border-zinc-200 shadow-[0_12px_40px_rgba(0,0,0,0.06)]'
-                  : 'bg-[#161619] border-white/[0.08] shadow-[0_18px_60px_rgba(0,0,0,0.45)]'
-              }`}
-            >
-              {/* Frame Title Bar */}
-              <div
-                className={`px-4 py-3 border-b flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between ${
-                  isLight ? 'border-zinc-200/80 bg-zinc-50/70' : 'border-white/[0.06] bg-[#19191C]'
-                }`}
-              >
-                <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
-                  <span className="flex items-center gap-1.5 opacity-45">
-                    <span className="w-2.5 h-2.5 rounded-full bg-current" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-current" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-current" />
-                  </span>
-                  <span className={`text-[12px] font-medium ml-1 whitespace-nowrap ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
-                    Tellver T1
-                  </span>
-                </div>
-
-                {/* Interactive Scenario Tabs */}
-                <div className="grid grid-cols-3 sm:flex items-center gap-1">
-                  {PREVIEW_SCENARIOS.map((s, idx) => {
-                    const active = idx === scenarioIdx;
-                    const Icon =
-                      s.id === 'bill' ? Camera : s.id === 'study' ? BookOpen : MessageSquare;
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => {
-                          setPausedCycle(true);
-                          setScenarioIdx(idx);
-                        }}
-                        className={`px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-md text-[11px] sm:text-[11.5px] font-medium inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
-                          active
-                            ? isLight
-                              ? 'bg-zinc-900 text-white'
-                              : 'bg-white text-zinc-950'
-                            : isLight
-                              ? 'text-zinc-600 hover:bg-zinc-200/70'
-                              : 'text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200'
-                        }`}
-                      >
-                        <Icon className="w-3 h-3 shrink-0" />
-                        <span className="truncate">{s.tabLabel}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Conversation Body Preview */}
-              <div className="p-5 sm:p-6 space-y-5 min-h-[290px] flex flex-col justify-between">
-                <div className="space-y-4">
-                  {/* User Bubble */}
-                  <div className="flex justify-end">
-                    <div
-                      className={`max-w-[85%] rounded-2xl border px-3.5 py-2.5 text-[13.5px] leading-relaxed space-y-1.5 ${
-                        isLight
-                          ? 'bg-[#F1F1EF] border-zinc-200/80 text-zinc-900'
-                          : 'bg-[#222226] border-white/[0.08] text-zinc-100'
-                      }`}
-                    >
-                      {scenario.attachment && (
-                        <div
-                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono ${
-                            isLight ? 'bg-white text-zinc-700 border border-zinc-200' : 'bg-black/35 text-zinc-300'
-                          }`}
-                        >
-                          <Paperclip className="w-3 h-3" />
-                          <span>{scenario.attachment}</span>
-                        </div>
-                      )}
-                      <div>{scenario.userPrompt}</div>
-                    </div>
-                  </div>
-
-                  {/* Tellver Reply */}
-                  <div className="flex items-start gap-3">
-                    <div
-                      className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 mt-0.5 ${
-                        isLight ? 'bg-zinc-900 border-zinc-900' : 'bg-[#19191C] border-white/15'
-                      }`}
-                    >
-                      <KaiBrandEmblem size="sm" isLight={false} className="w-3.5 h-3.5" />
-                    </div>
-                    <div className="flex-1 space-y-2.5">
-                      <p className={`text-[13.5px] leading-relaxed font-medium ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>
-                        {scenario.replyLead}
-                      </p>
-
-                      <div className="space-y-1.5">
-                        {scenario.highlights.map((item, i) => (
-                          <div
-                            key={i}
-                            className={`rounded-xl border px-3 py-2 text-[12.5px] flex items-center gap-2.5 ${
-                              i === 0 && scenario.id === 'life'
-                                ? isLight
-                                  ? 'bg-zinc-50 border-blue-500/40 text-zinc-900'
-                                  : 'bg-[#1F1F23] border-blue-400/35 text-zinc-100'
-                                : isLight
-                                  ? 'bg-zinc-50/70 border-zinc-200/80 text-zinc-700'
-                                  : 'bg-white/[0.025] border-white/[0.07] text-zinc-300'
-                            }`}
-                          >
-                            {item.tag ? (
-                              <span
-                                className={`w-5 h-5 rounded-md text-[11px] font-semibold flex items-center justify-center shrink-0 ${
-                                  i === 0
-                                    ? 'bg-blue-500 text-white'
-                                    : isLight
-                                      ? 'bg-zinc-200 text-zinc-700'
-                                      : 'bg-white/10 text-zinc-300'
-                                }`}
-                              >
-                                {item.tag}
-                              </span>
-                            ) : (
-                              <Check className={`w-3.5 h-3.5 shrink-0 ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`} />
-                            )}
-                            <span className="leading-snug">{item.label}</span>
-                          </div>
-                        ))}
-                      </div>
-
-                      {scenario.footerChip && (
-                        <div className="pt-0.5">
-                          <span
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${
-                              isLight
-                                ? 'bg-zinc-50 border-zinc-200 text-zinc-600'
-                                : 'bg-white/[0.03] border-white/10 text-zinc-400'
-                            }`}
-                          >
-                            <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-                            <span>{scenario.footerChip}</span>
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Quiet Mock Composer Bar */}
-                <div
-                  className={`rounded-xl border px-3.5 py-2 flex items-center justify-between ${
-                    isLight ? 'bg-zinc-50 border-zinc-200 text-zinc-400' : 'bg-[#111113] border-white/[0.08] text-zinc-500'
-                  }`}
-                >
-                  <span className="text-[12.5px]">Ask anything in English, Hindi, or Hinglish...</span>
-                  <span
-                    className={`w-6 h-6 rounded-full flex items-center justify-center ${
-                      isLight ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-950'
-                    }`}
-                  >
-                    <ArrowUp className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
       </main>
 
-      {/* Quiet Footer */}
-      <footer className="w-full max-w-[1160px] mx-auto px-5 sm:px-8 pb-5 flex items-center justify-between text-[11.5px] text-zinc-500">
+      {/* Quiet Footer (Desktop only so mobile stays crisp & uncluttered above Safari bar) */}
+      <footer className="hidden lg:flex w-full max-w-[1120px] mx-auto px-8 pb-5 items-center justify-between text-[11.5px] text-zinc-500">
         <span>Tellver · Built for India</span>
         <span>Kollabrix</span>
       </footer>
