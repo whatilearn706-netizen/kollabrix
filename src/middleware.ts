@@ -82,7 +82,7 @@ export async function middleware(request: NextRequest) {
     // Non-blocking fallback if auth service is temporarily unavailable
   }
 
-  if (pathname.startsWith('/arena/')) {
+  if (pathname === '/arena' || pathname.startsWith('/arena/')) {
     if (!user) {
       const loginUrl = new URL('/login', request.url);
       loginUrl.searchParams.set('next', pathname);
