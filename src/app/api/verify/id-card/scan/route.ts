@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getStrictServiceClient, resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 import { checkIpRateLimit } from '@/lib/security/ipRateLimit';
 import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
-import { detectLocalFaces } from '@/lib/security/localBiometric';
+import { detectLocalFaces, ocrLocalCard } from '@/lib/security/localBiometric';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -120,8 +120,8 @@ Return ONLY a valid JSON object matching this schema:
 }`;
 
   const modelsToTry = [
-    'gemini-3.5-flash-lite',
-    'gemini-3.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-2.5-flash',
   ];
   let lastError: any = null;
 
@@ -522,14 +522,20 @@ function parseCollegiateData(rawText: string, _userDisplayName?: string, existin
     college = existingCollege.trim();
   }
   if (!college) {
-    for (const line of lines) {
-      if (
-        line.length > 5 &&
-        /\b(university|college|institute|academy|school|polytechnic|iit|nit|bits|vit|srm|dtu|nsut|svyasa|s-vyasa)\b/i.test(line) &&
-        !/student\s*id|identity\s*card|name|roll|valid|signature|holder|phone|temporary|authoris/i.test(line)
-      ) {
-        college = line;
-        break;
+    if (/\bs[\-\s]?vyasa\b/i.test(fullText)) {
+      college = /deemed\s+to\s+be\s+university/i.test(fullText)
+        ? 'S-VYASA (Deemed to be University)'
+        : 'S-VYASA University';
+    } else {
+      for (const line of lines) {
+        if (
+          line.length > 5 &&
+          /\b(university|college|institute|academy|school|polytechnic|iit|nit|bits|vit|srm|dtu|nsut|svyasa|s-vyasa)\b/i.test(line) &&
+          !/student\s*id|identity\s*card|name|roll|valid|signature|holder|phone|temporary|authoris|^deemed\s+to\s+be\s+university$/i.test(line)
+        ) {
+          college = line;
+          break;
+        }
       }
     }
   }
@@ -565,8 +571,6 @@ function parseCollegiateData(rawText: string, _userDisplayName?: string, existin
     course = 'B.Tech - CSE (AI & ML)';
   } else if (/computer\s*science|\bcse\b/i.test(normalizedCourseText)) {
     course = 'B.Tech Computer Science & Engineering (CSE)';
-  } else {
-    course = 'B.Tech Computer Science';
   }
 
   // 4. Academic Year Extraction
@@ -592,7 +596,7 @@ function parseCollegiateData(rawText: string, _userDisplayName?: string, existin
   // 5. Student Name Extraction from Raw OCR (Supports initials like "VIKAS N" or "R K SHARMA")
   let cardStudentName = '';
   const nonNameWordsRegex =
-    /\b(college|university|institute|department|student|identity|engineering|technology|card|valid|till|temporary|deemed|authorized|authorised|signatory|branch|course|program|campus|hostel|library|january|february|march|april|may|june|july|august|september|october|november|december|b\.?tech|cse|aiml|ai|ml|signature|holder|phone|address|blood|dob|father|mother|issue|what\s*i\s*learn|kollabrix|svyasa|s-vyasa|for\s*now|scan\s*now|review|lock|finish|back|step|verification|diometric|biometric|faculty)\b/i;
+    /\b(college|university|institute|department|student|identity|engineering|technology|card|valid|till|temporary|deemed|authorized|authorised|signatory|branch|course|program|campus|hostel|library|january|february|march|april|may|june|july|august|september|october|november|december|b\.?tech|cse|aiml|ai|ml|signature|holder|phone|address|blood|dob|father|mother|issue|what\s*i\s*learn|kollabrix|svyasa|s-vyasa|for\s*now|scan\s*now|review|lock|finish|back|step|verification|diometric|biometric|faculty|bengaluru|bangalore|karnataka|india|pin|pincode|registrar|principal|director|dean|chancellor|verified|valid\s*upto|session|batch|semester|sem|year|blood\s*group)\b/i;
 
   const nameLabelMatch = fullText.match(
     /(?:name\s*(?:of\s*(?:student|holder|candidate))?|student\s*name)\s*[:\-]?\s*([A-Za-z][A-Za-z\s.]{2,35})/i
@@ -617,21 +621,21 @@ function parseCollegiateData(rawText: string, _userDisplayName?: string, existin
   }
 
   const finalStudentName = cardStudentName || '';
-  const hasRealCollege = Boolean(college && !/^collegiate institute of technology$|^deemed to be university$/i.test(college));
-  const isCardRecognized = Boolean(finalStudentName && (rollNo || hasRealCollege));
+  const hasRealCollege = Boolean(college && !/^collegiate institute of technology$|^collegiate institution$|^deemed to be university$/i.test(college));
+  const isCardRecognized = Boolean(finalStudentName && finalStudentName.length >= 4 && rollNo && hasRealCollege);
 
   return {
     isCardDetected: isCardRecognized,
     reason: isCardRecognized
       ? 'Physical student ID card detected.'
-      : rollNo || hasRealCollege
-      ? 'ID card spotted — hold steady and clear so your printed Name and Roll Number can be read.'
+      : rollNo || hasRealCollege || finalStudentName
+      ? 'ID card spotted — hold steady and clear so your printed Name, University, and Roll Number can all be read.'
       : 'No physical student ID card recognized in frame.',
-    college: isCardRecognized ? (college || 'Collegiate Institution') : '',
-    studentRollNo: rollNo,
-    course,
-    academicYear,
-    studentName: finalStudentName,
+    college: isCardRecognized ? college : '',
+    studentRollNo: isCardRecognized ? rollNo : '',
+    course: isCardRecognized ? course : '',
+    academicYear: isCardRecognized ? academicYear : '',
+    studentName: isCardRecognized ? finalStudentName : '',
     portraitBox: null,
     cardNameFound: Boolean(cardStudentName),
     confidence: isCardRecognized ? 91.5 : 0,
@@ -675,7 +679,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
     }
 
-    const rate = checkIpRateLimit(`id-card-scan:${user.id}`, 30, 10 * 60 * 1000, 10 * 60 * 1000);
+    const rate = checkIpRateLimit(`id-card-scan:${user.id}`, 60, 10 * 60 * 1000, 10 * 60 * 1000);
     if (!rate.allowed) {
       return NextResponse.json({ success: false, error: 'Too many scan requests. Please wait a moment.' }, { status: 429 });
     }
@@ -693,8 +697,14 @@ export async function POST(request: NextRequest) {
 
     let extractedData: any = null;
 
-    // 1. Local YuNet Portrait Isolation + Gemini Flash OCR in Parallel
+    // 1. Local YuNet Portrait Isolation + Local RapidOCR + Gemini Flash OCR in Parallel
     const localFacePromise = extractLocalPortraitBox(cardImage).catch(() => null);
+    const localOcrPromise = ocrLocalCard(cardImage)
+      .then((ocr) => {
+        if (!ocr?.text) return null;
+        return parseCollegiateData(ocr.text, displayName, existingCollege);
+      })
+      .catch(() => null);
 
     const geminiPromise = (async () => {
       if (geminiKeys.length === 0) return null;
@@ -709,31 +719,61 @@ export async function POST(request: NextRequest) {
       }
     })();
 
-    const [geminiRes, localPortraitBox] = await Promise.all([geminiPromise, localFacePromise]);
+    const [geminiRes, localOcrRes, localPortraitBox] = await Promise.all([
+      geminiPromise,
+      localOcrPromise,
+      localFacePromise,
+    ]);
 
-    if (geminiRes && geminiRes.isCardDetected && geminiRes.studentName) {
+    const isCompleteExtraction = (res: any) =>
+      Boolean(
+        res &&
+          res.isCardDetected &&
+          typeof res.studentName === 'string' &&
+          res.studentName.trim().length >= 4 &&
+          typeof res.college === 'string' &&
+          res.college.trim().length >= 3 &&
+          !/^collegiate institute of technology$|^collegiate institution$|^deemed to be university$/i.test(
+            res.college.trim()
+          ) &&
+          typeof res.studentRollNo === 'string' &&
+          res.studentRollNo.trim().length >= 4
+      );
+
+    if (geminiRes && isCompleteExtraction(geminiRes)) {
       extractedData = {
         ...geminiRes,
         portraitBox: geminiRes.portraitBox || localPortraitBox || null,
-        studentRollNo: geminiRes.studentRollNo || '',
+        studentRollNo: geminiRes.studentRollNo.trim(),
       };
-    } else if (geminiRes) {
+    } else if (localOcrRes && isCompleteExtraction(localOcrRes)) {
       extractedData = {
-        ...geminiRes,
-        portraitBox: geminiRes.portraitBox || localPortraitBox || null,
+        ...localOcrRes,
+        portraitBox: localPortraitBox || null,
+        source: 'local-rapidocr-yunet',
+      };
+    } else if (geminiRes || localOcrRes) {
+      const partial = geminiRes || localOcrRes;
+      extractedData = {
+        ...partial,
+        isCardDetected: false,
+        reason:
+          partial?.reason ||
+          'ID card spotted — hold steady and clear so your printed Name, University, and Roll Number can all be read.',
+        portraitBox: partial?.portraitBox || localPortraitBox || null,
       };
     }
 
-    // 2. Secondary: Ultra-fast Groq Qwen Vision Multi-Engine Fallback (only if Gemini missed)
-    if (!extractedData) {
+    // 2. Secondary: Ultra-fast Groq Qwen Vision Multi-Engine Fallback (only if neither Gemini nor Local OCR got a complete card)
+    if (!isCompleteExtraction(extractedData)) {
       for (let attempt = 0; attempt < groqKeys.length; attempt++) {
         const currentGroqKey = groqKeys[(groqPoolIndex + attempt) % groqKeys.length];
         try {
-          extractedData = await extractWithGroqVision(cardImage, currentGroqKey, displayName, existingCollege);
-          if (extractedData) {
+          const groqRes = await extractWithGroqVision(cardImage, currentGroqKey, displayName, existingCollege);
+          if (groqRes && isCompleteExtraction(groqRes)) {
             extractedData = {
-              ...extractedData,
-              portraitBox: extractedData.portraitBox || localPortraitBox || null,
+              ...groqRes,
+              portraitBox: groqRes.portraitBox || localPortraitBox || null,
             };
             groqPoolIndex = (groqPoolIndex + attempt + 1) % groqKeys.length;
             break;
@@ -744,8 +784,8 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Require genuine student name & card detection before locking details
-    if (!extractedData || !extractedData.isCardDetected || !extractedData.studentName || extractedData.studentName.trim().length < 2) {
+    // Require complete student name, college, and roll number before locking details
+    if (!isCompleteExtraction(extractedData)) {
       return NextResponse.json({
         success: true,
         isCardDetected: false,

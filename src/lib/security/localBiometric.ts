@@ -63,3 +63,29 @@ export async function compareLocalFaces(
     return null;
   }
 }
+
+export interface LocalCardOcrResult {
+  ok: boolean;
+  lines: string[];
+  text: string;
+}
+
+/**
+ * Extracts text lines from a physical ID card via the local RapidOCR service.
+ */
+export async function ocrLocalCard(imageBase64: string): Promise<LocalCardOcrResult | null> {
+  try {
+    const res = await fetch(`${getFaceServiceUrl()}/ocr`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(6000),
+      body: JSON.stringify({ image_base64: imageBase64 }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data?.ok || !Array.isArray(data?.lines)) return null;
+    return data as LocalCardOcrResult;
+  } catch {
+    return null;
+  }
+}
