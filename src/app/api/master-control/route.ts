@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
+import { sanitizePublicMasterConfig } from '@/lib/admin/masterConfigStorage';
 import {
   DEFAULT_MASTER_CONTROL_CONFIG,
   MasterControlConfig,
@@ -46,51 +47,26 @@ export async function GET(request: NextRequest) {
 
         if (row?.value) {
           fromDb = true;
+          const safeRow = sanitizePublicMasterConfig(row.value);
           config = {
             ...DEFAULT_MASTER_CONTROL_CONFIG,
-            ...row.value,
-            banner: { ...DEFAULT_MASTER_CONTROL_CONFIG.banner, ...(row.value.banner || {}) },
-            sections: { ...DEFAULT_MASTER_CONTROL_CONFIG.sections, ...(row.value.sections || {}) },
-            colleges: Array.isArray(row.value.colleges) ? row.value.colleges : DEFAULT_MASTER_CONTROL_CONFIG.colleges,
-            badges: Array.isArray(row.value.badges) ? row.value.badges : DEFAULT_MASTER_CONTROL_CONFIG.badges,
-            maintenance: { ...DEFAULT_MASTER_CONTROL_CONFIG.maintenance, ...(row.value.maintenance || {}) },
-            workspaceFeatures: { ...DEFAULT_MASTER_CONTROL_CONFIG.workspaceFeatures, ...(row.value.workspaceFeatures || {}) },
-            customSection: { ...DEFAULT_MASTER_CONTROL_CONFIG.customSection, ...(row.value.customSection || {}) },
-            studentTools: { ...DEFAULT_MASTER_CONTROL_CONFIG.studentTools, ...(row.value.studentTools || {}) },
-            visualTemplates: { ...DEFAULT_MASTER_CONTROL_CONFIG.visualTemplates!, ...(row.value.visualTemplates || {}) },
-            featuredDeckCards: Array.isArray(row.value.featuredDeckCards) ? row.value.featuredDeckCards : (DEFAULT_MASTER_CONTROL_CONFIG.featuredDeckCards || []),
-            featuredHackathonBadges: Array.isArray(row.value.featuredHackathonBadges) ? row.value.featuredHackathonBadges : (DEFAULT_MASTER_CONTROL_CONFIG.featuredHackathonBadges || []),
-            featuredHackathonBadgesEnabled: row.value.featuredHackathonBadgesEnabled ?? (row.value.sections?.hackathonBadges ?? false),
+            ...safeRow,
+            banner: { ...DEFAULT_MASTER_CONTROL_CONFIG.banner, ...(safeRow.banner || {}) },
+            sections: { ...DEFAULT_MASTER_CONTROL_CONFIG.sections, ...(safeRow.sections || {}) },
+            colleges: Array.isArray(safeRow.colleges) ? safeRow.colleges : DEFAULT_MASTER_CONTROL_CONFIG.colleges,
+            badges: Array.isArray(safeRow.badges) ? safeRow.badges : DEFAULT_MASTER_CONTROL_CONFIG.badges,
+            maintenance: { ...DEFAULT_MASTER_CONTROL_CONFIG.maintenance, ...(safeRow.maintenance || {}) },
+            workspaceFeatures: { ...DEFAULT_MASTER_CONTROL_CONFIG.workspaceFeatures, ...(safeRow.workspaceFeatures || {}) },
+            customSection: { ...DEFAULT_MASTER_CONTROL_CONFIG.customSection, ...(safeRow.customSection || {}) },
+            studentTools: { ...DEFAULT_MASTER_CONTROL_CONFIG.studentTools, ...(safeRow.studentTools || {}) },
+            visualTemplates: { ...DEFAULT_MASTER_CONTROL_CONFIG.visualTemplates!, ...(safeRow.visualTemplates || {}) },
+            featuredDeckCards: Array.isArray(safeRow.featuredDeckCards) ? safeRow.featuredDeckCards : (DEFAULT_MASTER_CONTROL_CONFIG.featuredDeckCards || []),
+            featuredHackathonBadges: Array.isArray(safeRow.featuredHackathonBadges) ? safeRow.featuredHackathonBadges : (DEFAULT_MASTER_CONTROL_CONFIG.featuredHackathonBadges || []),
+            featuredHackathonBadgesEnabled: safeRow.featuredHackathonBadgesEnabled ?? (safeRow.sections?.hackathonBadges ?? false),
           };
         }
       } catch (dbErr) {
         console.warn('Could not read master control config from platform_settings:', dbErr);
-      }
-    }
-
-    // Fallback: If not in DB yet, read from persistent cookie
-    if (!fromDb) {
-      const cookieVal = request.cookies.get('linkora_master_control_config')?.value;
-      if (cookieVal) {
-        try {
-          const parsed = JSON.parse(decodeURIComponent(cookieVal));
-          config = {
-            ...DEFAULT_MASTER_CONTROL_CONFIG,
-            ...parsed,
-            banner: { ...DEFAULT_MASTER_CONTROL_CONFIG.banner, ...(parsed.banner || {}) },
-            sections: { ...DEFAULT_MASTER_CONTROL_CONFIG.sections, ...(parsed.sections || {}) },
-            colleges: Array.isArray(parsed.colleges) ? parsed.colleges : DEFAULT_MASTER_CONTROL_CONFIG.colleges,
-            badges: Array.isArray(parsed.badges) ? parsed.badges : DEFAULT_MASTER_CONTROL_CONFIG.badges,
-            maintenance: { ...DEFAULT_MASTER_CONTROL_CONFIG.maintenance, ...(parsed.maintenance || {}) },
-            workspaceFeatures: { ...DEFAULT_MASTER_CONTROL_CONFIG.workspaceFeatures, ...(parsed.workspaceFeatures || {}) },
-            customSection: { ...DEFAULT_MASTER_CONTROL_CONFIG.customSection, ...(parsed.customSection || {}) },
-            studentTools: { ...DEFAULT_MASTER_CONTROL_CONFIG.studentTools, ...(parsed.studentTools || {}) },
-            visualTemplates: { ...DEFAULT_MASTER_CONTROL_CONFIG.visualTemplates!, ...(parsed.visualTemplates || {}) },
-            featuredDeckCards: Array.isArray(parsed.featuredDeckCards) ? parsed.featuredDeckCards : (DEFAULT_MASTER_CONTROL_CONFIG.featuredDeckCards || []),
-            featuredHackathonBadges: Array.isArray(parsed.featuredHackathonBadges) ? parsed.featuredHackathonBadges : (DEFAULT_MASTER_CONTROL_CONFIG.featuredHackathonBadges || []),
-            featuredHackathonBadgesEnabled: parsed.featuredHackathonBadgesEnabled ?? (parsed.sections?.hackathonBadges ?? false),
-          };
-        } catch (e) {}
       }
     }
 

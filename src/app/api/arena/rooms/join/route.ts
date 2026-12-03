@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { joinPlayerToRoom, getRoom, normalizeRoomCode } from '@/lib/arena/roomStorage';
+import { joinPlayerToRoom, normalizeRoomCode } from '@/lib/arena/roomStorage';
+import { resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -8,6 +9,11 @@ export const runtime = 'nodejs';
 // POST: Join a battle room with code/link
 export async function POST(request: NextRequest) {
   try {
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
+
     const body = await request.json();
     const { code, player } = body;
 
@@ -20,9 +26,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Please enter a valid room code or link' }, { status: 400 });
     }
 
-    const playerName = player?.name?.trim() || 'RivalCoder';
+    const playerName = String(player?.name || user.email?.split('@')[0] || 'RivalCoder').trim().slice(0, 60);
     const avatarIdx = Number(player?.avatarIdx) || 1;
-    const playerId = player?.id || `p-${Date.now()}`;
+    const playerId = user.id;
 
     const result = await joinPlayerToRoom(cleanCode, {
       id: playerId,

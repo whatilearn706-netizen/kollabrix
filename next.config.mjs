@@ -11,10 +11,6 @@ const nextConfig = {
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNjQxNzY5MjAwLCJleHAiOjE3OTk1MzU2MDB9.lfKjrWCz1QIVeItdz3Cs5UxitvcEenG8O9NPFVYlsjg',
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL || 'https://kollabrix.in',
-    TELEGRAM_BOT_TOKEN:
-      process.env.TELEGRAM_BOT_TOKEN || '8576371651:AAFwsq298GDouxiqP5te1rxbULvA2NOVlMU',
-    TELEGRAM_CHAT_ID: process.env.TELEGRAM_CHAT_ID || '2035561422',
-    WHATSAPP_PHONE: process.env.WHATSAPP_PHONE || '+918209681378',
   },
   images: {
     formats: ['image/avif', 'image/webp'],
@@ -58,7 +54,7 @@ const nextConfig = {
       },
       {
         key: 'Content-Security-Policy',
-        value: `default-src 'self'; script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:${isDev ? ' http:' : ''}; font-src 'self' data: https:; connect-src 'self' blob: https: wss:${isDev ? ' http: ws:' : ''}; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com; frame-ancestors 'self' https://search.google.com https://*.google.com; object-src 'none'; base-uri 'self'; report-uri /api/security/csp-report;`,
+        value: `default-src 'self'; script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:${isDev ? ' http:' : ''}; font-src 'self' data: https:; connect-src 'self' blob: https: wss:${isDev ? ' http: ws:' : ''}; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com; frame-ancestors 'self' https://search.google.com https://*.google.com; object-src 'none'; base-uri 'self'; form-action 'self';${isDev ? '' : ' upgrade-insecure-requests;'} report-uri /api/security/csp-report;`,
       },
     ];
 

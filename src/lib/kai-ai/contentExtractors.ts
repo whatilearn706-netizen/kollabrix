@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { safePublicFetch } from '@/lib/security/ssrfGuard';
 
 export interface AttachmentPayload {
   name: string;
@@ -13,6 +14,8 @@ export interface ExtractedUrlContent {
 }
 
 const MAX_EXTRACTED_CHARS = 2500;
+const MAX_ZIP_BYTES = 8 * 1024 * 1024;
+const MAX_ZIP_UNCOMPRESSED_BYTES = 12 * 1024 * 1024;
 
 function decodeXmlEntities(input: string): string {
   return input
@@ -24,31 +27,17 @@ function decodeXmlEntities(input: string): string {
     .replace(/&nbsp;/g, ' ');
 }
 
-function isSafePublicUrl(rawUrl: string): URL | null {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-    const host = parsed.hostname.toLowerCase();
-    if (
-      host === 'localhost' ||
-      host.endsWith('.local') ||
-      host.endsWith('.internal') ||
-      host === '0.0.0.0' ||
-      host === '::1' ||
-      host.startsWith('[::1]') ||
-      host.startsWith('fc') ||
-      host.startsWith('fd') ||
-      host.startsWith('fe80')
-    ) {
-      return null;
-    }
-    if (/^127\.|^10\.|^192\.168\.|^169\.254\.|^0\./.test(host)) return null;
-    const m172 = host.match(/^172\.(\d+)\./);
-    if (m172 && Number(m172[1]) >= 16 && Number(m172[1]) <= 31) return null;
-    return parsed;
-  } catch {
-    return null;
+function assertSafeZipBudget(zip: JSZip): boolean {
+  const entries = Object.values(zip.files);
+  if (entries.length > 300) return false;
+  let totalUncompressed = 0;
+  for (const entry of entries) {
+    const rawSize = Number((entry as any)._data?.uncompressedSize || 0);
+    if (rawSize > MAX_ZIP_UNCOMPRESSED_BYTES) return false;
+    totalUncompressed += rawSize;
+    if (totalUncompressed > MAX_ZIP_UNCOMPRESSED_BYTES) return false;
   }
+  return true;
 }
 
 /**
@@ -61,20 +50,17 @@ export async function extractWebPagesFromPrompt(prompt: string): Promise<Extract
   const results: ExtractedUrlContent[] = [];
   for (const raw of matches) {
     const cleanedRaw = raw.replace(/[.,);!?]+$/, '');
-    const safeUrl = isSafePublicUrl(cleanedRaw);
-    if (!safeUrl) continue;
 
     try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 6000);
-      const res = await fetch(safeUrl.toString(), {
-        signal: ctrl.signal,
+      const safeUrl = new URL(cleanedRaw);
+      const res = await safePublicFetch(safeUrl.toString(), {
+        timeoutMs: 6000,
+        maxRedirects: 2,
         headers: {
           'User-Agent': 'Mozilla/5.0 (compatible; KAI-AI/1.0)',
           Accept: 'text/html,application/xhtml+xml,text/plain;q=0.9',
         },
       });
-      clearTimeout(timer);
       if (!res.ok) continue;
       const ctype = (res.headers.get('content-type') || '').toLowerCase();
       if (!ctype.includes('text/') && !ctype.includes('html') && !ctype.includes('json') && !ctype.includes('xml')) {
@@ -210,7 +196,15 @@ export async function partitionAttachmentsForGemini(attachments: AttachmentPaylo
       mime.includes('wordprocessingml.document')
     ) {
       try {
+        if (buf.length > MAX_ZIP_BYTES) {
+          extractedDocsText.push(`--- File: ${att.name} (file too large) ---`);
+          continue;
+        }
         const zip = await JSZip.loadAsync(buf);
+        if (!assertSafeZipBudget(zip)) {
+          extractedDocsText.push(`--- File: ${att.name} (archive exceeded safety budget) ---`);
+          continue;
+        }
         const docXml = await zip.file('word/document.xml')?.async('string');
         if (docXml) {
           const text = parseDocxXml(docXml).slice(0, MAX_EXTRACTED_CHARS);
@@ -227,7 +221,15 @@ export async function partitionAttachmentsForGemini(attachments: AttachmentPaylo
       mime.includes('spreadsheetml.sheet')
     ) {
       try {
+        if (buf.length > MAX_ZIP_BYTES) {
+          extractedDocsText.push(`--- File: ${att.name} (file too large) ---`);
+          continue;
+        }
         const zip = await JSZip.loadAsync(buf);
+        if (!assertSafeZipBudget(zip)) {
+          extractedDocsText.push(`--- File: ${att.name} (archive exceeded safety budget) ---`);
+          continue;
+        }
         const sharedXml = await zip.file('xl/sharedStrings.xml')?.async('string');
         const shared = sharedXml ? parseXlsxSharedStrings(sharedXml) : [];
         const sheetNames = Object.keys(zip.files)

@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { verifyAdminSession } from '@/lib/admin/adminAuth';
+import { isVerifiedFacultyUser, resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -38,11 +40,37 @@ setInterval(() => {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { action, studentId, streamType = 'screen' } = body;
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
 
-    if (!studentId) {
+    const adminAuth = await verifyAdminSession(request);
+    const isProctorOrAdmin = adminAuth.authorized || (await isVerifiedFacultyUser(user.id));
+
+    const body = await request.json();
+    const { action, studentId: rawStudentId, streamType = 'screen' } = body;
+
+    if (!rawStudentId && isProctorOrAdmin) {
       return NextResponse.json({ error: 'studentId required' }, { status: 400 });
+    }
+
+    const ADMIN_ONLY_ACTIONS = new Set(['request_offer', 'get_offer', 'answer', 'reset']);
+    if (ADMIN_ONLY_ACTIONS.has(action) && !isProctorOrAdmin) {
+      return NextResponse.json({ error: 'Forbidden: Proctor or admin role required' }, { status: 403 });
+    }
+
+    // Non-proctors may only signal under their own verified user.id
+    const studentId = isProctorOrAdmin ? String(rawStudentId) : user.id;
+    if (!isProctorOrAdmin && rawStudentId && rawStudentId !== user.id) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    if (action === 'candidate' || action === 'get_candidates') {
+      const requestedRole = body?.role;
+      if (requestedRole === 'admin' && !isProctorOrAdmin) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
     }
 
     const signalKey = streamType && streamType !== 'screen' ? `${studentId}_${streamType}` : studentId;

@@ -6,6 +6,7 @@ import { DEFAULT_SUPABASE_SERVICE_ROLE_KEY } from '@/lib/supabase/serviceKey';
 import { callSparkLLM, SparkChatMessage } from '@/lib/spark/aiClient';
 import { buildKollabrixLiveContext } from '@/lib/spark/platformContext';
 import { checkIpRateLimit, getClientIp } from '@/lib/security/ipRateLimit';
+import { resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -28,8 +29,13 @@ function buildOfflineCopilotFallback(userMessage: string, blueprint: any): strin
 
 export async function POST(request: NextRequest) {
   try {
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required to use Copilot.' }, { status: 401 });
+    }
+
     const ip = getClientIp(request);
-    const rateCheck = checkIpRateLimit(`spark-copilot:${ip}`, 25, 5 * 60 * 1000, 5 * 60 * 1000);
+    const rateCheck = checkIpRateLimit(`spark-copilot:${user.id}:${ip}`, 25, 5 * 60 * 1000, 5 * 60 * 1000);
     if (!rateCheck.allowed) {
       return NextResponse.json({ error: 'Too many requests. Please wait a moment.' }, { status: 429 });
     }

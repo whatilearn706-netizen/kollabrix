@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
-import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { UserFeedbackItem } from '@/types/communityFeatures';
 import { verifyAdminSession } from '@/lib/admin/adminAuth';
+import { getStrictServiceClient } from '@/lib/security/serverAuth';
+import { sanitizePublicMasterConfig } from '@/lib/admin/masterConfigStorage';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -11,14 +11,7 @@ export const runtime = 'nodejs';
 const FEEDBACK_SETTINGS_KEY = 'linkora_feedbacks_v1';
 
 function getSupabaseClient() {
-  if (!isSupabaseConfigured()) return null;
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const supabaseServiceKey =
-    process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-  if (!supabaseUrl || !supabaseServiceKey) return null;
-  return createSupabaseClient(supabaseUrl, supabaseServiceKey, {
-    auth: { persistSession: false },
-  });
+  return getStrictServiceClient();
 }
 
 async function loadAllFeedbacks(client: any): Promise<UserFeedbackItem[]> {
@@ -57,28 +50,28 @@ async function loadAllFeedbacks(client: any): Promise<UserFeedbackItem[]> {
 
 async function saveAllFeedbacks(client: any, list: UserFeedbackItem[]) {
   try {
+    await client.from('platform_settings').upsert({
+      key: FEEDBACK_SETTINGS_KEY,
+      value: list,
+      updated_at: new Date().toISOString(),
+    });
+
+    // Scrub feedbacks from public site_master_control_config so emails/messages never leak publicly
     const { data: masterRow } = await client
       .from('platform_settings')
       .select('value')
       .eq('key', 'site_master_control_config')
       .maybeSingle();
 
-    if (masterRow) {
-      const curVal = masterRow.value || {};
+    if (masterRow?.value?.feedbacks !== undefined) {
       await client
         .from('platform_settings')
         .update({
-          value: { ...curVal, feedbacks: list },
+          value: sanitizePublicMasterConfig(masterRow.value),
           updated_at: new Date().toISOString(),
         })
         .eq('key', 'site_master_control_config');
     }
-
-    await client.from('platform_settings').upsert({
-      key: FEEDBACK_SETTINGS_KEY,
-      value: list,
-      updated_at: new Date().toISOString(),
-    });
   } catch (err) {
     console.warn('Error saving feedbacks:', err);
   }

@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient as createSupabaseClient } from '@supabase/supabase-js';
-import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 import { verifyAdminSession } from '@/lib/admin/adminAuth';
 import { sendTelegramSecurityAlert } from '@/lib/security/telegramAlert';
 import { sendAutomatedWhatsAppAlert } from '@/lib/security/whatsappAlert';
-import { getMasterControlRecord, updateMasterControlSubkey } from '@/lib/admin/masterConfigStorage';
+import {
+  getPrivateServerConfigSubkey,
+  updatePrivateServerConfigSubkey,
+} from '@/lib/admin/masterConfigStorage';
+import { getStrictServiceClient } from '@/lib/security/serverAuth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -57,21 +59,7 @@ function jsonError(message: string, status: number) {
 }
 
 function getSupabaseClient() {
-  if (!isSupabaseConfigured()) return null;
-
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  if (!url || !key) return null;
-
-  return createSupabaseClient(url, key, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-    },
-  });
+  return getStrictServiceClient();
 }
 
 function safeConfig(config: SecurityConfig) {
@@ -199,17 +187,17 @@ async function readSettings() {
     }
   }
 
-  // Also read from master control record to ensure persistence across environments
+  // Also read from private server config storage (migrated out of public master config)
   try {
-    const master = await getMasterControlRecord();
-    if (master && master.security && isRecord(master.security)) {
+    const privateSec = await getPrivateServerConfigSubkey<Record<string, any> | null>('security', null);
+    if (privateSec && isRecord(privateSec)) {
       config = {
         ...config,
-        ...(master.security as Partial<SecurityConfig>),
+        ...(privateSec as Partial<SecurityConfig>),
         alertTypes: {
           ...DEFAULT_SECURITY_CONFIG.alertTypes,
-          ...(isRecord((master.security as any).alertTypes)
-            ? (master.security as any).alertTypes
+          ...(isRecord((privateSec as any).alertTypes)
+            ? (privateSec as any).alertTypes
             : {}),
         },
       };
@@ -224,8 +212,8 @@ async function persistSetting(
   key: string,
   value: unknown
 ) {
-  // 1. Authoritative persistence in site_master_control_config
-  await updateMasterControlSubkey(key === CONFIG_KEY ? 'security' : key, value);
+  // 1. Authoritative persistence in private server config (never leaked by /api/master-control)
+  await updatePrivateServerConfigSubkey(key === CONFIG_KEY ? 'security' : key, value);
 
   // 2. Also attempt dedicated row upsert if permissions allow
   try {

@@ -1,47 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase as defaultClient } from '@/lib/supabase/client';
-import { createClient } from '@supabase/supabase-js';
 import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
+import { getStrictServiceClient, resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json(
+        { error: 'You must be signed in with an active account before verifying with DigiLocker.' },
+        { status: 401 }
+      );
+    }
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-
-    const client = token
-      ? createClient(supabaseUrl, supabaseAnonKey, {
-          global: { headers: { Authorization: `Bearer ${token}` } },
-          auth: { persistSession: false },
-        })
-      : defaultClient;
+    const client = getStrictServiceClient();
+    if (!isSupabaseConfigured() || !client) {
+      return NextResponse.json({ error: 'Database service unavailable' }, { status: 503 });
+    }
 
     const body = await request.json();
-    const { docType, birthYear, aadhaarLast4, holderName, docUri, userId, gender, dobFormatted: inputDob, isXmlVerified, verificationSource } = body;
+    const { docType, birthYear, aadhaarLast4, holderName, docUri, gender, dobFormatted: inputDob } = body;
 
     const parsedYear = parseInt(birthYear, 10);
     if (isNaN(parsedYear) || parsedYear < 1940 || parsedYear > 2026) {
       return NextResponse.json({ error: 'Valid birth year is required from DigiLocker document.' }, { status: 400 });
     }
 
-    // 1. Identify current user from token strictly on server
-    let user = null;
-    if (token) {
-      const { data: userData } = await client.auth.getUser(token);
-      user = userData?.user;
-    }
-
-    const targetUserId = user?.id;
-    if (!targetUserId) {
-      return NextResponse.json(
-        { error: 'You must be signed in with an active account before verifying with DigiLocker.' },
-        { status: 401 }
-      );
-    }
+    const targetUserId = user.id;
 
     // ── Rate limit: max 5 DigiLocker verification attempts per IP/user per hour ──
     const { checkIpRateLimit, getClientIp } = await import('@/lib/security/ipRateLimit');
@@ -55,14 +41,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const isOwner =
-      targetUserId === '29359508-c755-424b-81a2-89e714577437' ||
-      user?.email?.toLowerCase() === 'goyalmayank142@gmail.com';
-
+    const isOwner = user?.email?.toLowerCase() === 'goyalmayank142@gmail.com';
     const isFacultyEligible = parsedYear < 2003;
-    // Security Defense: Students cannot self-elevate to teacher immediately without admin approval,
-    // unless it is the verified platform owner
-    const resolvedRole = isOwner ? 'teacher' : (isFacultyEligible ? 'teacher' : 'student');
+    // Security Defense: Self-submitted birthYear never auto-grants teacher role; admin approval or institutional passcode is required.
+    const resolvedRole = isOwner ? 'teacher' : 'student';
     const docTypeLabel = docType === 'marksheet_12th' ? 'digilocker_12th' : 'digilocker_aadhaar';
     const currentYear = 2026;
     const age = currentYear - parsedYear;

@@ -767,7 +767,7 @@ export function StepPathBBiometricScan({
     let isFinished = false;
 
     // Guaranteed completion helper
-    const completeMatchSuccess = async (score: number, liveFaceImg?: string) => {
+    const completeMatchSuccess = async (score: number, liveFaceImg?: string, biometricToken?: string) => {
       if (isFinished) return;
       isFinished = true;
 
@@ -803,6 +803,7 @@ export function StepPathBBiometricScan({
               idCardImage: idCardSnapshot,
               faceImage: faceToSave,
               matchScore: score,
+              biometricToken,
             }),
           });
           const persistData = await persistRes.json().catch(() => ({}));
@@ -906,7 +907,7 @@ export function StepPathBBiometricScan({
             if (matchRes.ok && matchData.success && matchData.isMatched && matchData.hasFace !== false) {
               const confirmedScore = Number(matchData.matchScore) || 95.0;
               setFaceMismatchError(null);
-              await completeMatchSuccess(confirmedScore, liveFace);
+              await completeMatchSuccess(confirmedScore, liveFace, matchData.biometricToken);
               return;
             } else {
               // Real-Time Anti-Impersonation or Backend Error

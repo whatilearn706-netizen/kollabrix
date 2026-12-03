@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdminSession, recordAdminAuditLog } from '@/lib/admin/adminAuth';
 import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 import { FacultyPasscode, parseFacultySettings } from '@/lib/admin/facultyPasscodes';
-import { getMasterControlRecord, updateMasterControlSubkey } from '@/lib/admin/masterConfigStorage';
+import {
+  getPrivateServerConfigSubkey,
+  updatePrivateServerConfigSubkey,
+} from '@/lib/admin/masterConfigStorage';
 
 export const runtime = 'nodejs';
 
@@ -10,12 +13,12 @@ const SETTINGS_KEY = 'faculty_access_passcodes';
 
 async function loadFacultySettings(client: any) {
   try {
-    const master = await getMasterControlRecord();
-    if (master?.facultySettings) {
-      return parseFacultySettings(master.facultySettings);
+    const privateFaculty = await getPrivateServerConfigSubkey<any>('facultySettings', null);
+    if (privateFaculty) {
+      return parseFacultySettings(privateFaculty);
     }
   } catch (e) {
-    console.warn('Error reading facultySettings from master config:', e);
+    console.warn('Error reading facultySettings from private config:', e);
   }
 
   try {
@@ -31,7 +34,7 @@ async function loadFacultySettings(client: any) {
 }
 
 async function saveFacultySettings(client: any, val: any, updatedBy: string) {
-  await updateMasterControlSubkey('facultySettings', val);
+  await updatePrivateServerConfigSubkey('facultySettings', val);
   try {
     await client
       .from('platform_settings')

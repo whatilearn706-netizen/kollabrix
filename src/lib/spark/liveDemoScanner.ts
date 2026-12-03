@@ -1,3 +1,5 @@
+import { safePublicFetch } from '@/lib/security/ssrfGuard';
+
 export interface LiveDemoSnapshot {
   checked: boolean;
   url: string;
@@ -95,20 +97,17 @@ export async function fetchLiveDemoContext(rawUrl: string): Promise<LiveDemoSnap
   }
 
   const start = Date.now();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 7000);
 
   try {
-    const res = await fetch(parsed.toString(), {
+    const res = await safePublicFetch(parsed.toString(), {
       method: 'GET',
-      redirect: 'follow',
-      signal: controller.signal,
+      maxRedirects: 2,
+      timeoutMs: 7000,
       headers: {
         'User-Agent': 'Kollabrix-KA-Verifier/2.0 (Hackathon Demo Inspector)',
         Accept: 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
       },
     });
-    clearTimeout(timer);
 
     const latencyMs = Date.now() - start;
     const html = (await res.text()).slice(0, 120000);
@@ -183,13 +182,12 @@ export async function fetchLiveDemoContext(rawUrl: string): Promise<LiveDemoSnap
       summaryText: summaryLines.join('\n'),
     };
   } catch (err: any) {
-    clearTimeout(timer);
     return {
       ...empty,
       latencyMs: Date.now() - start,
-      errorReason: err?.name === 'AbortError' ? 'Timed out (>7s)' : err?.message || 'Connection failed',
+      errorReason: err?.name === 'AbortError' || err?.name === 'TimeoutError' ? 'Timed out (>7s)' : err?.message || 'Connection failed',
       summaryText: `LIVE DEMO URL CHECK (${parsed.toString()}): FAILED TO CONNECT (${
-        err?.name === 'AbortError' ? 'Timed out after 7s' : err?.message || 'Unreachable'
+        err?.name === 'AbortError' || err?.name === 'TimeoutError' ? 'Timed out after 7s' : err?.message || 'Unreachable'
       }).`,
     };
   }
@@ -205,19 +203,16 @@ export async function fetchExternalHackathonContext(rawUrl: string): Promise<Ext
     return { found: false, sourceUrl: rawUrl, title: '', summaryText: '' };
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 6000);
   try {
-    const res = await fetch(parsed.toString(), {
+    const res = await safePublicFetch(parsed.toString(), {
       method: 'GET',
-      redirect: 'follow',
-      signal: controller.signal,
+      maxRedirects: 2,
+      timeoutMs: 6000,
       headers: {
         'User-Agent': 'Kollabrix-KA-HackathonReader/2.0',
         Accept: 'text/html,application/xhtml+xml',
       },
     });
-    clearTimeout(timer);
     if (!res.ok) return { found: false, sourceUrl: parsed.toString(), title: '', summaryText: '' };
 
     const html = (await res.text()).slice(0, 100000);
@@ -238,7 +233,6 @@ export async function fetchExternalHackathonContext(rawUrl: string): Promise<Ext
       }Page Details / Tracks / Criteria Excerpt: ${bodyText}`,
     };
   } catch {
-    clearTimeout(timer);
     return { found: false, sourceUrl: parsed.toString(), title: '', summaryText: '' };
   }
 }

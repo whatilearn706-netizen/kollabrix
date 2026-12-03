@@ -253,6 +253,12 @@ function asTextArray(v: unknown): string[] {
 
 export async function POST(request: NextRequest) {
   try {
+    const { resolveVerifiedSupabaseUser } = await import('@/lib/security/serverAuth');
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required to export decks.' }, { status: 401 });
+    }
+
     const contentType = request.headers.get('content-type') || '';
     let deck: ScreeningDeck | undefined;
 
@@ -269,6 +275,9 @@ export async function POST(request: NextRequest) {
 
     if (!deck || !Array.isArray(deck.slides) || deck.slides.length === 0) {
       return NextResponse.json({ error: 'Invalid deck payload.' }, { status: 400 });
+    }
+    if (deck.slides.length > 25) {
+      deck = { ...deck, slides: deck.slides.slice(0, 25) };
     }
 
     const PptxGenJS = (await import('pptxgenjs')).default;

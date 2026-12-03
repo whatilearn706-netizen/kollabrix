@@ -1,51 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase as defaultClient } from '@/lib/supabase/client';
-import { createClient } from '@supabase/supabase-js';
 import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 import { parseFacultySettings } from '@/lib/admin/facultyPasscodes';
-import { getMasterControlRecord } from '@/lib/admin/masterConfigStorage';
+import { getPrivateServerConfigSubkey } from '@/lib/admin/masterConfigStorage';
+import { getStrictServiceClient, resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 export const runtime = 'nodejs';
 
 export async function GET(request: NextRequest) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
-
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-
-    const client = token
-      ? createClient(supabaseUrl, supabaseAnonKey, {
-          global: { headers: { Authorization: `Bearer ${token}` } },
-          auth: { persistSession: false },
-        })
-      : defaultClient;
-
-    let user: any = null;
-    if (token) {
-      const { data: userData } = await client.auth.getUser(token);
-      user = userData?.user;
-    } else {
-      const { data: sessionData } = await client.auth.getUser();
-      user = sessionData?.user;
-    }
+    const { user } = await resolveVerifiedSupabaseUser(request);
 
     if (!user) {
       return NextResponse.json({ isFaculty: false, isRevoked: false, authenticated: false });
     }
 
-    if (!isSupabaseConfigured()) {
-      return NextResponse.json({ isFaculty: true, isRevoked: false, authenticated: true });
+    const client = getStrictServiceClient();
+    if (!isSupabaseConfigured() || !client) {
+      return NextResponse.json({ isFaculty: false, isRevoked: false, authenticated: true });
     }
 
-    // 1. Check if user is in revoked list in master control or platform_settings
+    // 1. Check if user is in revoked list in private server config or platform_settings
     let rawSettings: any = null;
     try {
-      const master = await getMasterControlRecord();
-      if (master?.facultySettings) {
-        rawSettings = master.facultySettings;
-      }
+      rawSettings = await getPrivateServerConfigSubkey<any>('facultySettings', null);
     } catch {}
 
     if (!rawSettings) {

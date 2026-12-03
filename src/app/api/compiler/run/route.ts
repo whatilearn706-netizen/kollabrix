@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkUserOrCampusRateLimit, getClientIp } from '@/lib/security/ipRateLimit';
+import { resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 import { inspectCodeSafety } from '@/lib/security/codeSandboxGuard';
 
 export const dynamic = 'force-dynamic';
@@ -535,18 +536,24 @@ async function executeWithWandbox(language: string, code: string, stdin: string,
  */
 export async function POST(req: NextRequest) {
   try {
-    // 1. Collegiate Anti-Spam / Anti-DDoS Rate Limiting (Campus NAT friendly)
+    const { user } = await resolveVerifiedSupabaseUser(req);
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: 'Authentication required to execute code.' },
+        { status: 401 }
+      );
+    }
+
+    // 1. Collegiate Anti-Spam / Anti-DDoS Rate Limiting keyed on verified user.id
     const clientIp = getClientIp(req);
     const body: CompileRequest = await req.json();
-    const authHeader = req.headers.get('authorization') || '';
-    const userId = (body as any)?.userId || req.headers.get('x-user-id') || (authHeader.startsWith('Bearer ') ? authHeader.slice(7, 30) : null);
 
     const rateCheck = checkUserOrCampusRateLimit(
-      userId,
+      user.id,
       clientIp,
       40, // 40 compilations per 60 seconds per user
       60 * 1000,
-      10000, // Campus NAT ceiling: up to 10,000 req/min for entire campus Wi-Fi
+      10000,
       60 * 1000
     );
 

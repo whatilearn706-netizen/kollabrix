@@ -83,18 +83,7 @@ export async function middleware(request: NextRequest) {
   }
 
   if (pathname.startsWith('/arena/')) {
-    const cookies = request.cookies.getAll();
-    const hasSession =
-      user !== null ||
-      cookies.some(
-        (c) =>
-          c.name.includes('-auth-token') ||
-          c.name.startsWith('sb-') ||
-          c.name === 'next-auth.session-token' ||
-          c.name === 'linkora_user_session'
-      );
-
-    if (!hasSession) {
+    if (!user) {
       const loginUrl = new URL('/login', request.url);
       loginUrl.searchParams.set('next', pathname);
       return NextResponse.redirect(loginUrl);

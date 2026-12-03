@@ -1,38 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-import {
-  DEFAULT_SUPABASE_URL,
-  DEFAULT_SUPABASE_ANON_KEY,
-} from '@/lib/supabase/isConfigured';
-import { DEFAULT_SUPABASE_SERVICE_ROLE_KEY } from '@/lib/supabase/serviceKey';
 import { checkUserOrCampusRateLimit, getClientIp } from '@/lib/security/ipRateLimit';
+import { getStrictServiceClient, resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 function getAdminClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL;
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    DEFAULT_SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    DEFAULT_SUPABASE_ANON_KEY;
-  return createClient(url, key, { auth: { persistSession: false } });
+  return getStrictServiceClient();
 }
 
 export async function POST(request: NextRequest) {
   try {
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required to create a team.' }, { status: 401 });
+    }
+    const leaderUserId = user.id;
+
     const ip = getClientIp(request);
     const body = await request.json();
-    const { hackathonId, teamName, description, challengeId, leaderUserId } = body;
+    const { hackathonId, teamName, description, challengeId } = body;
 
-    // Rate-limit per user (allows 1500+ students on campus Wi-Fi without blocking)
     const rateLimit = checkUserOrCampusRateLimit(
       leaderUserId,
       ip,
-      20, // Max 20 team creations per 5 minutes per user
+      20,
       5 * 60 * 1000,
-      10000, // Campus NAT ceiling
+      10000,
       60 * 1000
     );
 
@@ -48,6 +42,9 @@ export async function POST(request: NextRequest) {
     }
 
     const admin = getAdminClient();
+    if (!admin) {
+      return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
+    }
     const teamId = crypto.randomUUID();
     const inviteCode = teamId.replace(/-/g, '').substring(0, 6).toUpperCase();
 

@@ -32,11 +32,15 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: true, sessions: [] });
     }
 
+    const userId = await getAuthUserId();
     const { searchParams } = new URL(request.url);
     const sessionId = searchParams.get('id');
 
-    // Allow fetching a shared session by ID so teammates can open shared Spark threads
+    // Fetch a specific Spark session only if caller is its owner or a verified collaborator on its linked project
     if (sessionId) {
+      if (!userId) {
+        return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+      }
       const { data, error } = await client
         .from('spark_sessions')
         .select('*')
@@ -46,10 +50,31 @@ export async function GET(request: NextRequest) {
       if (error || !data) {
         return NextResponse.json({ success: false, error: 'Session not found' }, { status: 404 });
       }
+
+      let hasAccess = data.user_id === userId;
+      if (!hasAccess && data.linked_project_id) {
+        const [{ data: proj }, { data: mem }] = await Promise.all([
+          client
+            .from('projects')
+            .select('owner_id')
+            .eq('id', data.linked_project_id)
+            .maybeSingle(),
+          client
+            .from('project_members')
+            .select('user_id')
+            .eq('project_id', data.linked_project_id)
+            .eq('user_id', userId)
+            .maybeSingle(),
+        ]);
+        hasAccess = proj?.owner_id === userId || Boolean(mem);
+      }
+
+      if (!hasAccess) {
+        return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+      }
       return NextResponse.json({ success: true, session: data });
     }
 
-    const userId = await getAuthUserId();
     if (!userId) {
       return NextResponse.json({ success: true, sessions: [] });
     }
@@ -88,6 +113,21 @@ export async function POST(request: NextRequest) {
 
     if (!title || !prompt || !blueprint) {
       return NextResponse.json({ success: false, error: 'Missing required session fields' }, { status: 400 });
+    }
+
+    if (linkedProjectId) {
+      const [{ data: proj }, { data: mem }] = await Promise.all([
+        client.from('projects').select('owner_id').eq('id', linkedProjectId).maybeSingle(),
+        client
+          .from('project_members')
+          .select('user_id')
+          .eq('project_id', linkedProjectId)
+          .eq('user_id', userId)
+          .maybeSingle(),
+      ]);
+      if (proj?.owner_id !== userId && !mem) {
+        return NextResponse.json({ success: false, error: 'Forbidden project link target' }, { status: 403 });
+      }
     }
 
     if (id) {

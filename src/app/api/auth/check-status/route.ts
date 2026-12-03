@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
+import { getStrictServiceClient, resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,14 +14,26 @@ const NO_CACHE_HEADERS = {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json().catch(() => ({}));
-    const userId = body.userId;
-
-    if (!userId) {
-      return NextResponse.json({ success: true, isSuspended: false }, { headers: NO_CACHE_HEADERS });
+    const { user: verifiedUser } = await resolveVerifiedSupabaseUser(request);
+    if (!verifiedUser) {
+      return NextResponse.json(
+        { success: false, error: 'Authentication required' },
+        { status: 401, headers: NO_CACHE_HEADERS }
+      );
     }
 
-    // Owner protection
+    const body = await request.json().catch(() => ({}));
+    const requestedUserId = typeof body.userId === 'string' ? body.userId : verifiedUser.id;
+    const isOwner = verifiedUser.email?.toLowerCase() === 'goyalmayank142@gmail.com';
+    const userId = isOwner ? requestedUserId : verifiedUser.id;
+
+    if (!isOwner && requestedUserId && requestedUserId !== verifiedUser.id) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden' },
+        { status: 403, headers: NO_CACHE_HEADERS }
+      );
+    }
+
     if (
       userId === '29359508-c755-424b-81a2-89e714577437' ||
       userId === '9343b52f-f7e8-4ed8-a8a1-476829811b53'
@@ -33,12 +45,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, isSuspended: false }, { headers: NO_CACHE_HEADERS });
     }
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-    const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-
-    const adminClient = createSupabaseClient(supabaseUrl, supabaseServiceKey, {
-      auth: { persistSession: false },
-    });
+    const adminClient = getStrictServiceClient();
+    if (!adminClient) {
+      return NextResponse.json({ success: true, isSuspended: false }, { headers: NO_CACHE_HEADERS });
+    }
 
     let isSuspended = false;
     let isDeleted = false;

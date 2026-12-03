@@ -35,6 +35,13 @@ export async function POST(request: NextRequest) {
       userId = user?.id || null;
     } catch {}
 
+    if (!userId) {
+      return NextResponse.json(
+        { error: 'Please sign in first to run AI Judge Audits.', requireAuth: true },
+        { status: 401 }
+      );
+    }
+
     const body = await request.json();
     const {
       repoUrl = '',
@@ -58,9 +65,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const judgeEnergyCost =
+      [repoUrl.trim(), hackathonUrl.trim(), liveDemoUrl.trim()].filter(Boolean).length >= 2 ? 9 : 5;
+
+    // Enforce plan entitlements BEFORE triggering external GitHub / Live Demo / Hackathon fetches (SSRF & DoS shield)
+    const { getKaEntitlements } = await import('@/lib/spark/plans');
+    const ent = await getKaEntitlements(userId, userId);
+    if (!ent.canJudgeAudit) {
+      return NextResponse.json(
+        {
+          error: 'Judge Audit requires Hackathon Pass (₹149 / 7 days) or KΛ Pro Builder (₹350/mo).',
+          upgradeRequired: true,
+          entitlements: ent,
+        },
+        { status: 402 }
+      );
+    }
+
     const client = getServiceClient();
 
-    // 1. Inspect GitHub repo, Live Demo deployment, and Hackathon details in parallel BEFORE consuming quota
+    // 1. Inspect GitHub repo, Live Demo deployment, and Hackathon details in parallel
     const [repoSnap, liveDemoSnap, dbHackathon, extHackathon] = await Promise.all([
       repoUrl.trim() ? fetchDeepGitHubContext(repoUrl.trim()) : Promise.resolve(null),
       liveDemoUrl.trim() ? fetchLiveDemoContext(liveDemoUrl.trim()) : Promise.resolve(null),
@@ -114,10 +138,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const judgeEnergyCost =
-      [repoUrl.trim(), hackathonUrl.trim(), liveDemoUrl.trim()].filter(Boolean).length >= 2 ? 9 : 5;
-
-    const quota = await consumeKaEnergyQuota(userId || ip, judgeEnergyCost, 'deep', false, userId, 'hackathon');
+    const quota = await consumeKaEnergyQuota(userId, judgeEnergyCost, 'deep', false, userId, 'hackathon');
     if (!quota.allowed) {
       return NextResponse.json(
         {

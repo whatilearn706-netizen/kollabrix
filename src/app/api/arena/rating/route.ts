@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMasterControlSubkey, updateMasterControlSubkey } from '@/lib/admin/masterConfigStorage';
+import { resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
+import { checkIpRateLimit } from '@/lib/security/ipRateLimit';
 import { getArenaDateKey } from '@/lib/arena/bountyCatalog';
 
 export const dynamic = 'force-dynamic';
@@ -100,9 +102,25 @@ export async function GET(request: NextRequest) {
 // POST: Record match outcome and calculate authentic ELO adjustment
 export async function POST(request: NextRequest) {
   try {
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json(
+        { success: false, guest: true, error: 'Authentication required to record Arena ELO.' },
+        { status: 401 }
+      );
+    }
+
+    const rate = checkIpRateLimit(`arena-rating:${user.id}`, 10, 10 * 60 * 1000, 10 * 60 * 1000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { success: false, error: 'Match rating submission rate limit exceeded.' },
+        { status: 429 }
+      );
+    }
+
     const body = await request.json();
     const {
-      userId,
+      userId: reqUserId,
       outcome, // 'win' | 'loss' | 'draw'
       timeRemaining = 0,
       matchDuration = 300,
@@ -112,13 +130,16 @@ export async function POST(request: NextRequest) {
       arena = 'web_dev',
     } = body;
 
-    if (isGuestUserId(userId)) {
-      return NextResponse.json({
-        success: false,
-        guest: true,
-        error: 'Guest sessions are temporary and are not saved. Sign in to save ELO & stats.',
-      }, { status: 401 });
+    if (reqUserId && reqUserId !== user.id) {
+      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
     }
+    const userId = user.id;
+
+    // Clamp match telemetry to sane bounds to prevent rating manipulation
+    const safeMatchDuration = Math.max(30, Math.min(3600, Number(matchDuration) || 300));
+    const safeTimeRemaining = Math.max(0, Math.min(safeMatchDuration, Number(timeRemaining) || 0));
+    const safeTotalTests = Math.max(1, Math.min(100, Number(totalTests) || 3));
+    const safeTestsPassed = Math.max(0, Math.min(safeTotalTests, Number(testsPassed) || 0));
 
     const allRatings = await getMasterControlSubkey<Record<string, UserArenaStats>>(
       'arena_user_ratings',
@@ -139,18 +160,18 @@ export async function POST(request: NextRequest) {
       // Base win gain: +24 ELO
       delta = 24;
       // Speed bonus: If solved in under 50% of the match time limit, award +6 bonus ELO
-      if (timeRemaining > (matchDuration * 0.5)) {
+      if (safeTimeRemaining > (safeMatchDuration * 0.5)) {
         delta += 6;
       }
       // If tests were clean sweep (e.g. 3/3), award +2
-      if (testsPassed >= totalTests && totalTests > 1) {
+      if (safeTestsPassed >= safeTotalTests && safeTotalTests > 1) {
         delta += 2;
       }
     } else if (isLoss) {
       // Base loss penalty: -16 ELO
       delta = -16;
       // Partial credit: If user passed at least 1 test case before time ran out, soften the loss to -12
-      if (testsPassed > 0) {
+      if (safeTestsPassed > 0) {
         delta = -12;
       }
     } else {

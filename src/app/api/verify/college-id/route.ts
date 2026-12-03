@@ -1,29 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-import { getMasterControlSubkey, updateMasterControlSubkey } from '@/lib/admin/masterConfigStorage';
+import { getPrivateServerConfigSubkey } from '@/lib/admin/masterConfigStorage';
 import { StudentIdVerification, StudentIdVerificationStats } from '@/types/verification';
 import { verifyAdminSession } from '@/lib/admin/adminAuth';
+import { getStrictServiceClient, resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 function getSupabaseAdmin() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    '';
-  return createClient(url, key, { auth: { persistSession: false } });
+  return getStrictServiceClient();
 }
 
 async function getTelegramConfig(): Promise<{ botToken: string; chatId: string; configured: boolean }> {
   try {
-    const icpcTg = await getMasterControlSubkey<{ botToken?: string; chatId?: string }>('icpc_telegram_config', {});
+    const icpcTg = await getPrivateServerConfigSubkey<{ botToken?: string; chatId?: string }>('icpc_telegram_config', {});
     if (icpcTg?.botToken && icpcTg?.chatId) {
       return { botToken: icpcTg.botToken.trim(), chatId: icpcTg.chatId.trim(), configured: true };
     }
-    const watchdog = await getMasterControlSubkey<{ telegramBotToken?: string; telegramChatId?: string }>('security_watchdog_v1', {});
+    const watchdog = await getPrivateServerConfigSubkey<{ telegramBotToken?: string; telegramChatId?: string }>('security', {});
     if (watchdog?.telegramBotToken && watchdog?.telegramChatId) {
       return { botToken: watchdog.telegramBotToken.trim(), chatId: watchdog.telegramChatId.trim(), configured: true };
     }
@@ -88,6 +83,7 @@ https://kollabrix.in/control-center-7x9?tab=id_verifications`;
 // Authoritative dedicated storage reader
 async function loadAllIdVerifications(): Promise<StudentIdVerification[]> {
   const supabase = getSupabaseAdmin();
+  if (!supabase) return [];
   try {
     const { data: dedicated } = await supabase
       .from('platform_settings')
@@ -106,6 +102,7 @@ async function loadAllIdVerifications(): Promise<StudentIdVerification[]> {
 // Authoritative dual storage writer
 async function saveAllIdVerifications(requests: StudentIdVerification[]): Promise<void> {
   const supabase = getSupabaseAdmin();
+  if (!supabase) return;
   const now = new Date().toISOString();
 
   try {
@@ -123,39 +120,10 @@ async function saveAllIdVerifications(requests: StudentIdVerification[]): Promis
   }
 }
 
-// Helper: Authorize administrator access strictly & authoritatively
+// Helper: Authorize administrator access strictly via verified Supabase admin session
 async function checkAdminAuthorization(
-  request: NextRequest,
-  token: string | null
+  request: NextRequest
 ): Promise<{ isAuthorized: boolean; email?: string; userId?: string }> {
-  // Method 0: Check verified platform owner ID passed in headers/query from admin control center
-  const reqAdminId = request.headers.get('x-admin-id') || request.nextUrl.searchParams.get('adminId');
-  if (
-    reqAdminId === '29359508-c755-424b-81a2-89e714577437' ||
-    reqAdminId === '9343b52f-f7e8-4ed8-a8a1-476829811b53'
-  ) {
-    return {
-      isAuthorized: true,
-      email: 'goyalmayank142@gmail.com',
-      userId: reqAdminId,
-    };
-  }
-
-  if (reqAdminId) {
-    try {
-      const supabaseAdmin = getSupabaseAdmin();
-      const { data: p } = await supabaseAdmin
-        .from('profiles')
-        .select('role, user_id, username')
-        .eq('user_id', reqAdminId)
-        .maybeSingle();
-      if (p?.role === 'admin' || p?.role === 'moderator') {
-        return { isAuthorized: true, userId: reqAdminId, email: p.username };
-      }
-    } catch (e) {}
-  }
-
-  // Method 1: Standard verifyAdminSession
   try {
     const adminSession = await verifyAdminSession(request);
     if (adminSession.authorized) {
@@ -165,53 +133,7 @@ async function checkAdminAuthorization(
         userId: adminSession.user?.id || adminSession.profile?.user_id,
       };
     }
-  } catch (e) {}
-
-  // Method 2: Inspect bearer token directly against owner credentials and profiles.role
-  if (token) {
-    try {
-      const supabaseAdmin = getSupabaseAdmin();
-      const { data } = await supabaseAdmin.auth.getUser(token);
-      const user = data?.user;
-      if (user) {
-        const isOwner =
-          user.id === '29359508-c755-424b-81a2-89e714577437' ||
-          user.email?.toLowerCase() === 'goyalmayank142@gmail.com';
-
-        if (isOwner) {
-          return {
-            isAuthorized: true,
-            email: user.email || 'goyalmayank142@gmail.com',
-            userId: user.id,
-          };
-        }
-
-        const { data: profile } = await supabaseAdmin
-          .from('profiles')
-          .select('role, user_id, username')
-          .eq('user_id', user.id)
-          .maybeSingle();
-
-        if (profile?.role === 'admin' || profile?.role === 'moderator') {
-          return {
-            isAuthorized: true,
-            email: user.email || profile.username,
-            userId: user.id,
-          };
-        }
-
-        const metaRole = user.user_metadata?.role || user.app_metadata?.role;
-        if (metaRole === 'admin' || metaRole === 'moderator') {
-          return {
-            isAuthorized: true,
-            email: user.email,
-            userId: user.id,
-          };
-        }
-      }
-    } catch (e) {}
-  }
-
+  } catch {}
   return { isAuthorized: false };
 }
 
@@ -219,29 +141,25 @@ async function checkAdminAuthorization(
 export async function GET(request: NextRequest) {
   try {
     const supabaseAdmin = getSupabaseAdmin();
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
-
-    let authUser: any = null;
-    if (token) {
-      const { data } = await supabaseAdmin.auth.getUser(token);
-      authUser = data?.user;
+    if (!supabaseAdmin) {
+      return NextResponse.json({ success: false, error: 'Database service unavailable' }, { status: 503 });
     }
 
+    const { user: authUser } = await resolveVerifiedSupabaseUser(request);
     const { searchParams } = new URL(request.url);
     const isAdminView = searchParams.get('admin') === 'true';
 
-    const allRequests = await loadAllIdVerifications();
-
     // If Admin requested full queue
     if (isAdminView) {
-      const adminAuth = await checkAdminAuthorization(request, token);
+      const adminAuth = await checkAdminAuthorization(request);
       if (!adminAuth.isAuthorized) {
         return NextResponse.json(
           { success: false, error: 'Unauthorized. Admin privileges required to view verification queue.' },
           { status: 403 }
         );
       }
+
+      const allRequests = await loadAllIdVerifications();
 
       // Calculate stats
       const stats: StudentIdVerificationStats = {
@@ -266,22 +184,18 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Regular Student: Return their personal verification request status
-    const targetUserId = authUser?.id || searchParams.get('userId');
-    const targetUsername = authUser?.email?.split('@')[0] || searchParams.get('username');
-
-    let myRequest = null;
-    if (targetUserId) {
-      myRequest = allRequests.find((r) => r.userId === targetUserId) || null;
-    }
-    if (!myRequest && targetUsername) {
-      const cleanU = targetUsername.toLowerCase().trim();
-      myRequest = allRequests.find((r) => r.username?.toLowerCase().trim() === cleanU) || null;
+    if (!authUser) {
+      return NextResponse.json(
+        { success: false, error: 'Authentication required' },
+        { status: 401 }
+      );
     }
 
-    if (!targetUserId && !targetUsername && !myRequest) {
-      return NextResponse.json({ success: true, myRequest: null, isVerified: false });
-    }
+    const allRequests = await loadAllIdVerifications();
+
+    // Regular Student: Strictly return only the authenticated user's own verification request status
+    const targetUserId = authUser.id;
+    const myRequest = allRequests.find((r) => r.userId === targetUserId) || null;
 
     // Also check profiles table for college name
     let profileCollege: string | null = null;
@@ -314,15 +228,12 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const supabaseAdmin = getSupabaseAdmin();
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
-
-    let authUser: any = null;
-    if (token) {
-      try {
-        const { data: authData } = await supabaseAdmin.auth.getUser(token);
-        authUser = authData?.user;
-      } catch (e) {}
+    if (!supabaseAdmin) {
+      return NextResponse.json({ success: false, error: 'Database service unavailable' }, { status: 503 });
+    }
+    const { user: authUser } = await resolveVerifiedSupabaseUser(request);
+    if (!authUser) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
     }
 
     const body = await request.json().catch(() => ({}));
@@ -330,51 +241,29 @@ export async function POST(request: NextRequest) {
       collegeName,
       studentRollNumber,
       idCardImage,
-      userId: bodyUserId,
-      username: bodyUsername,
       verificationType,
       designation,
       department,
       facultyEmail,
     } = body;
 
-    let effectiveUserId = authUser?.id || bodyUserId;
-    let email = authUser?.email || '';
-    let username = authUser?.email?.split('@')[0] || bodyUsername || 'student';
+    let effectiveUserId = authUser.id;
+    const email = authUser.email || '';
+    let username = authUser.email?.split('@')[0] || 'student';
     let displayName = username;
 
-    if (effectiveUserId) {
-      try {
-        const { data: p } = await supabaseAdmin
-          .from('profiles')
-          .select('user_id, username, display_name')
-          .eq('user_id', effectiveUserId)
-          .maybeSingle();
+    try {
+      const { data: p } = await supabaseAdmin
+        .from('profiles')
+        .select('user_id, username, display_name')
+        .eq('user_id', effectiveUserId)
+        .maybeSingle();
 
-        if (p) {
-          if (p.username) username = p.username;
-          if (p.display_name) displayName = p.display_name;
-        }
-      } catch (e) {}
-    } else if (bodyUsername) {
-      try {
-        const { data: p } = await supabaseAdmin
-          .from('profiles')
-          .select('user_id, username, display_name')
-          .ilike('username', bodyUsername.trim())
-          .maybeSingle();
-
-        if (p) {
-          effectiveUserId = p.user_id;
-          if (p.username) username = p.username;
-          if (p.display_name) displayName = p.display_name;
-        }
-      } catch (e) {}
-    }
-
-    if (!effectiveUserId) {
-      effectiveUserId = username && username !== 'student' ? `uid-${username}` : `uid-${Date.now().toString(36)}`;
-    }
+      if (p) {
+        if (p.username) username = p.username;
+        if (p.display_name) displayName = p.display_name;
+      }
+    } catch (e) {}
 
     const isFaculty = verificationType === 'faculty_id';
     const cleanCollege = (collegeName || '').trim() || 'Collegiate Institution';
@@ -485,10 +374,11 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   try {
     const supabaseAdmin = getSupabaseAdmin();
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
+    if (!supabaseAdmin) {
+      return NextResponse.json({ success: false, error: 'Database service unavailable' }, { status: 503 });
+    }
 
-    const adminAuth = await checkAdminAuthorization(request, token);
+    const adminAuth = await checkAdminAuthorization(request);
     if (!adminAuth.isAuthorized) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized. Administrator privileges required to moderate verifications.' },

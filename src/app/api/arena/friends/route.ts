@@ -115,8 +115,14 @@ const STATUS_WEIGHT: Record<PresenceStatus, number> = {
 
 export async function GET(request: NextRequest) {
   try {
+    const { resolveVerifiedSupabaseUser } = await import('@/lib/security/serverAuth');
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
+
     const { searchParams } = new URL(request.url);
-    const userId = (searchParams.get('userId') || '').trim();
+    const userId = user.id;
     const q = (searchParams.get('q') || '').trim().toLowerCase();
 
     const [assignedUid, graphRaw, allRatings, allIdentitiesRaw] = await Promise.all([
@@ -299,13 +305,19 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const { resolveVerifiedSupabaseUser } = await import('@/lib/security/serverAuth');
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
+
     const body = await request.json();
     const action = String(body?.action || '').trim();
-    const userId = String(body?.userId || '').trim();
-
-    if (!userId) {
-      return NextResponse.json({ success: false, error: 'Missing userId' }, { status: 400 });
+    const reqUserId = String(body?.userId || '').trim();
+    if (reqUserId && reqUserId !== user.id) {
+      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
     }
+    const userId = user.id;
 
     const graphRaw = await getMasterControlSubkey<SocialGraphState>(
       'arena_social_graph_v1',

@@ -76,21 +76,17 @@ export async function GET() {
  */
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { action, payload, secretToken } = body;
-
-    // Verify admin access
+    // Verify admin access strictly via authenticated admin session
     const adminSession = await verifyAdminSession(req);
-    const hasSecretKey =
-      secretToken === process.env.ADMIN_CONTROL_SECRET ||
-      secretToken === 'kollabrix-master-7x9';
-
-    if (!adminSession.authorized && !hasSecretKey) {
+    if (!adminSession.authorized) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized: Admin privileges required.' },
-        { status: 401 }
+        { status: adminSession.status || 401 }
       );
     }
+
+    const body = await req.json();
+    const { action, payload } = body;
 
     // Load existing config
     const rawConfig = await getMasterControlSubkey<CampusWarConfig | null>(

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRoom, saveRoom } from '@/lib/arena/roomStorage';
 import { DEFAULT_ARENA_QUESTIONS } from '@/types/arenaDuel';
+import { resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -9,8 +10,14 @@ export const runtime = 'nodejs';
 // POST: Realtime multiplayer room actions & state synchronization
 export async function POST(request: NextRequest) {
   try {
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
+
     const body = await request.json();
-    const { code, action, playerId, payload } = body;
+    const { code, action, payload } = body;
+    const playerId = user.id;
 
     if (!code) {
       return NextResponse.json({ success: false, error: 'Room code required' }, { status: 400 });
@@ -21,10 +28,26 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Room not found' }, { status: 404 });
     }
 
+    const isHost = Boolean(room.hostId && room.hostId === playerId);
+    const isParticipant =
+      isHost ||
+      room.alphaPlayers.some((p) => p.id === playerId) ||
+      room.omegaPlayers.some((p) => p.id === playerId);
+
+    if (!isParticipant) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden: You are not a member of this room.' },
+        { status: 403 }
+      );
+    }
+
     const now = new Date().toISOString();
 
     switch (action) {
       case 'start_match': {
+        if (!isHost) {
+          return NextResponse.json({ success: false, error: 'Only the room host can start the match.' }, { status: 403 });
+        }
         room.status = 'starting';
         room.startedAt = payload?.startedAt || new Date(Date.now() + 3800).toISOString();
         if (payload?.timeLimit) {
@@ -50,6 +73,9 @@ export async function POST(request: NextRequest) {
       }
 
       case 'close_room': {
+        if (!isHost) {
+          return NextResponse.json({ success: false, error: 'Only the room host can close the room.' }, { status: 403 });
+        }
         room.status = 'closed';
         break;
       }
@@ -81,6 +107,9 @@ export async function POST(request: NextRequest) {
       }
 
       case 'toggle_bot': {
+        if (!isHost) {
+          return NextResponse.json({ success: false, error: 'Only the room host can configure bots.' }, { status: 403 });
+        }
         const isBotEnabled = Boolean(payload?.isBotEnabled);
         room.isBotEnabled = isBotEnabled;
         if (isBotEnabled) {
@@ -127,10 +156,11 @@ export async function POST(request: NextRequest) {
       }
 
       case 'cheat_flag': {
-        const cheaterId = payload?.cheaterId || playerId;
+        // Users may only post telemetry events bound to their own verified identity
+        const cheaterId = playerId;
         const cheaterName = payload?.cheaterName || 'Player';
-        const strikeCount = Number(payload?.strikeCount) || 1;
-        const reason = payload?.reason || 'Screen / tab switch detected';
+        const strikeCount = Math.min(20, Math.max(1, Number(payload?.strikeCount) || 1));
+        const reason = String(payload?.reason || 'Screen / tab switch detected').slice(0, 200);
 
         if (!room.cheatIncidents) {
           room.cheatIncidents = [];
@@ -170,9 +200,9 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ success: false, error: 'Match is not actively running' }, { status: 400 });
         }
 
-        // 2. Actor must be a registered participant in this room
-        const isAlpha = room.alphaPlayers.some((p) => p.id === playerId || p.name === payload?.playerName);
-        const isOmega = room.omegaPlayers.some((p) => p.id === playerId || p.name === payload?.playerName);
+        // 2. Actor must be a registered participant by strict verified playerId (never display name matching)
+        const isAlpha = room.alphaPlayers.some((p) => p.id === playerId);
+        const isOmega = room.omegaPlayers.some((p) => p.id === playerId);
 
         if (!isAlpha && !isOmega) {
           return NextResponse.json(
@@ -183,7 +213,7 @@ export async function POST(request: NextRequest) {
 
         // 3. Winner is locked strictly to the first verified participant's squad (or opposing squad on forfeit)
         const isForfeit = payload?.forfeit === true;
-        const actorIsAlpha = room.alphaPlayers.some((p) => p.id === playerId);
+        const actorIsAlpha = isAlpha;
         const actorTeam: 'Team Alpha' | 'Team Omega' = actorIsAlpha ? 'Team Alpha' : isOmega ? 'Team Omega' : 'Team Alpha';
         const winningTeam: 'Team Alpha' | 'Team Omega' = isForfeit
           ? (actorTeam === 'Team Alpha' ? 'Team Omega' : 'Team Alpha')
@@ -192,13 +222,13 @@ export async function POST(request: NextRequest) {
         // 4. Update winner's verified test case score (when solved, not forfeited)
         if (!isForfeit) {
           const totalTests = room.question?.testCases?.length || 3;
-          const reportedPassed = Math.max(Number(payload?.testsPassed) || totalTests, 1);
+          const reportedPassed = Math.min(totalTests, Math.max(Number(payload?.testsPassed) || totalTests, 1));
 
           if (winningTeam === 'Team Alpha') {
-            const p = room.alphaPlayers.find((x) => x.id === playerId || x.name === payload?.playerName);
+            const p = room.alphaPlayers.find((x) => x.id === playerId);
             if (p) p.testsPassed = reportedPassed;
           } else {
-            const p = room.omegaPlayers.find((x) => x.id === playerId || x.name === payload?.playerName);
+            const p = room.omegaPlayers.find((x) => x.id === playerId);
             if (p) p.testsPassed = reportedPassed;
           }
         }

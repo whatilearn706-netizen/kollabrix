@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { supabase } from '@/lib/supabase/client';
-import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 import { hashHackathonPassword, generateJoinCode } from '@/lib/security/hackathonSecurity';
-import { DEFAULT_SUPABASE_SERVICE_ROLE_KEY } from '@/lib/supabase/serviceKey';
+import {
+  getStrictServiceClient,
+  isVerifiedFacultyUser,
+  resolveVerifiedSupabaseUser,
+} from '@/lib/security/serverAuth';
 
 export const runtime = 'nodejs';
 
@@ -35,21 +37,27 @@ function parseToIso(dateStr?: string | null, clientTzOffsetMin?: number): string
 
 export async function POST(request: NextRequest) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ error: 'Creator authentication required.' }, { status: 401 });
+    }
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || DEFAULT_SUPABASE_SERVICE_ROLE_KEY;
+    const dbClient = getStrictServiceClient();
+    if (!isSupabaseConfigured() || !dbClient) {
+      return NextResponse.json({ error: 'Database service unavailable.' }, { status: 503 });
+    }
 
-    // Use service role admin client to ensure faculty-created hackathons always persist directly to PostgreSQL
-    const dbClient = createSupabaseClient(supabaseUrl, serviceRoleKey || supabaseAnonKey, {
-      auth: { persistSession: false },
-    });
+    const creatorId = user.id;
+    const isFaculty = await isVerifiedFacultyUser(creatorId);
+    if (!isFaculty) {
+      return NextResponse.json(
+        { error: 'Forbidden: Hosting college hackathons is restricted to verified faculty members and administrators.' },
+        { status: 403 }
+      );
+    }
 
     const body = await request.json();
     const {
-      creatorId,
       title,
       organizer,
       description,
@@ -85,36 +93,6 @@ export async function POST(request: NextRequest) {
       logoUrl,
       logo_url,
     } = body;
-
-    if (!creatorId) {
-      return NextResponse.json({ error: 'Creator authentication required.' }, { status: 401 });
-    }
-
-    // Verify faculty or administrator privileges
-    if (isSupabaseConfigured()) {
-      try {
-        const { data: creatorProfile } = await dbClient
-          .from('profiles')
-          .select('role, faculty_verified')
-          .eq('user_id', creatorId)
-          .maybeSingle();
-
-        const isFaculty =
-          creatorProfile?.role === 'teacher' ||
-          creatorProfile?.role === 'faculty' ||
-          creatorProfile?.role === 'admin' ||
-          Boolean(creatorProfile?.faculty_verified);
-
-        if (creatorProfile && !isFaculty) {
-          return NextResponse.json(
-            { error: 'Forbidden: Hosting college hackathons is restricted to verified faculty members and administrators.' },
-            { status: 403 }
-          );
-        }
-      } catch (authErr) {
-        console.warn('Faculty verification check notice:', authErr);
-      }
-    }
 
     if (!title || !description || !registrationDeadline || !startDate) {
       return NextResponse.json(

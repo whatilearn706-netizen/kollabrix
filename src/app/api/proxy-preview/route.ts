@@ -1,10 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
+import { checkIpRateLimit } from '@/lib/security/ipRateLimit';
+import { safePublicFetch } from '@/lib/security/ssrfGuard';
+import { escapeHtml } from '@/lib/security/urlSanitizer';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 export const runtime = 'nodejs';
 
 export async function GET(request: NextRequest) {
+  const { user } = await resolveVerifiedSupabaseUser(request);
+  if (!user) {
+    return new NextResponse('Authentication required', { status: 401 });
+  }
+
+  const rate = checkIpRateLimit(`proxy-preview:${user.id}`, 40, 5 * 60 * 1000, 5 * 60 * 1000);
+  if (!rate.allowed) {
+    return new NextResponse('Rate limit exceeded', { status: 429 });
+  }
+
   const { searchParams } = new URL(request.url);
   const targetUrl = searchParams.get('url');
 
@@ -19,7 +33,7 @@ export async function GET(request: NextRequest) {
           </div>
         </body>
       </html>`,
-      { headers: { 'Content-Type': 'text/html' } }
+      { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': 'sandbox' } }
     );
   }
 
@@ -30,57 +44,31 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const parsedTarget = new URL(normalizedUrl);
-    const host = parsedTarget.hostname.toLowerCase();
-
-    // Security Defense: Block private IPs, cloud metadata endpoints, loopback, and internal network scans
-    if (
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host === '0.0.0.0' ||
-      host === '::1' ||
-      host === '169.254.169.254' ||
-      host.startsWith('10.') ||
-      host.startsWith('192.168.') ||
-      /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host) ||
-      host.endsWith('.internal') ||
-      host.endsWith('.local')
-    ) {
-      return new NextResponse(
-        `<!DOCTYPE html><html><body style="background:#0f172a;color:#ef4444;font-family:sans-serif;padding:32px;text-align:center;">
-          <h3 style="margin-bottom:8px;">⚠️ Security Protection Notice</h3>
-          <p style="color:#94a3b8;font-size:13px;max-width:400px;margin:0 auto;">Embedding internal loopback addresses or private local networks is blocked by the Kollabrix Security Shield.</p>
-        </body></html>`,
-        { status: 403, headers: { 'Content-Type': 'text/html' } }
-      );
-    }
-
-    // Fetch target URL with browser-like user agent
-    const response = await fetch(parsedTarget.toString(), {
+    const response = await safePublicFetch(normalizedUrl, {
+      maxRedirects: 2,
+      timeoutMs: 10000,
       headers: {
         'User-Agent':
           'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
         Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
         'Accept-Language': 'en-US,en;q=0.9',
-        'Upgrade-Insecure-Requests': '1',
       },
-      redirect: 'follow',
     });
 
-    const contentType = response.headers.get('content-type') || '';
+    const contentType = (response.headers.get('content-type') || 'application/octet-stream').toLowerCase();
 
-    // If it's HTML, inject base tag, strip meta CSP/XFO, and apply anti-frame-busting shim
-    if (contentType.includes('text/html')) {
-      let html = await response.text();
+    // Serve proxied HTML inside a strict opaque-origin CSP sandbox so external sites can NEVER read kollabrix.in tokens
+    if (contentType.includes('text/html') || contentType.includes('application/xhtml+xml')) {
+      let html = (await response.text()).slice(0, 1_500_000);
 
-      // 1. Strip meta CSP and X-Frame-Options tags that block embedding from inside the DOM
+      // 1. Strip meta CSP and X-Frame-Options tags that interfere with iframe display
       html = html.replace(/<meta[^>]*http-equiv=["']?(?:content-security-policy|x-frame-options)["']?[^>]*>/gi, '');
 
-      // 2. Base tag ensures relative scripts, styles, and images load directly from the target domain (using final URL after any redirects)
-      const finalUrl = response.url || parsedTarget.href;
+      // 2. Base tag ensures relative styles/images resolve cleanly using escaped final URL
+      const finalUrl = escapeHtml(response.url || normalizedUrl);
       const baseTag = `<base href="${finalUrl}">`;
 
-      // 3. Neutralize frame-busting scripts (e.g. if (top !== self) top.location = self.location)
+      // 3. Neutralize frame-busting references
       const antiBustScript = `
         <script>
           try {
@@ -101,48 +89,64 @@ export async function GET(request: NextRequest) {
         status: response.status,
         headers: {
           'Content-Type': 'text/html; charset=utf-8',
-          'Access-Control-Allow-Origin': '*',
+          'Content-Security-Policy': 'sandbox allow-scripts allow-forms allow-popups',
+          'X-Content-Type-Options': 'nosniff',
           'Cache-Control': 'no-store, no-cache, must-revalidate',
-          // Explicitly omit X-Frame-Options and Content-Security-Policy to allow embedding!
         },
       });
     }
 
-    // Pass through non-HTML content (CSS, JS, images, fonts)
+    // Pass through non-HTML content while sandboxing active XML/SVG formats
     const buffer = await response.arrayBuffer();
+    const isUnsafeActiveType = contentType.includes('svg') || contentType.includes('xml') || contentType.includes('javascript');
     return new NextResponse(buffer, {
       status: response.status,
       headers: {
         'Content-Type': contentType,
-        'Access-Control-Allow-Origin': '*',
+        'X-Content-Type-Options': 'nosniff',
+        ...(isUnsafeActiveType ? { 'Content-Security-Policy': 'sandbox' } : {}),
         'Cache-Control': 'public, max-age=3600',
       },
     });
   } catch (err: any) {
+    const isBlocked = String(err?.message || '').startsWith('SSRF_BLOCKED:');
+    const safeDisplayUrl = escapeHtml(normalizedUrl);
+    const safeHrefUrl = /^https?:\/\//i.test(normalizedUrl) ? escapeHtml(normalizedUrl) : '#';
     return new NextResponse(
       `<!DOCTYPE html>
       <html>
-        <head><meta charset="utf-8"><title>Preview Offline</title></head>
+        <head><meta charset="utf-8"><title>${isBlocked ? 'Security Protection Notice' : 'Preview Offline'}</title></head>
         <body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#0b0f19;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;padding:24px;box-sizing:border-box;">
           <div style="max-width:440px;background:#131b2e;border:1px solid #1e293b;border-radius:16px;padding:32px;text-align:center;box-shadow:0 20px 25px -5px rgba(0,0,0,0.5);">
             <div style="width:48px;height:48px;border-radius:12px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.25);margin:0 auto 16px;display:flex;align-items:center;justify-content:center;color:#ef4444;font-size:20px;">
-              🌐
+              ${isBlocked ? '🛡️' : '🌐'}
             </div>
-            <h3 style="margin:0 0 8px;font-size:16px;font-weight:700;color:#fff;">Live Preview Standby</h3>
+            <h3 style="margin:0 0 8px;font-size:16px;font-weight:700;color:#fff;">${isBlocked ? 'Internal Address Blocked' : 'Live Preview Standby'}</h3>
             <p style="margin:0 0 20px;font-size:12px;color:#94a3b8;line-height:1.6;">
-              Could not embed <strong>${normalizedUrl}</strong> directly inside the frame. The target host may be offline or requiring authentication.
+              ${
+                isBlocked
+                  ? 'Embedding internal or private network addresses is blocked by the Kollabrix Security Shield.'
+                  : `Could not embed <strong>${safeDisplayUrl}</strong> directly inside the frame. The target host may be offline or requiring authentication.`
+              }
             </p>
-            <div style="display:flex;gap:10px;justify-content:center;">
-              <a href="${normalizedUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#3b82f6;color:#fff;text-decoration:none;font-size:12px;font-weight:600;padding:10px 18px;border-radius:10px;">
+            ${
+              isBlocked
+                ? ''
+                : `<div style="display:flex;gap:10px;justify-content:center;">
+              <a href="${safeHrefUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#3b82f6;color:#fff;text-decoration:none;font-size:12px;font-weight:600;padding:10px 18px;border-radius:10px;">
                 Open in External Tab ↗
               </a>
-            </div>
+            </div>`
+            }
           </div>
         </body>
       </html>`,
       {
-        status: 200,
-        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        status: isBlocked ? 403 : 200,
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Security-Policy': 'sandbox',
+        },
       }
     );
   }

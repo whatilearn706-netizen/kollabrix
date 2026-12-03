@@ -743,8 +743,18 @@ export async function consumeKaEnergyQuota(
   const extraReserve = Math.max(0, Number(planRec.extraEnergyPercent || 0));
   const totalRemaining = cycleRemaining + extraReserve;
 
-  // 1. Guest preview: 1 free message (uses 100% of guest preview battery)
+  // 1. Guest preview: restricted strictly to 1 free general Instant chat message (never Deep or Hackathon Studio tools)
   if (!isAuth) {
+    if (tier === 'deep' || contextMode === 'hackathon') {
+      return {
+        allowed: false,
+        effectiveTier: tier,
+        energyCost: 0,
+        requireAuth: true,
+        error: 'Please sign in to access deep audits and Hackathon Studio tools.',
+        entitlements: await getKaEntitlements(actorKey, userId, usageState),
+      };
+    }
     if (cycleRemaining <= 0) {
       return {
         allowed: false,

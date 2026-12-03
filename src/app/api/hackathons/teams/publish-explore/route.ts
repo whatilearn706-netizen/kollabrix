@@ -1,47 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-import { DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY } from '@/lib/supabase/isConfigured';
+import { getStrictServiceClient, resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-function getAdminClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL;
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    DEFAULT_SUPABASE_ANON_KEY;
-  return createClient(url, key, { auth: { persistSession: false } });
-}
-
-function extractAuthToken(request: NextRequest): string {
-  const authHeader = request.headers.get('authorization') || '';
-  if (authHeader.startsWith('Bearer ')) return authHeader.slice(7).trim();
-  try {
-    const cookies = request.cookies.getAll();
-    for (const c of cookies) {
-      if (c.name.includes('-auth-token') || c.name.startsWith('sb-')) {
-        try {
-          const raw = decodeURIComponent(c.value);
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed[0]) return parsed[0];
-          if (parsed && parsed.access_token) return parsed.access_token;
-        } catch {
-          if (c.value && c.value.length > 40) return c.value;
-        }
-      }
-    }
-  } catch {}
-  return '';
-}
-
 export async function POST(request: NextRequest) {
   try {
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+    }
+    const authenticatedUserId = user.id;
+
+    const admin = getStrictServiceClient();
+    if (!admin) {
+      return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
+    }
+
     const body = await request.json();
     const {
       teamId,
       hackathonId,
-      action = 'publish', // 'publish' or 'delist'
+      action = 'publish',
       title,
       summary,
       description,
@@ -51,34 +31,10 @@ export async function POST(request: NextRequest) {
       required_skills = ['Full Stack', 'Software Engineering'],
       desired_roles = ['Frontend Developer', 'Backend Developer'],
       desired_team_size = 4,
-      userId: explicitUserId,
     } = body;
 
     if (!teamId) {
       return NextResponse.json({ error: 'Team ID is required.' }, { status: 400 });
-    }
-
-    const admin = getAdminClient();
-    let authenticatedUserId: string | null = null;
-    const token = extractAuthToken(request);
-
-    if (token) {
-      try {
-        const { data: authData } = await admin.auth.getUser(token);
-        if (authData?.user) authenticatedUserId = authData.user.id;
-      } catch {}
-    }
-
-    if (!authenticatedUserId) {
-      authenticatedUserId =
-        request.headers.get('x-user-id') ||
-        request.cookies.get('linkora_user_id')?.value ||
-        explicitUserId ||
-        null;
-    }
-
-    if (!authenticatedUserId) {
-      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
     }
 
     // Verify user is leader or member of this team

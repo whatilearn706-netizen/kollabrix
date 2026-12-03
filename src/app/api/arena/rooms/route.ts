@@ -3,6 +3,8 @@ import { getRoom, saveRoom, getAllActiveRooms, deleteRoom, ArenaRoom, ArenaPlaye
 import { DEFAULT_ARENA_QUESTIONS, DuelQuestion } from '@/types/arenaDuel';
 import { getMasterControlSubkey } from '@/lib/admin/masterConfigStorage';
 import { selectBestQuestion } from '@/lib/arena/questionSelector';
+import { verifyAdminSession } from '@/lib/admin/adminAuth';
+import { resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -16,6 +18,10 @@ export async function GET(request: NextRequest) {
     const isList = searchParams.get('list') === 'true' || searchParams.get('all') === 'true';
 
     if (isList) {
+      const auth = await verifyAdminSession(request);
+      if (!auth.authorized) {
+        return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+      }
       const allRoomsMap = await getAllActiveRooms();
       const rooms: ArenaRoom[] = Object.values(allRoomsMap).sort(
         (a: ArenaRoom, b: ArenaRoom) =>
@@ -56,6 +62,11 @@ export async function GET(request: NextRequest) {
 // POST: Host creates or updates a KΛ ARENA room
 export async function POST(request: NextRequest) {
   try {
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
+
     const body = await request.json();
     const {
       code,
@@ -69,11 +80,11 @@ export async function POST(request: NextRequest) {
       question,
       isBotEnabled = false,
       avatarIdx = 0,
-      hostId = `host-${Date.now()}`,
       isTournamentRoom = false,
       matchTitle,
       seenQuestionIds = [],
     } = body;
+    const hostId = user.id;
 
     if (!code) {
       return NextResponse.json({ success: false, error: 'Room code is required' }, { status: 400 });
@@ -200,11 +211,24 @@ export async function POST(request: NextRequest) {
 // DELETE: Admin or host permanently deletes a KΛ ARENA room
 export async function DELETE(request: NextRequest) {
   try {
+    const adminAuth = await verifyAdminSession(request);
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!adminAuth.authorized && !user) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
+
     const { searchParams } = new URL(request.url);
     const code = searchParams.get('code') || searchParams.get('room') || searchParams.get('roomCode');
 
     if (!code) {
       return NextResponse.json({ success: false, error: 'Room code is required' }, { status: 400 });
+    }
+
+    if (!adminAuth.authorized) {
+      const existing = await getRoom(code);
+      if (existing && existing.hostId && existing.hostId !== user?.id) {
+        return NextResponse.json({ success: false, error: 'Forbidden: Only room host or admin may delete.' }, { status: 403 });
+      }
     }
 
     const deleted = await deleteRoom(code);

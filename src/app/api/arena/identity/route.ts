@@ -80,41 +80,10 @@ function extractAuthToken(request: NextRequest): string {
   return '';
 }
 
-async function resolveAuthenticatedUserId(request: NextRequest, claimedUserId?: string): Promise<string | null> {
-  const token = extractAuthToken(request);
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY;
-
-  if (token && isSupabaseConfigured()) {
-    try {
-      const authClient = createClient(url, anonKey, {
-        global: { headers: { Authorization: `Bearer ${token}` } },
-        auth: { persistSession: false },
-      });
-      const { data } = await authClient.auth.getUser(token);
-      if (data?.user?.id) return data.user.id;
-    } catch {}
-  }
-
-  if (isSupabaseConfigured()) {
-    try {
-      const ssrClient = createServerSupabaseClient();
-      const { data } = await ssrClient.auth.getUser();
-      if (data?.user?.id) return data.user.id;
-    } catch {}
-  }
-
-  const cookieUserId = request.cookies.get('linkora_user_id')?.value;
-  if (cookieUserId && !isGuestUserId(cookieUserId)) {
-    return cookieUserId;
-  }
-
-  const headerUserId = request.headers.get('x-user-id');
-  if (headerUserId && claimedUserId && headerUserId === claimedUserId && !isGuestUserId(headerUserId)) {
-    return headerUserId;
-  }
-
-  return null;
+async function resolveAuthenticatedUserId(request: NextRequest): Promise<string | null> {
+  const { resolveVerifiedSupabaseUser } = await import('@/lib/security/serverAuth');
+  const { user } = await resolveVerifiedSupabaseUser(request);
+  return user?.id || null;
 }
 
 async function checkCallsignAvailability(
@@ -238,8 +207,9 @@ export async function POST(request: NextRequest) {
     const avatarId = String(body?.avatarId || 'walker').trim() || 'walker';
     const rawCustomUrl =
       typeof body?.customAvatarUrl === 'string' ? body.customAvatarUrl.trim() : '';
+    const isSafeRasterDataUrl = /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(rawCustomUrl);
     const customAvatarUrl =
-      (rawCustomUrl.startsWith('data:image/') || rawCustomUrl.startsWith('https://')) &&
+      (isSafeRasterDataUrl || rawCustomUrl.startsWith('https://')) &&
       rawCustomUrl.length <= 200000
         ? rawCustomUrl
         : '';
@@ -251,7 +221,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const authUserId = await resolveAuthenticatedUserId(request, userId);
+    const authUserId = await resolveAuthenticatedUserId(request);
     if (!authUserId || authUserId !== userId) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized: Please sign in with your account to save identity.' },

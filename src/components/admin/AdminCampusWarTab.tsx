@@ -123,7 +123,6 @@ export function AdminCampusWarTab({ authToken }: AdminCampusWarTabProps) {
         body: JSON.stringify({
           action,
           payload,
-          secretToken: 'kollabrix-master-7x9',
         }),
       });
       const data = await res.json();

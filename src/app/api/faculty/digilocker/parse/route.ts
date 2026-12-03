@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 export const runtime = 'nodejs';
 
@@ -103,6 +104,11 @@ function extractFromXmlString(xml: string) {
 
 export async function POST(request: NextRequest) {
   try {
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+    }
+
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
 
@@ -110,7 +116,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No document file provided.' }, { status: 400 });
     }
 
+    if (file.size > 5 * 1024 * 1024) {
+      return NextResponse.json({ error: 'Document exceeds maximum 5MB size limit.' }, { status: 400 });
+    }
+
     const fileName = file.name.toLowerCase();
+    if (!fileName.endsWith('.xml') && !fileName.endsWith('.pdf')) {
+      return NextResponse.json({ error: 'Only .xml and .pdf DigiLocker files are supported.' }, { status: 400 });
+    }
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 

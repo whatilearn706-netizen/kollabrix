@@ -11,12 +11,14 @@ interface RateLimitEntry {
 
 const store = new Map<string, RateLimitEntry>();
 
+const MAX_RATE_LIMIT_ENTRIES = 50000;
+
 // Periodic garbage collection every 5 minutes to prevent memory leaks under heavy load
 if (typeof setInterval !== 'undefined') {
   const gcTimer = setInterval(() => {
     const now = Date.now();
     store.forEach((entry, key) => {
-      if (now - entry.windowStart > 120000 && entry.blockedUntil < now) {
+      if (now - entry.windowStart > 60 * 60 * 1000 && entry.blockedUntil < now) {
         store.delete(key);
       }
     });
@@ -59,6 +61,10 @@ export function checkIpRateLimit(
     return { allowed: false, retryAfterMs: blockMs };
   }
 
+  if (store.size >= MAX_RATE_LIMIT_ENTRIES && !store.has(key)) {
+    const oldestKey = store.keys().next().value;
+    if (oldestKey) store.delete(oldestKey);
+  }
   store.set(key, entry);
   return { allowed: true };
 }
@@ -86,15 +92,13 @@ export function checkUserOrCampusRateLimit(
 }
 
 /** 
- * Extract authoritative client IP behind Cloudflare and Nginx reverse proxy.
- * Cloudflare's `cf-connecting-ip` is prioritized because it is guaranteed and
- * authenticated by Cloudflare's global edge network.
+ * Extract client IP from reverse proxy headers (trusted real-ip / Cloudflare headers set by Nginx).
  */
 export function getClientIp(request: Request): string {
   const headers = (request as any).headers as Headers;
   return (
-    headers.get('cf-connecting-ip')?.trim() ||
     headers.get('x-real-ip')?.trim() ||
+    headers.get('cf-connecting-ip')?.trim() ||
     headers.get('x-forwarded-for')?.split(',')[0].trim() ||
     'unknown'
   );

@@ -4,26 +4,16 @@ import {
   DetectTextCommand,
   DetectFacesCommand,
 } from '@aws-sdk/client-rekognition';
-import { createClient } from '@supabase/supabase-js';
-import {
-  DEFAULT_SUPABASE_URL,
-  DEFAULT_SUPABASE_ANON_KEY,
-  isSupabaseConfigured,
-} from '@/lib/supabase/isConfigured';
-import { DEFAULT_SUPABASE_SERVICE_ROLE_KEY } from '@/lib/supabase/serviceKey';
+import { getStrictServiceClient, resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
+import { checkIpRateLimit } from '@/lib/security/ipRateLimit';
+import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 function getAdminClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL;
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    DEFAULT_SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    DEFAULT_SUPABASE_ANON_KEY;
-  return createClient(url, key, { auth: { persistSession: false } });
+  return getStrictServiceClient();
 }
 
 let geminiPoolIndex = 0;
@@ -34,7 +24,6 @@ function getGeminiApiKeys(): string[] {
     process.env.GEMINI_API_KEYS,
     process.env.GEMINI_API_KEY,
     process.env.GOOGLE_API_KEY,
-    process.env.NEXT_PUBLIC_GEMINI_API_KEY,
   ]
     .filter(Boolean)
     .join(',');
@@ -659,21 +648,9 @@ async function extractWithAwsRekognition(
   userDisplayName?: string,
   existingCollege?: string
 ) {
-  const accessKeyId = (
-    process.env.AWS_ACCESS_KEY_ID ||
-    process.env.NEXT_PUBLIC_AWS_ACCESS_KEY_ID ||
-    ''
-  ).trim();
-  const secretAccessKey = (
-    process.env.AWS_SECRET_ACCESS_KEY ||
-    process.env.NEXT_PUBLIC_AWS_SECRET_ACCESS_KEY ||
-    ''
-  ).trim();
-  const region = (
-    process.env.AWS_REGION ||
-    process.env.NEXT_PUBLIC_AWS_REGION ||
-    'ap-southeast-2'
-  ).trim();
+  const accessKeyId = (process.env.AWS_ACCESS_KEY_ID || '').trim();
+  const secretAccessKey = (process.env.AWS_SECRET_ACCESS_KEY || '').trim();
+  const region = (process.env.AWS_REGION || 'ap-southeast-2').trim();
 
   if (!accessKeyId || !secretAccessKey) return null;
 
@@ -745,8 +722,19 @@ async function extractWithAwsRekognition(
 
 export async function POST(request: NextRequest) {
   try {
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
+    }
+
+    const rate = checkIpRateLimit(`id-card-scan:${user.id}`, 30, 10 * 60 * 1000, 10 * 60 * 1000);
+    if (!rate.allowed) {
+      return NextResponse.json({ success: false, error: 'Too many scan requests. Please wait a moment.' }, { status: 429 });
+    }
+
     const body = await request.json();
-    const { cardImage, displayName, existingCollege, userId } = body;
+    const { cardImage, displayName, existingCollege } = body;
+    const userId = user.id;
 
     if (!cardImage) {
       return NextResponse.json({ success: false, error: 'Card image data is required.' }, { status: 400 });
@@ -823,33 +811,35 @@ export async function POST(request: NextRequest) {
     if (cleanRollNo && cleanRollNo.length >= 4 && isSupabaseConfigured()) {
       try {
         const supabaseAdmin = getAdminClient();
-        const { data: regData } = await supabaseAdmin
-          .from('platform_settings')
-          .select('value')
-          .eq('key', 'linkedin_college_verifications')
-          .maybeSingle();
+        if (supabaseAdmin) {
+          const { data: regData } = await supabaseAdmin
+            .from('platform_settings')
+            .select('value')
+            .eq('key', 'linkedin_college_verifications')
+            .maybeSingle();
 
-        if (Array.isArray(regData?.value)) {
-          const duplicateUser = regData.value.find(
-            (item: any) =>
-              (item.status === 'approved' || item.collegeVerified === true) &&
-              (item.rollNumber || item.studentRollNumber) &&
-              (item.rollNumber || item.studentRollNumber).toString().trim().toLowerCase() === cleanRollNo.toLowerCase() &&
-              item.userId &&
-              item.userId !== userId
-          );
-
-          if (duplicateUser) {
-            return NextResponse.json(
-              {
-                success: false,
-                isCardDetected: true,
-                isDuplicateCard: true,
-                error: `Card Already Registered: Student ID Card (Roll No: ${cleanRollNo}) is already verified and locked to another Kollabrix account (${duplicateUser.displayName || duplicateUser.username || 'another user'}). Each physical student ID card can only be linked to one account.`,
-                extracted: extractedData,
-              },
-              { status: 409 }
+          if (Array.isArray(regData?.value)) {
+            const duplicateUser = regData.value.find(
+              (item: any) =>
+                (item.status === 'approved' || item.collegeVerified === true) &&
+                (item.rollNumber || item.studentRollNumber) &&
+                (item.rollNumber || item.studentRollNumber).toString().trim().toLowerCase() === cleanRollNo.toLowerCase() &&
+                item.userId &&
+                item.userId !== userId
             );
+
+            if (duplicateUser) {
+              return NextResponse.json(
+                {
+                  success: false,
+                  isCardDetected: true,
+                  isDuplicateCard: true,
+                  error: `Card Already Registered: Student ID Card (Roll No: ${cleanRollNo}) is already verified and locked to another Kollabrix account (${duplicateUser.displayName || duplicateUser.username || 'another user'}). Each physical student ID card can only be linked to one account.`,
+                  extracted: extractedData,
+                },
+                { status: 409 }
+              );
+            }
           }
         }
       } catch (dupErr) {

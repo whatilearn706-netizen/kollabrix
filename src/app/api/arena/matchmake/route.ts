@@ -5,6 +5,7 @@ import {
   removeTicket,
   QueueTicket,
 } from '@/lib/arena/matchmakingQueue';
+import { resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -13,12 +14,16 @@ export const runtime = 'nodejs';
 // POST: Join queue, poll, or cancel
 export async function POST(request: NextRequest) {
   try {
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
+
     const body = await request.json();
     const action = body.action || 'join';
 
     if (action === 'join') {
       const {
-        playerId,
         playerName,
         college,
         avatarIdx,
@@ -31,7 +36,7 @@ export async function POST(request: NextRequest) {
         question,
       } = body;
 
-      if (!playerId || !playerName || !combatMode) {
+      if (!playerName || !combatMode) {
         return NextResponse.json(
           { success: false, error: 'Missing required matchmaking parameters' },
           { status: 400 }
@@ -39,12 +44,12 @@ export async function POST(request: NextRequest) {
       }
 
       const ticket: QueueTicket = {
-        id: `q_${playerId}`,
-        playerId,
-        playerName,
-        college: college || 'Campus Contender',
+        id: `q_${user.id}`,
+        playerId: user.id,
+        playerName: String(playerName).trim().slice(0, 60),
+        college: String(college || 'Campus Contender').trim().slice(0, 120),
         avatarIdx: Number(avatarIdx) || 1,
-        elo: Number(elo) || 1200,
+        elo: Math.max(100, Math.min(4000, Number(elo) || 1200)),
         combatMode,
         algoLanguage: algoLanguage || 'python',
         webTags: Array.isArray(webTags) ? webTags : [],
@@ -78,8 +83,8 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === 'cancel') {
-      const ticketId = body.ticketId;
-      if (ticketId) await removeTicket(ticketId);
+      const expectedTicket = `q_${user.id}`;
+      await removeTicket(expectedTicket);
       return NextResponse.json({ success: true });
     }
 

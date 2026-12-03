@@ -2,29 +2,57 @@ import { NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
+import {
+  escapeHtml,
+  escapeScriptJson,
+  safeRelativeRedirectPath,
+} from '@/lib/security/urlSanitizer';
+
+const ALLOWED_REDIRECT_HOSTS = new Set([
+  'kollabrix.in',
+  'www.kollabrix.in',
+  'ai.kollabrix.in',
+  'codex.kollabrix.in',
+  'aiccloud.online',
+  'www.aiccloud.online',
+  'localhost',
+  '127.0.0.1',
+]);
+
+function resolveSafeRedirectBase(reqHeaders: Headers, origin: string): string {
+  const rawHost = (reqHeaders.get('x-forwarded-host') || reqHeaders.get('host') || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  const hostnameOnly = rawHost.split(':')[0];
+  const rawProto = (reqHeaders.get('x-forwarded-proto') || 'https').split(',')[0].trim();
+  const safeProto = rawProto === 'http' && (hostnameOnly === 'localhost' || hostnameOnly === '127.0.0.1')
+    ? 'http'
+    : 'https';
+
+  if (rawHost && ALLOWED_REDIRECT_HOSTS.has(hostnameOnly) && /^[a-z0-9.-]+(:\d{1,5})?$/.test(rawHost)) {
+    return `${safeProto}://${rawHost}`;
+  }
+
+  try {
+    const parsedOrigin = new URL(origin);
+    if (ALLOWED_REDIRECT_HOSTS.has(parsedOrigin.hostname.toLowerCase())) {
+      return parsedOrigin.origin;
+    }
+  } catch {}
+
+  return 'https://kollabrix.in';
+}
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
-  const next = searchParams.get('next') ?? '/explore';
+  const next = safeRelativeRedirectPath(searchParams.get('next'), '/explore');
   const isKaiAiFlow = next.startsWith('/kai-ai') || next.startsWith('/ka-ai');
   const errorFallbackPath = isKaiAiFlow ? '/kai-ai' : '/explore';
 
   const reqHeaders = new Headers(request.headers);
-  const forwardedHost = reqHeaders.get('x-forwarded-host') || reqHeaders.get('host');
-  const forwardedProto = reqHeaders.get('x-forwarded-proto') || 'https';
-  
-  let redirectBase = 'https://www.kollabrix.in';
-  if (
-    forwardedHost &&
-    (forwardedHost.includes('aiccloud.online') ||
-      forwardedHost.includes('kollabrix.in') ||
-      forwardedHost.endsWith('.trycloudflare.com'))
-  ) {
-    redirectBase = `${forwardedProto}://${forwardedHost}`;
-  } else if (origin.includes('localhost') || origin.includes('127.0.0.1')) {
-    redirectBase = origin;
-  }
+  const redirectBase = resolveSafeRedirectBase(reqHeaders, origin);
 
   // 1. Check for incoming OAuth or Provider errors from Supabase/Google
   const error = searchParams.get('error');
@@ -78,32 +106,6 @@ export async function GET(request: Request) {
             .maybeSingle();
           if (prof) profile = prof;
         } catch (e) {}
-
-        const isParth = user.email?.toLowerCase() === 'parthg1e4@gmail.com';
-        if (isParth) {
-          const parthProfile = {
-            user_id: user.id,
-            username: 'siddharth_v',
-            display_name: 'Siddharth Verma',
-            college: 'JSS Academy of Technical Education (JSSATE), Noida',
-            course: 'B.Tech Information Technology',
-            academic_year: '3rd Year (Junior)',
-            bio: 'Full-stack dev & GenAI explorer. Building with Python, LangChain, and Next.js. Always up for hackathons and 1v1 code duels.',
-            skills: ['Python', 'Next.js', 'FastAPI', 'React', 'LangChain', 'PostgreSQL', 'Docker', 'TailwindCSS'],
-            interests: ['Generative AI', 'Web Development', 'Hackathons', 'Open Source'],
-            preferred_roles: ['Full Stack Developer', 'Backend Developer'],
-            github_url: 'https://github.com/siddharth-v-dev',
-            portfolio_url: 'https://kollabrix.in/p/siddharth_v',
-            avatar_url: 'https://api.dicebear.com/7.x/bottts/svg?seed=SiddharthVerma',
-            role: 'student',
-            is_portfolio_public: true,
-            status: 'active',
-          };
-          try {
-            await supabase.from('profiles').upsert(parthProfile, { onConflict: 'user_id' });
-          } catch (e) {}
-          profile = { ...(profile || {}), ...parthProfile, college_verified: true };
-        }
 
         // Exclusively goyalmayank142@gmail.com is platform owner
         const isOwner = user.email?.toLowerCase() === 'goyalmayank142@gmail.com';
@@ -164,11 +166,13 @@ export async function GET(request: Request) {
         const authHeadline = isKaiAiFlow ? 'Signing in to Tellver...' : 'Authenticating Kollabrix Account...';
 
         // Return instant HTML hydration script to guarantee localStorage is synchronously populated
+        const safeBrandTitle = escapeHtml(brandTitle);
+        const safeAuthHeadline = escapeHtml(authHeadline);
         const html = `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
-  <title>${authHeadline}</title>
+  <title>${safeAuthHeadline}</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     body { background: ${isKaiAiFlow ? '#000000' : '#0b0f19'}; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
@@ -180,8 +184,8 @@ export async function GET(request: Request) {
 <body>
   <div class="loader">
     <div class="spinner"></div>
-    <div style="font-weight: 600; font-size: 16px;">${authHeadline}</div>
-    <div style="font-size: 13px; opacity: 0.6; margin-top: 6px;">Taking you back to ${brandTitle}...</div>
+    <div style="font-weight: 600; font-size: 16px;">${safeAuthHeadline}</div>
+    <div style="font-size: 13px; opacity: 0.6; margin-top: 6px;">Taking you back to ${safeBrandTitle}...</div>
   </div>
   <script>
     try {
@@ -190,28 +194,22 @@ export async function GET(request: Request) {
       sessionStorage.removeItem('linkora_signing_out');
       sessionStorage.setItem('kollabrix_tab_active_session', 'true');
       localStorage.removeItem('linkora_admin_session');
-      localStorage.setItem('linkora_auth_user', ${JSON.stringify(JSON.stringify(user))});
-      localStorage.setItem('linkora_auth_session', ${JSON.stringify(JSON.stringify(session))});
-      localStorage.setItem('linkora_auth_user_id', ${JSON.stringify(user.id)});
-      localStorage.setItem('linkora_auth_user_email', ${JSON.stringify(user.email || '')});
-      ${profile ? `localStorage.setItem('linkora_auth_profile', ${JSON.stringify(JSON.stringify(profile))});` : ''}
-      ${isParth ? `
-        localStorage.setItem('linkora_college_verified', 'true');
-        localStorage.setItem('linkora_college_verified_' + ${JSON.stringify(user.id)}, 'true');
-        localStorage.setItem('kollabrix_onboarding_done_' + ${JSON.stringify(user.id)}, 'true');
-        localStorage.setItem('kollabrix_profile_created_' + ${JSON.stringify(user.id)}, 'true');
-      ` : ''}
+      localStorage.setItem('linkora_auth_user', ${escapeScriptJson(JSON.stringify(user))});
+      localStorage.setItem('linkora_auth_session', ${escapeScriptJson(JSON.stringify(session))});
+      localStorage.setItem('linkora_auth_user_id', ${escapeScriptJson(user.id)});
+      localStorage.setItem('linkora_auth_user_email', ${escapeScriptJson(user.email || '')});
+      ${profile ? `localStorage.setItem('linkora_auth_profile', ${escapeScriptJson(JSON.stringify(profile))});` : ''}
       ${isProfileComplete ? `
         document.cookie = 'linkora_user_session=true; path=/; max-age=31536000; SameSite=Lax';
-        document.cookie = 'linkora_user_id=' + ${JSON.stringify(user.id)} + '; path=/; max-age=31536000; SameSite=Lax';
-        document.cookie = 'linkora_user_email=' + encodeURIComponent(${JSON.stringify(user.email || '')}) + '; path=/; max-age=31536000; SameSite=Lax';
+        document.cookie = 'linkora_user_id=' + ${escapeScriptJson(user.id)} + '; path=/; max-age=31536000; SameSite=Lax';
+        document.cookie = 'linkora_user_email=' + encodeURIComponent(${escapeScriptJson(user.email || '')}) + '; path=/; max-age=31536000; SameSite=Lax';
       ` : `
         document.cookie = 'linkora_user_session=true; path=/; SameSite=Lax';
-        document.cookie = 'linkora_user_id=' + ${JSON.stringify(user.id)} + '; path=/; SameSite=Lax';
-        document.cookie = 'linkora_user_email=' + encodeURIComponent(${JSON.stringify(user.email || '')}) + '; path=/; SameSite=Lax';
+        document.cookie = 'linkora_user_id=' + ${escapeScriptJson(user.id)} + '; path=/; SameSite=Lax';
+        document.cookie = 'linkora_user_email=' + encodeURIComponent(${escapeScriptJson(user.email || '')}) + '; path=/; SameSite=Lax';
       `}
     } catch (e) {}
-    window.location.replace(${JSON.stringify(targetUrl)});
+    window.location.replace(${escapeScriptJson(targetUrl)});
   </script>
 </body>
 </html>`;

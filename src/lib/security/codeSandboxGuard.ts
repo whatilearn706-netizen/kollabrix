@@ -11,6 +11,9 @@ export interface CodeSafetyCheck {
 
 export function inspectCodeSafety(code: string, language: string): CodeSafetyCheck {
   if (!code || typeof code !== 'string') return { isSafe: true };
+  if (code.length > 65536) {
+    return { isSafe: false, reason: 'Security Violation: Source code exceeds maximum allowed payload size (64KB).' };
+  }
 
   const lang = (language || '').toLowerCase().trim();
   const lower = code.toLowerCase();
@@ -74,6 +77,28 @@ export function inspectCodeSafety(code: string, language: string): CodeSafetyChe
     }
     if (/java\.net\.Socket/i.test(code) || /java\.net\.ServerSocket/i.test(code)) {
       return { isSafe: false, reason: 'Security Violation: Network sockets are prohibited in Java submissions.' };
+    }
+  }
+
+  // 5. JavaScript / TypeScript / Node.js Inspection
+  if (lang === 'javascript' || lang === 'js' || lang === 'typescript' || lang === 'ts' || lang === 'node' || lang === 'nodejs') {
+    if (
+      /child_process/i.test(code) ||
+      /process\.binding\s*\(/i.test(code) ||
+      /process\.mainModule/i.test(code) ||
+      /\b(execSync|spawnSync)\s*\(/i.test(code)
+    ) {
+      return { isSafe: false, reason: 'Security Violation: child_process and native process bindings are prohibited.' };
+    }
+    if (/\brequire\s*\(\s*['"](fs|net|http|https|dgram|dns|cluster|vm|worker_threads)['"]\s*\)/i.test(code)) {
+      return { isSafe: false, reason: 'Security Violation: Privileged Node.js runtime modules are prohibited.' };
+    }
+  }
+
+  // 6. Bash / Shell Inspection
+  if (lang === 'bash' || lang === 'sh' || lang === 'shell') {
+    if (/(\/dev\/tcp\/|nc\s+-|curl\s+|wget\s+|rm\s+-rf\s+\/|chmod\s+|mkfifo)/i.test(code)) {
+      return { isSafe: false, reason: 'Security Violation: Network/destructive shell primitives are prohibited.' };
     }
   }
 

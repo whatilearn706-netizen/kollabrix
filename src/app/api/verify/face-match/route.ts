@@ -4,6 +4,8 @@ import {
   CompareFacesCommand,
   DetectFacesCommand,
 } from '@aws-sdk/client-rekognition';
+import { resolveVerifiedSupabaseUser, signBiometricAttestation } from '@/lib/security/serverAuth';
+import { checkIpRateLimit } from '@/lib/security/ipRateLimit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,7 +16,6 @@ function getGeminiApiKeys(): string[] {
     process.env.GEMINI_API_KEYS,
     process.env.GEMINI_API_KEY,
     process.env.GOOGLE_API_KEY,
-    process.env.NEXT_PUBLIC_GEMINI_API_KEY,
   ]
     .filter(Boolean)
     .join(',');
@@ -136,23 +137,9 @@ Return ONLY a valid JSON object matching this schema:
 }
 
 function getRekognitionClient(): RekognitionClient | null {
-  const accessKeyId = (
-    process.env.AWS_ACCESS_KEY_ID ||
-    process.env.NEXT_PUBLIC_AWS_ACCESS_KEY_ID ||
-    ''
-  ).trim();
-
-  const secretAccessKey = (
-    process.env.AWS_SECRET_ACCESS_KEY ||
-    process.env.NEXT_PUBLIC_AWS_SECRET_ACCESS_KEY ||
-    ''
-  ).trim();
-
-  const region = (
-    process.env.AWS_REGION ||
-    process.env.NEXT_PUBLIC_AWS_REGION ||
-    'ap-southeast-2'
-  ).trim();
+  const accessKeyId = (process.env.AWS_ACCESS_KEY_ID || '').trim();
+  const secretAccessKey = (process.env.AWS_SECRET_ACCESS_KEY || '').trim();
+  const region = (process.env.AWS_REGION || 'ap-southeast-2').trim();
 
   if (!accessKeyId || !secretAccessKey) return null;
 
@@ -164,6 +151,22 @@ function getRekognitionClient(): RekognitionClient | null {
 
 export async function POST(request: NextRequest) {
   try {
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json(
+        { success: false, hasFace: false, isMatched: false, error: 'Authentication required.' },
+        { status: 401 }
+      );
+    }
+
+    const rate = checkIpRateLimit(`face-match:${user.id}`, 15, 15 * 60 * 1000, 15 * 60 * 1000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { success: false, hasFace: false, isMatched: false, error: 'Too many biometric verification attempts. Try again later.' },
+        { status: 429 }
+      );
+    }
+
     const body = await request.json();
     const { liveFaceImage, idCardImage, idFaceCrop } = body;
 
@@ -250,6 +253,7 @@ export async function POST(request: NextRequest) {
       if (geminiResult && geminiResult.isMatched) {
         return NextResponse.json({
           ...geminiResult,
+          biometricToken: signBiometricAttestation(user.id, Number(geminiResult.matchScore) || 90),
           engine: 'Gemini-Multimodal-Biometric',
           verifiedAt: new Date().toISOString(),
         });
@@ -357,6 +361,7 @@ export async function POST(request: NextRequest) {
           hasFace: true,
           isMatched: true,
           matchScore: awsScore,
+          biometricToken: signBiometricAttestation(user.id, awsScore),
           engine: 'AWS-Rekognition-Biometric',
           reason: `Biometric face signature verified against ID card portrait (${awsScore}% similarity).`,
           verifiedAt: new Date().toISOString(),
@@ -370,6 +375,7 @@ export async function POST(request: NextRequest) {
           hasFace: true,
           isMatched: true,
           matchScore: awsScore,
+          biometricToken: signBiometricAttestation(user.id, awsScore),
           engine: 'AWS-Gemini-Dual-Biometric-Consensus',
           reason: `Dual biometric consensus verified (${awsScore}% similarity).`,
           verifiedAt: new Date().toISOString(),

@@ -1,34 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-import {
-  DEFAULT_SUPABASE_URL,
-  DEFAULT_SUPABASE_ANON_KEY,
-} from '@/lib/supabase/isConfigured';
-import { DEFAULT_SUPABASE_SERVICE_ROLE_KEY } from '@/lib/supabase/serviceKey';
+import { getStrictServiceClient, resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 function getAdminClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL;
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    DEFAULT_SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    DEFAULT_SUPABASE_ANON_KEY;
-  return createClient(url, key, { auth: { persistSession: false } });
+  return getStrictServiceClient();
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { hackathonId, teamId, userId } = body;
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required to delete this team.' }, { status: 401 });
+    }
+    const userId = user.id;
 
-    if (!hackathonId || !teamId || !userId) {
-      return NextResponse.json({ error: 'Hackathon ID, Team ID, and User ID are required.' }, { status: 400 });
+    const body = await request.json();
+    const { hackathonId, teamId } = body;
+
+    if (!hackathonId || !teamId) {
+      return NextResponse.json({ error: 'Hackathon ID and Team ID are required.' }, { status: 400 });
     }
 
     const admin = getAdminClient();
+    if (!admin) {
+      return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
+    }
 
     // 0. Authorization Enforcement: Verify caller is the team leader or event organizer
     const { data: teamData } = await admin

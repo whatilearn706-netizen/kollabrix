@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase as defaultClient } from '@/lib/supabase/client';
-import { createClient } from '@supabase/supabase-js';
 import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
-import { checkIpRateLimit, getClientIp } from '@/lib/security/ipRateLimit';
+import { checkIpRateLimit } from '@/lib/security/ipRateLimit';
+import { getStrictServiceClient, resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 /** Strip HTML tags and dangerous chars from user text */
 function sanitizeText(str: string | undefined, maxLen = 3000): string {
@@ -14,25 +14,21 @@ export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json(
+        { error: 'You must be signed in to apply to this problem statement.' },
+        { status: 401 }
+      );
+    }
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-
-    const client = token
-      ? createClient(supabaseUrl, supabaseAnonKey, {
-          global: { headers: { Authorization: `Bearer ${token}` } },
-          auth: { persistSession: false },
-        })
-      : defaultClient;
+    const client = getStrictServiceClient() || defaultClient;
 
     const body = await request.json();
     const {
       problem_statement_id,
       proposed_role = 'Contributor',
       message,
-      applicant_id,
       team_size,
       team_status,
     } = body;
@@ -56,20 +52,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let resolvedApplicantId = applicant_id;
-    if (token) {
-      const { data: authUser } = await client.auth.getUser(token);
-      if (authUser?.user?.id) {
-        resolvedApplicantId = authUser.user.id;
-      }
-    }
-
-    if (!resolvedApplicantId) {
-      return NextResponse.json(
-        { error: 'You must be signed in to apply to this problem statement.' },
-        { status: 401 }
-      );
-    }
+    const resolvedApplicantId = user.id;
 
     // ── Per-user rate limit: max 20 applications per 24 h (keyed by student ID, not shared IP) ──────
     const rlKey = `apply:${resolvedApplicantId}`;

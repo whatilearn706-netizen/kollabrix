@@ -1,7 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
-import { getRazorpaySettings, verifyRazorpaySignature } from '@/lib/spark/razorpay';
-import { KA_PLANS, KaPlanId, activateUserPlan, getKaEntitlements } from '@/lib/spark/plans';
+import {
+  getRazorpaySettings,
+  verifyRazorpayOrderAndPayment,
+  verifyRazorpaySignature,
+} from '@/lib/spark/razorpay';
+import {
+  KA_PLANS,
+  KaPlanId,
+  activateUserPlan,
+  getAllUserPlans,
+  getKaEntitlements,
+} from '@/lib/spark/plans';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -55,8 +65,33 @@ export async function POST(request: NextRequest) {
     }
 
     const planDef = KA_PLANS[planId];
-    if (!planDef) {
+    if (!planDef || planDef.priceInr <= 0) {
       return NextResponse.json({ error: 'Invalid plan.' }, { status: 400 });
+    }
+
+    // Prevent payment replay across accounts/plans
+    const allPlans = await getAllUserPlans();
+    const alreadyUsed = Object.values(allPlans).some(
+      (rec) => rec?.paymentId && rec.paymentId === razorpay_payment_id
+    );
+    if (alreadyUsed) {
+      return NextResponse.json(
+        { error: 'This payment transaction has already been applied.' },
+        { status: 409 }
+      );
+    }
+
+    const serverCheck = await verifyRazorpayOrderAndPayment({
+      orderId: razorpay_order_id,
+      paymentId: razorpay_payment_id,
+      expectedAmountPaise: planDef.priceInr * 100,
+      expectedUserId: user.id,
+      expectedPlanId: planId,
+      keyId: settings.keyId,
+      keySecret: settings.keySecret,
+    });
+    if (!serverCheck.ok) {
+      return NextResponse.json({ error: serverCheck.error }, { status: 400 });
     }
 
     const activated = await activateUserPlan(user.id, planId, {

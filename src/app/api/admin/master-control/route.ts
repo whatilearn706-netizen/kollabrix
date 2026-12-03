@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase as defaultClient } from '@/lib/supabase/client';
-import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 import { verifyAdminSession, recordAdminAuditLog } from '@/lib/admin/adminAuth';
 import {
   DEFAULT_MASTER_CONTROL_CONFIG,
   MasterControlConfig,
 } from '@/types/masterControl';
-import { updateFullMasterControl } from '@/lib/admin/masterConfigStorage';
+import {
+  sanitizePublicMasterConfig,
+  updateFullMasterControl,
+} from '@/lib/admin/masterConfigStorage';
+import { getStrictServiceClient } from '@/lib/security/serverAuth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -28,11 +30,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: auth.error }, { status: auth.status || 403, headers: NO_CACHE_HEADERS });
     }
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-    const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-    const client = supabaseServiceKey
-      ? createSupabaseClient(supabaseUrl, supabaseServiceKey, { auth: { persistSession: false } })
-      : (auth.dbClient || defaultClient);
+    const client = auth.dbClient || getStrictServiceClient();
+    if (!client && isSupabaseConfigured()) {
+      return NextResponse.json({ error: 'Database service credentials unavailable' }, { status: 503, headers: NO_CACHE_HEADERS });
+    }
 
     let config: MasterControlConfig = DEFAULT_MASTER_CONTROL_CONFIG;
     let fromDb = false;
@@ -65,21 +66,22 @@ export async function GET(request: NextRequest) {
 
         if (row?.value) {
           fromDb = true;
+          const safeVal = sanitizePublicMasterConfig(row.value);
           config = {
             ...DEFAULT_MASTER_CONTROL_CONFIG,
-            ...row.value,
-            banner: { ...DEFAULT_MASTER_CONTROL_CONFIG.banner, ...(row.value.banner || {}) },
-            sections: { ...DEFAULT_MASTER_CONTROL_CONFIG.sections, ...(row.value.sections || {}) },
-            colleges: Array.isArray(row.value.colleges) ? row.value.colleges : DEFAULT_MASTER_CONTROL_CONFIG.colleges,
-            badges: Array.isArray(row.value.badges) ? row.value.badges : DEFAULT_MASTER_CONTROL_CONFIG.badges,
-            maintenance: { ...DEFAULT_MASTER_CONTROL_CONFIG.maintenance, ...(row.value.maintenance || {}) },
-            workspaceFeatures: { ...DEFAULT_MASTER_CONTROL_CONFIG.workspaceFeatures, ...(row.value.workspaceFeatures || {}) },
-            customSection: { ...DEFAULT_MASTER_CONTROL_CONFIG.customSection, ...(row.value.customSection || {}) },
-            studentTools: { ...DEFAULT_MASTER_CONTROL_CONFIG.studentTools, ...(row.value.studentTools || {}) },
-            visualTemplates: { ...DEFAULT_MASTER_CONTROL_CONFIG.visualTemplates!, ...(row.value.visualTemplates || {}) },
-            featuredDeckCards: Array.isArray(row.value.featuredDeckCards) ? row.value.featuredDeckCards : (DEFAULT_MASTER_CONTROL_CONFIG.featuredDeckCards || []),
-            featuredHackathonBadges: Array.isArray(row.value.featuredHackathonBadges) ? row.value.featuredHackathonBadges : (DEFAULT_MASTER_CONTROL_CONFIG.featuredHackathonBadges || []),
-            featuredHackathonBadgesEnabled: row.value.featuredHackathonBadgesEnabled ?? (row.value.sections?.hackathonBadges ?? false),
+            ...safeVal,
+            banner: { ...DEFAULT_MASTER_CONTROL_CONFIG.banner, ...(safeVal.banner || {}) },
+            sections: { ...DEFAULT_MASTER_CONTROL_CONFIG.sections, ...(safeVal.sections || {}) },
+            colleges: Array.isArray(safeVal.colleges) ? safeVal.colleges : DEFAULT_MASTER_CONTROL_CONFIG.colleges,
+            badges: Array.isArray(safeVal.badges) ? safeVal.badges : DEFAULT_MASTER_CONTROL_CONFIG.badges,
+            maintenance: { ...DEFAULT_MASTER_CONTROL_CONFIG.maintenance, ...(safeVal.maintenance || {}) },
+            workspaceFeatures: { ...DEFAULT_MASTER_CONTROL_CONFIG.workspaceFeatures, ...(safeVal.workspaceFeatures || {}) },
+            customSection: { ...DEFAULT_MASTER_CONTROL_CONFIG.customSection, ...(safeVal.customSection || {}) },
+            studentTools: { ...DEFAULT_MASTER_CONTROL_CONFIG.studentTools, ...(safeVal.studentTools || {}) },
+            visualTemplates: { ...DEFAULT_MASTER_CONTROL_CONFIG.visualTemplates!, ...(safeVal.visualTemplates || {}) },
+            featuredDeckCards: Array.isArray(safeVal.featuredDeckCards) ? safeVal.featuredDeckCards : (DEFAULT_MASTER_CONTROL_CONFIG.featuredDeckCards || []),
+            featuredHackathonBadges: Array.isArray(safeVal.featuredHackathonBadges) ? safeVal.featuredHackathonBadges : (DEFAULT_MASTER_CONTROL_CONFIG.featuredHackathonBadges || []),
+            featuredHackathonBadgesEnabled: safeVal.featuredHackathonBadgesEnabled ?? (safeVal.sections?.hackathonBadges ?? false),
           };
         }
 
@@ -199,13 +201,13 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const client = auth.dbClient || defaultClient;
+    const client = auth.dbClient || getStrictServiceClient();
 
     if (!body || !body.config) {
       return NextResponse.json({ error: 'Missing config payload' }, { status: 400 });
     }
 
-    const incoming = body.config;
+    const incoming = sanitizePublicMasterConfig(body.config);
     const config: MasterControlConfig = {
       ...DEFAULT_MASTER_CONTROL_CONFIG,
       ...incoming,
@@ -227,11 +229,7 @@ export async function POST(request: NextRequest) {
     let dbError: string | null = null;
 
     if (isSupabaseConfigured()) {
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-      const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-      const client = supabaseServiceKey
-        ? createSupabaseClient(supabaseUrl, supabaseServiceKey, { auth: { persistSession: false } })
-        : (auth.dbClient || defaultClient);
+      const dbClient = auth.dbClient || getStrictServiceClient();
 
       try {
         const updateResult = await updateFullMasterControl(config);
@@ -262,13 +260,14 @@ export async function POST(request: NextRequest) {
             subsectionsUpdated: Object.keys(config.sections),
             savedToDb,
           },
-          dbClient: client,
+          dbClient,
         });
       } catch (auditErr) {
         console.warn('Could not record master control audit log:', auditErr);
       }
     }
 
+    const safeCookieConfig = sanitizePublicMasterConfig(config);
     const response = NextResponse.json(
       {
         success: true,
@@ -277,13 +276,13 @@ export async function POST(request: NextRequest) {
         message: savedToDb
           ? 'Master control configuration saved successfully to live database.'
           : 'Master control configuration saved to persistent session & cookies.',
-        config,
+        config: safeCookieConfig,
       },
       { headers: NO_CACHE_HEADERS }
     );
 
-    // Set 1-year persistent cookie so any page request immediately receives it
-    response.cookies.set('linkora_master_control_config', encodeURIComponent(JSON.stringify(config)), {
+    // Set 1-year persistent cookie with strictly public UI settings only
+    response.cookies.set('linkora_master_control_config', encodeURIComponent(JSON.stringify(safeCookieConfig)), {
       path: '/',
       maxAge: 31536000,
       sameSite: 'lax',

@@ -76,10 +76,11 @@ export async function GET(request: NextRequest) {
       let accessType = h.access_type;
       let resultsDate = h.results_date;
       let submissionDeadline = h.submission_deadline;
+      const rawDesc = typeof h.description === 'string' ? h.description : '';
 
-      if (h.description && h.description.includes('<!-- HACKATHON_META:')) {
+      if (rawDesc && rawDesc.includes('<!-- HACKATHON_META:')) {
         try {
-          const metaStr = h.description.split('<!-- HACKATHON_META:')[1].split('-->')[0];
+          const metaStr = rawDesc.split('<!-- HACKATHON_META:')[1].split('-->')[0];
           const metaParsed = JSON.parse(metaStr);
           accessType = metaParsed.access_type || accessType;
           joinCode = metaParsed.join_code || joinCode;
@@ -88,17 +89,20 @@ export async function GET(request: NextRequest) {
         } catch {}
       }
 
+      const cleanDescription = rawDesc.replace(/\s*<!--\s*HACKATHON_META:[\s\S]*?-->/g, '').trim();
+
       if (!joinCode && h.website_url && h.website_url.includes('/h/')) {
         joinCode = h.website_url.split('/h/')[1]?.split(/[?#]/)[0];
       }
 
       const meta = extractSponsoredMeta(h);
+      const { password_hash: _ph, password_salt: _ps, ...safeFields } = h;
 
       return {
-        ...h,
+        ...safeFields,
         submission_deadline: submissionDeadline || h.submission_deadline || null,
         results_date: resultsDate || h.results_date || null,
-        description: h.description,
+        description: cleanDescription,
         join_code: joinCode || h.join_code,
         access_type: accessType || (joinCode ? 'private' : h.access_type || 'public'),
         is_sponsored: meta.isSponsored,

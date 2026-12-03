@@ -1,13 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase as defaultClient } from '@/lib/supabase/client';
-import { createClient } from '@supabase/supabase-js';
 import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 import { sendTransactionalEmail } from '@/lib/email/emailDispatcher';
+import {
+  getStrictServiceClient,
+  isVerifiedFacultyUser,
+  resolveVerifiedSupabaseUser,
+} from '@/lib/security/serverAuth';
 
 export const runtime = 'nodejs';
 
 export async function GET(request: NextRequest) {
   try {
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+    }
+
+    const client = getStrictServiceClient();
+    if (!client) {
+      return NextResponse.json({ success: true, applications: [] });
+    }
+
+    const isAdminOrFaculty =
+      user.email?.toLowerCase() === 'goyalmayank142@gmail.com' ||
+      (await isVerifiedFacultyUser(user.id));
+
     const url = new URL(request.url);
     const problemId = url.searchParams.get('problem_id');
     const authorId = url.searchParams.get('author_id');
@@ -18,7 +35,7 @@ export async function GET(request: NextRequest) {
     if (isSupabaseConfigured()) {
       // 1. Fetch from platform_settings registry
       try {
-        const { data: settingRow } = await defaultClient
+        const { data: settingRow } = await client
           .from('platform_settings')
           .select('value')
           .eq('key', 'problem_applications_registry')
@@ -33,7 +50,7 @@ export async function GET(request: NextRequest) {
 
       // 2. Fetch from DB table if it exists
       try {
-        let query = defaultClient.from('problem_applications').select(`
+        let query = client.from('problem_applications').select(`
           *,
           applicant:profiles!problem_applications_applicant_id_fkey(
             user_id,
@@ -61,8 +78,13 @@ export async function GET(request: NextRequest) {
       } catch {}
     }
 
-    // Filter by requested parameters
+    // Filter by requested parameters and enforce row-level authorization
     let filtered = allApps;
+    if (!isAdminOrFaculty) {
+      filtered = filtered.filter(
+        (a) => a.applicant_id === user.id || a.author_id === user.id
+      );
+    }
 
     if (problemId) {
       filtered = filtered.filter(
@@ -96,18 +118,15 @@ export async function GET(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+    }
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-
-    const client = token
-      ? createClient(supabaseUrl, supabaseAnonKey, {
-          global: { headers: { Authorization: `Bearer ${token}` } },
-          auth: { persistSession: false },
-        })
-      : defaultClient;
+    const client = getStrictServiceClient();
+    if (!client) {
+      return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
+    }
 
     const body = await request.json();
     const { application_id, status } = body;
@@ -123,9 +142,13 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid application status.' }, { status: 400 });
     }
 
+    const isAdminOrFaculty =
+      user.email?.toLowerCase() === 'goyalmayank142@gmail.com' ||
+      (await isVerifiedFacultyUser(user.id));
+
     let currentApps: any[] = [];
     try {
-      const { data: settingRow } = await defaultClient
+      const { data: settingRow } = await client
         .from('platform_settings')
         .select('value')
         .eq('key', 'problem_applications_registry')
@@ -135,6 +158,31 @@ export async function PATCH(request: NextRequest) {
         currentApps = settingRow.value;
       }
     } catch {}
+
+    const targetApp = currentApps.find((a) => a.id === application_id);
+    let dbApp: any = null;
+    if (!targetApp) {
+      const { data } = await client
+        .from('problem_applications')
+        .select('id, applicant_id, author_id, problem_statement_id')
+        .eq('id', application_id)
+        .maybeSingle();
+      dbApp = data;
+    }
+
+    const refApp = targetApp || dbApp;
+    if (!refApp) {
+      return NextResponse.json({ error: 'Application not found.' }, { status: 404 });
+    }
+
+    const isApplicantWithdraw = refApp.applicant_id === user.id && status === 'Withdrawn';
+    const isProblemAuthor = refApp.author_id === user.id;
+    if (!isAdminOrFaculty && !isProblemAuthor && !isApplicantWithdraw) {
+      return NextResponse.json(
+        { error: 'Forbidden: Only the faculty/author can accept or reject applications.' },
+        { status: 403 }
+      );
+    }
 
     let matchedApp: any = null;
     const updatedApps = currentApps.map((a) => {
@@ -146,11 +194,11 @@ export async function PATCH(request: NextRequest) {
     });
 
     if (matchedApp) {
-      await defaultClient.from('platform_settings').upsert({
+      await client.from('platform_settings').upsert({
         key: 'problem_applications_registry',
         value: updatedApps,
         updated_at: new Date().toISOString(),
-        updated_by: '29359508-c755-424b-81a2-89e714577437',
+        updated_by: user.id,
       });
     }
 
@@ -165,9 +213,9 @@ export async function PATCH(request: NextRequest) {
     // Send in-app notification & transactional email to the student applicant if Accepted or Rejected
     if (matchedApp && (status === 'Accepted' || status === 'Rejected')) {
       try {
-        await defaultClient.from('notifications').insert({
+        await client.from('notifications').insert({
           recipient_id: matchedApp.applicant_id,
-          sender_id: matchedApp.author_id,
+          sender_id: user.id,
           type: 'application_reviewed',
           title: `Application ${status}`,
           message: `Your application on challenge "${matchedApp.problem_title || 'Faculty Problem'}" was ${status.toLowerCase()} by the faculty author.`,
@@ -178,12 +226,9 @@ export async function PATCH(request: NextRequest) {
       }
 
       // Safe transactional email dispatch via server-side admin lookup
-      const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-      if (serviceKey && supabaseUrl && matchedApp.applicant_id) {
+      if (matchedApp.applicant_id) {
         try {
-          const adminClient = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
-          const { data: userRecord } = await adminClient.auth.admin.getUserById(matchedApp.applicant_id);
+          const { data: userRecord } = await client.auth.admin.getUserById(matchedApp.applicant_id);
           const applicantEmail = userRecord?.user?.email;
           if (applicantEmail) {
             sendTransactionalEmail({

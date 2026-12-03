@@ -1,33 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
 import { checkUserOrCampusRateLimit, getClientIp } from '@/lib/security/ipRateLimit';
-import {
-  DEFAULT_SUPABASE_URL,
-  DEFAULT_SUPABASE_ANON_KEY,
-} from '@/lib/supabase/isConfigured';
-import { DEFAULT_SUPABASE_SERVICE_ROLE_KEY } from '@/lib/supabase/serviceKey';
+import { getStrictServiceClient, resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 function getAdminClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL;
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    DEFAULT_SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    DEFAULT_SUPABASE_ANON_KEY;
-  return createClient(url, key, { auth: { persistSession: false } });
+  return getStrictServiceClient();
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { teamId, inviteCode, hackathonId, userId } = body;
-
-    if (!userId) {
-      return NextResponse.json({ error: 'User ID is required.' }, { status: 401 });
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required to join a team.' }, { status: 401 });
     }
+    const userId = user.id;
+
+    const body = await request.json();
+    const { teamId, inviteCode, hackathonId } = body;
 
     // Anti-Brute-Force Rate Limiting: Max 20 invite code guesses per minute per user, 10000 for collegiate NAT
     const ip = getClientIp(request);
@@ -40,9 +31,13 @@ export async function POST(request: NextRequest) {
     }
 
     const admin = getAdminClient();
+    if (!admin) {
+      return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
+    }
 
     // 1. Locate the target team
     let targetTeam: any = null;
+    const codeToUse = String(inviteCode || '').trim().toUpperCase();
 
     if (teamId) {
       const { data: byId } = await admin
@@ -53,14 +48,12 @@ export async function POST(request: NextRequest) {
       if (byId) targetTeam = byId;
     }
 
-    if (!targetTeam && inviteCode && hackathonId) {
-      // Find by matching invite code
+    if (!targetTeam && codeToUse && hackathonId) {
       const { data: allTeams } = await admin
         .from('hackathon_teams')
         .select('*')
         .eq('hackathon_id', hackathonId);
 
-      const codeToUse = String(inviteCode).trim().toUpperCase();
       targetTeam = (allTeams || []).find((t: any) => {
         const derived = t.id ? t.id.replace(/-/g, '').substring(0, 6).toUpperCase() : '';
         return (t.invite_code && t.invite_code.toUpperCase() === codeToUse) || derived === codeToUse;
@@ -69,6 +62,13 @@ export async function POST(request: NextRequest) {
 
     if (!targetTeam) {
       return NextResponse.json({ error: 'Invalid team invite code or team not found.' }, { status: 404 });
+    }
+
+    // Always verify invite code when joining a team by teamId so UUIDs alone cannot bypass team invites
+    const derivedTeamCode = targetTeam.id ? targetTeam.id.replace(/-/g, '').substring(0, 6).toUpperCase() : '';
+    const expectedCode = String(targetTeam.invite_code || derivedTeamCode).trim().toUpperCase();
+    if (expectedCode && codeToUse !== expectedCode) {
+      return NextResponse.json({ error: 'Valid team invite code is required to join this team.' }, { status: 403 });
     }
 
     const canonicalHackId = hackathonId || targetTeam.hackathon_id;

@@ -765,9 +765,9 @@ export default function IcpcCollegiateArenaPage() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
+              contestId: selectedContest.id,
               problemId: activeProblem.id,
-              points: activeProblem.points,
-              localMerge: updatedProgress,
+              verifiedSubmissionToken: batch.verifiedSubmissionToken,
             }),
           })
             .then((r) => (r.ok ? r.json() : null))
@@ -824,7 +824,7 @@ export default function IcpcCollegiateArenaPage() {
               verdict: 'Accepted',
               runtime: maxTime,
               memory: maxMemory,
-              points: pointsToAdd,
+              verifiedSubmissionToken: batch.verifiedSubmissionToken,
             }),
           }).catch(() => {});
         } catch {}

@@ -2,12 +2,21 @@ import { NextRequest, NextResponse } from 'next/server';
 import { checkUserOrCampusRateLimit, getClientIp } from '@/lib/security/ipRateLimit';
 import { inspectCodeSafety } from '@/lib/security/codeSandboxGuard';
 import { executeWithJudge0 } from '@/lib/icpc/compilerRunner';
+import { resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest) {
   try {
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: 'Authentication required to execute code.' },
+        { status: 401 }
+      );
+    }
+
     const ip = getClientIp(request);
     const body = await request.json();
     const {
@@ -19,18 +28,15 @@ export async function POST(request: NextRequest) {
       cpuTimeLimit,
       memoryLimitMb,
       examMode = false,
-      userId,
-      studentId,
     } = body;
 
-    // User-ID rate limit allows 1000+ students on campus Wi-Fi without blocking each other
-    const targetUserId = userId || studentId || null;
+    // Key rate limits strictly by authenticated user.id
     const rateCheck = checkUserOrCampusRateLimit(
-      targetUserId,
+      user.id,
       ip,
       50, // 50 runs per minute per student
       60 * 1000,
-      10000, // Campus NAT ceiling
+      10000,
       60 * 1000
     );
 

@@ -74,8 +74,29 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    await admin.from('kai_threads').upsert(
-      {
+    const { data: existing } = await admin
+      .from('kai_threads')
+      .select('user_id')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (existing) {
+      if (existing.user_id !== user.id) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+      await admin
+        .from('kai_threads')
+        .update({
+          title: title || 'New Chat',
+          mode,
+          pinned,
+          messages,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', id)
+        .eq('user_id', user.id);
+    } else {
+      await admin.from('kai_threads').insert({
         id,
         user_id: user.id,
         title: title || 'New Chat',
@@ -83,9 +104,8 @@ export async function POST(request: NextRequest) {
         pinned,
         messages,
         updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'id' }
-    );
+      });
+    }
     return NextResponse.json({ ok: true, synced: true });
   } catch {
     return NextResponse.json({ ok: false }, { status: 500 });

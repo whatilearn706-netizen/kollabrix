@@ -1,6 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase/client';
-import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 import {
   verifyHackathonPassword,
@@ -8,34 +6,28 @@ import {
   recordFailedAttempt,
   resetFailedAttempts,
 } from '@/lib/security/hackathonSecurity';
+import { getStrictServiceClient, resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
-
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-
-    // If an authorization token was provided by the client, use an authenticated client
-    const dbClient = token
-      ? createSupabaseClient(supabaseUrl, supabaseAnonKey, {
-          global: { headers: { Authorization: `Bearer ${token}` } },
-          auth: { persistSession: false },
-        })
-      : supabase;
-
-    const body = await request.json();
-    const { joinCode, password = '', userId } = body;
-
-    if (!userId) {
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
       return NextResponse.json(
         { error: 'You must sign in to your Kollabrix account before joining a hackathon.' },
         { status: 401 }
       );
     }
+
+    const dbClient = getStrictServiceClient();
+    if (!isSupabaseConfigured() || !dbClient) {
+      return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
+    }
+
+    const body = await request.json();
+    const { joinCode, password = '' } = body;
+    const userId = user.id;
 
     if (!joinCode || typeof joinCode !== 'string') {
       return NextResponse.json({ error: 'Join code is required.' }, { status: 400 });
@@ -56,20 +48,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!isSupabaseConfigured()) {
-      return NextResponse.json({
-        success: true,
-        message: 'Successfully joined hackathon (Demo Mode).',
-        hackathonId: 'demo-hackathon',
-      });
-    }
-
     // 1. Fetch hackathon credentials by join code with resilient URL fallback
     let hackathon: any = null;
     const cleanCode = joinCode.trim().toLowerCase();
 
     try {
-      const { data: byCode } = await supabase
+      const { data: byCode } = await dbClient
         .from('hackathons')
         .select('*')
         .eq('join_code', cleanCode)
@@ -84,7 +68,7 @@ export async function POST(request: NextRequest) {
 
     if (!hackathon) {
       try {
-        const { data: byUrl } = await supabase
+        const { data: byUrl } = await dbClient
           .from('hackathons')
           .select('*')
           .ilike('website_url', `%/h/${cleanCode}%`)
@@ -101,7 +85,7 @@ export async function POST(request: NextRequest) {
 
     if (!hackathon) {
       try {
-        const { data: byDesc } = await supabase
+        const { data: byDesc } = await dbClient
           .from('hackathons')
           .select('*')
           .ilike('description', `%"join_code":"${cleanCode}"%`)
@@ -117,12 +101,10 @@ export async function POST(request: NextRequest) {
     }
 
     if (!hackathon) {
-      // If hackathon was created in local fallback mode, grant access gracefully
-      return NextResponse.json({
-        success: true,
-        message: 'Access granted.',
-        hackathonId: joinCode,
-      });
+      return NextResponse.json(
+        { error: 'Invalid or unknown hackathon join code.' },
+        { status: 404 }
+      );
     }
 
     // Decode metadata from description if present

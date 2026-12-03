@@ -637,9 +637,13 @@ export function MultiplayerDuelLobbyModal({
                         TARGET COMPONENT TO REPLICATE:
                       </span>
                     </div>
-                    <div className="max-w-[200px] max-h-[80px] overflow-hidden rounded-lg border border-charcoal-800 scale-75 origin-right bg-white p-2 text-slate-900">
-                      <style>{activeQuestion.targetComponentCss || ''}</style>
-                      <div dangerouslySetInnerHTML={{ __html: activeQuestion.targetComponentHtml }} />
+                    <div className="w-[150px] h-[64px] overflow-hidden rounded-lg border border-charcoal-800 bg-white">
+                      <iframe
+                        title="Target component preview"
+                        sandbox=""
+                        srcDoc={`<!DOCTYPE html><html><head><style>body{margin:0;padding:4px;font-family:system-ui,sans-serif;transform:scale(0.75);transform-origin:top left;}${String(activeQuestion.targetComponentCss || '').replace(/<\/style/gi, '')}</style></head><body>${activeQuestion.targetComponentHtml}</body></html>`}
+                        className="w-full h-full border-0 bg-white"
+                      />
                     </div>
                   </div>
                 )}

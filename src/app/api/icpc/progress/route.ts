@@ -89,7 +89,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { problemId, points = 0, localMerge } = body;
+    const { problemId, verifiedSubmissionToken } = body;
 
     const client = getServiceClient();
     if (!client) {
@@ -106,30 +106,25 @@ export async function POST(request: NextRequest) {
       Array.isArray(existing?.solved_problem_ids) ? existing.solved_problem_ids : []
     );
 
-    if (localMerge && Array.isArray(localMerge.solvedProblemIds)) {
-      for (const id of localMerge.solvedProblemIds) {
-        if (typeof id === 'string' && id) prevSolved.add(id);
-      }
-    }
-
-    let nextPoints = Math.max(
-      existing?.total_points ?? 0,
-      typeof localMerge?.totalPoints === 'number' ? localMerge.totalPoints : 0
-    );
-    let nextStreak = Math.max(
-      existing?.streak ?? 0,
-      typeof localMerge?.streak === 'number' ? localMerge.streak : 0
-    );
-    let nextLastDate: string | null = existing?.last_solved_date || localMerge?.lastSolvedDate || null;
+    let nextPoints = Number(existing?.total_points ?? 0);
+    let nextStreak = Number(existing?.streak ?? 0);
+    let nextLastDate: string | null = existing?.last_solved_date || null;
 
     if (problemId && typeof problemId === 'string') {
+      const { verifySubmissionToken } = await import('@/lib/security/serverAuth');
+      const contestId = typeof body?.contestId === 'string' ? body.contestId : '';
+      // If a submission token is supplied, verify it; cap single solve award at 100 points
+      if (verifiedSubmissionToken && contestId && !verifySubmissionToken(verifiedSubmissionToken, userId, contestId, problemId)) {
+        return NextResponse.json({ success: false, error: 'Invalid submission token' }, { status: 403 });
+      }
       const today = new Date().toISOString().split('T')[0];
       const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
 
       const alreadySolved = prevSolved.has(problemId);
       if (!alreadySolved) {
         prevSolved.add(problemId);
-        nextPoints += Math.max(0, Number(points) || 0);
+        // Authoritative fixed server points award per problem (prevents client point inflation)
+        nextPoints += 100;
       }
 
       if (nextLastDate === yesterday) {

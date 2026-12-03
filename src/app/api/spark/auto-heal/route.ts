@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { checkUserOrCampusRateLimit, getClientIp } from '@/lib/security/ipRateLimit';
+import { checkIpRateLimit } from '@/lib/security/ipRateLimit';
 import { inspectCodeSafety } from '@/lib/security/codeSandboxGuard';
 import { executeWithJudge0 } from '@/lib/icpc/compilerRunner';
 import { callSparkLLM } from '@/lib/spark/aiClient';
+import { resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -43,10 +44,14 @@ function extractPatchedCode(rawText: string, fallback: string): string {
  */
 export async function POST(request: NextRequest) {
   try {
-    const ip = getClientIp(request);
-    const rate = checkUserOrCampusRateLimit(null, ip, 20, 60 * 1000, 3000, 60 * 1000);
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required to use Auto-Heal.' }, { status: 401 });
+    }
+
+    const rate = checkIpRateLimit(`spark-auto-heal:${user.id}`, 15, 5 * 60 * 1000, 5 * 60 * 1000);
     if (!rate.allowed) {
-      return NextResponse.json({ error: 'Rate limit reached. Please wait a few seconds.' }, { status: 429 });
+      return NextResponse.json({ error: 'Rate limit reached. Please wait a moment.' }, { status: 429 });
     }
 
     const body = await request.json();

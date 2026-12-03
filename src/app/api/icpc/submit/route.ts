@@ -5,6 +5,10 @@ import { executeWithJudge0 } from '@/lib/icpc/compilerRunner';
 import { getMasterControlSubkey } from '@/lib/admin/masterConfigStorage';
 import { CURATED_ICPC_CONTESTS } from '@/data/mockIcpcContests';
 import { IcpcContest, IcpcTestCase } from '@/types/icpc';
+import {
+  resolveVerifiedSupabaseUser,
+  signVerifiedSubmissionToken,
+} from '@/lib/security/serverAuth';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -42,7 +46,7 @@ async function resolveAuthoritativeTestCases(
         };
       }
     } catch {
-      // Fall back below if master config lookup fails
+      // Fall back below only when problem doesn't exist in contests
     }
   }
 
@@ -54,13 +58,16 @@ async function resolveAuthoritativeTestCases(
   };
 }
 
-/**
- * POST: Batch-evaluate all testcases for a problem in one request.
- * Runs Case #1 first to fail-fast on Compilation/Syntax errors, then evaluates
- * remaining cases concurrently with bounded worker pool (max 4 per submission).
- */
 export async function POST(request: NextRequest) {
   try {
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: 'Authentication required to submit solutions.' },
+        { status: 401 }
+      );
+    }
+
     const ip = getClientIp(request);
     const body = await request.json();
     const {
@@ -71,15 +78,12 @@ export async function POST(request: NextRequest) {
       language = 'cpp',
       testCases: clientCases,
       examMode: clientExamMode,
-      userId,
-      studentId,
     } = body;
 
-    const targetUserId = userId || studentId || null;
     const rateCheck = checkUserOrCampusRateLimit(
-      targetUserId,
+      user.id,
       ip,
-      30, // 30 full submissions per minute per student
+      30,
       60 * 1000,
       10000,
       60 * 1000
@@ -128,7 +132,8 @@ export async function POST(request: NextRequest) {
 
     const resolved = await resolveAuthoritativeTestCases(contestId, problemId, clientCases);
     const testCases = resolved.testCases;
-    const examMode = typeof clientExamMode === 'boolean' ? clientExamMode : resolved.isExam;
+    // Never allow clientExamMode to downgrade a server-enforced live contest out of examMode
+    const examMode = resolved.isExam || Boolean(clientExamMode);
 
     if (!testCases || testCases.length === 0) {
       return NextResponse.json(
@@ -249,6 +254,8 @@ export async function POST(request: NextRequest) {
       stdout: null,
       stderr: '',
       compileOutput: '',
+      verifiedSubmissionToken:
+        contestId && problemId ? signVerifiedSubmissionToken(user.id, contestId, problemId) : null,
     });
   } catch (err: any) {
     console.error('Error in batch /api/icpc/submit:', err);

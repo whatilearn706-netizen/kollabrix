@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { CURATED_ICPC_CONTESTS, BLANK_STARTER_CODE } from '@/data/mockIcpcContests';
 import { IcpcContest } from '@/types/icpc';
-import {
-  isSupabaseConfigured,
-  DEFAULT_SUPABASE_URL,
-} from '@/lib/supabase/isConfigured';
-import { DEFAULT_SUPABASE_SERVICE_ROLE_KEY } from '@/lib/supabase/serviceKey';
-import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 import { verifyAdminSession } from '@/lib/admin/adminAuth';
 import { checkIpRateLimit, getClientIp } from '@/lib/security/ipRateLimit';
 import { getMasterControlSubkey, updateMasterControlSubkey } from '@/lib/admin/masterConfigStorage';
+import {
+  getStrictServiceClient,
+  isVerifiedFacultyUser,
+  resolveVerifiedSupabaseUser,
+} from '@/lib/security/serverAuth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -66,17 +66,7 @@ async function saveIcpcMasterData(updated: {
 }
 
 function getSupabaseClient() {
-  if (!isSupabaseConfigured()) return null;
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL || '';
-  const supabaseServiceKey =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    DEFAULT_SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    '';
-  if (!supabaseUrl || !supabaseServiceKey) return null;
-  return createSupabaseClient(supabaseUrl, supabaseServiceKey, {
-    auth: { persistSession: false },
-  });
+  return getStrictServiceClient();
 }
 
 export async function GET(request: NextRequest) {
@@ -84,9 +74,13 @@ export async function GET(request: NextRequest) {
     const url = new URL(request.url);
     const includeEmpty = url.searchParams.get('includeEmpty') === 'true';
     const authorId = url.searchParams.get('author_id') || url.searchParams.get('creator_id');
-    const viewerId = url.searchParams.get('viewer_id') || url.searchParams.get('user_id');
-    const viewerRole = (url.searchParams.get('role') || '').toLowerCase();
-    const isTeacherOrAdmin = viewerRole === 'admin' || viewerRole === 'teacher' || viewerRole === 'faculty' || viewerRole === 'professor';
+
+    // Derive viewer identity & faculty/admin privileges strictly from server-verified session (never query params)
+    const { user: verifiedUser } = await resolveVerifiedSupabaseUser(request);
+    const adminCheck = await verifyAdminSession(request);
+    const viewerId = verifiedUser?.id || null;
+    const isTeacherOrAdmin =
+      adminCheck.authorized || (viewerId ? await isVerifiedFacultyUser(viewerId) : false);
 
     let dbContests: IcpcContest[] = [];
     let isArenaLive = memoryIsArenaLive;
@@ -270,126 +264,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { title, subtitle, durationMinutes, problems, rules, visibility, passcode, college, contestType, creatorId, userRole, facultyVerified } = body;
+    const { title, subtitle, durationMinutes, problems, rules, visibility, passcode, college, contestType } = body;
 
     // ── Authentication Check: Verified faculty or administrators ONLY ──
     const auth = await verifyAdminSession(request);
-    let isAuthorized = auth.authorized;
-
-    let authenticatedUserId: string | null = null;
-    if (!isAuthorized) {
-      const authHeader = request.headers.get('authorization') || '';
-      let token = authHeader.startsWith('Bearer ') ? authHeader.substring(7).trim() : '';
-
-      // If Authorization header wasn't provided, check cookies for Supabase auth tokens
-      if (!token) {
-        try {
-          const cookies = request.cookies.getAll();
-          for (const c of cookies) {
-            if (c.name.includes('-auth-token') || c.name.startsWith('sb-')) {
-              try {
-                const raw = decodeURIComponent(c.value);
-                const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed) && parsed[0]) {
-                  token = parsed[0];
-                  break;
-                } else if (parsed && parsed.access_token) {
-                  token = parsed.access_token;
-                  break;
-                }
-              } catch {
-                if (c.value && c.value.length > 40) {
-                  token = c.value;
-                  break;
-                }
-              }
-            }
-          }
-        } catch {}
-      }
-
-      if (token && isSupabaseConfigured()) {
-        const client = getSupabaseClient();
-        if (client) {
-          try {
-            const { data: userData } = await client.auth.getUser(token);
-            if (userData?.user) {
-              authenticatedUserId = userData.user.id;
-              const { data: prof } = await client
-                .from('profiles')
-                .select('role, faculty_verified')
-                .eq('user_id', userData.user.id)
-                .maybeSingle();
-
-              if (
-                prof?.role === 'teacher' ||
-                prof?.role === 'admin' ||
-                prof?.role === 'faculty' ||
-                prof?.role === 'professor' ||
-                prof?.faculty_verified === true ||
-                userData.user.email?.toLowerCase() === 'kollabrixm@gmail.com' ||
-                userData.user.email?.toLowerCase() === 'goyalmayank142@gmail.com' ||
-                userData.user.id === '4f0d1c04-6185-494d-a908-83d90c4fc457' ||
-                userData.user.id === '29359508-c755-424b-81a2-89e714577437' ||
-                userData.user.id === '29359508-c755-424b-81a2-89e714577437'
-              ) {
-                isAuthorized = true;
-              }
-            }
-          } catch (tokenErr) {}
-        }
-      }
-
-      // Check user identity from headers, cookies, or body if token was not in header
-      if (!authenticatedUserId) {
-        authenticatedUserId =
-          request.headers.get('x-user-id') ||
-          request.cookies.get('linkora_user_id')?.value ||
-          creatorId ||
-          null;
-      }
-
-      if (!isAuthorized && authenticatedUserId && isSupabaseConfigured()) {
-        const client = getSupabaseClient();
-        if (client) {
-          try {
-            const { data: prof } = await client
-              .from('profiles')
-              .select('role, faculty_verified, username, display_name')
-              .eq('user_id', authenticatedUserId)
-              .maybeSingle();
-
-            if (
-              prof?.role === 'teacher' ||
-              prof?.role === 'admin' ||
-              prof?.role === 'faculty' ||
-              prof?.role === 'professor' ||
-              prof?.faculty_verified === true ||
-              authenticatedUserId === '4f0d1c04-6185-494d-a908-83d90c4fc457' ||
-              authenticatedUserId === '29359508-c755-424b-81a2-89e714577437' ||
-              userRole === 'teacher' ||
-              userRole === 'faculty' ||
-              userRole === 'admin' ||
-              facultyVerified === true
-            ) {
-              isAuthorized = true;
-            }
-          } catch (dbErr) {}
-        }
-      }
-
-      // Direct master credentials & role fallback
-      if (
-        creatorId === '4f0d1c04-6185-494d-a908-83d90c4fc457' ||
-        creatorId === '29359508-c755-424b-81a2-89e714577437' ||
-        userRole === 'teacher' ||
-        userRole === 'faculty' ||
-        userRole === 'admin' ||
-        facultyVerified === true
-      ) {
-        isAuthorized = true;
-      }
-    }
+    const { user: verifiedUser } = await resolveVerifiedSupabaseUser(request);
+    const authenticatedUserId = auth.user?.id || verifiedUser?.id || null;
+    const isAuthorized =
+      auth.authorized || (authenticatedUserId ? await isVerifiedFacultyUser(authenticatedUserId) : false);
+    const creatorId = authenticatedUserId;
 
     if (!isAuthorized) {
       return NextResponse.json(
@@ -519,67 +402,10 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     const auth = await verifyAdminSession(request);
-    let isAuthorized = auth.authorized;
-    let requesterUserId: string | null = null;
-
-    if (!isAuthorized) {
-      const authHeader = request.headers.get('authorization') || '';
-      let token = authHeader.startsWith('Bearer ') ? authHeader.substring(7).trim() : '';
-
-      if (!token) {
-        try {
-          const cookies = request.cookies.getAll();
-          for (const c of cookies) {
-            if (c.name.includes('-auth-token') || c.name.startsWith('sb-')) {
-              try {
-                const raw = decodeURIComponent(c.value);
-                const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed) && parsed[0]) {
-                  token = parsed[0];
-                  break;
-                } else if (parsed && parsed.access_token) {
-                  token = parsed.access_token;
-                  break;
-                }
-              } catch {
-                if (c.value && c.value.length > 40) {
-                  token = c.value;
-                  break;
-                }
-              }
-            }
-          }
-        } catch {}
-      }
-
-      if (token && isSupabaseConfigured()) {
-        const client = getSupabaseClient();
-        if (client) {
-          try {
-            const { data: userData } = await client.auth.getUser(token);
-            if (userData?.user) {
-              requesterUserId = userData.user.id;
-              const { data: prof } = await client
-                .from('profiles')
-                .select('role, faculty_verified')
-                .eq('user_id', userData.user.id)
-                .maybeSingle();
-
-              if (
-                prof?.role === 'teacher' ||
-                prof?.role === 'admin' ||
-                prof?.role === 'faculty' ||
-                prof?.role === 'professor' ||
-                prof?.faculty_verified === true ||
-                userData.user.email?.toLowerCase().includes('kollabrix')
-              ) {
-                isAuthorized = true;
-              }
-            }
-          } catch {}
-        }
-      }
-    }
+    const { user: verifiedUser } = await resolveVerifiedSupabaseUser(request);
+    const requesterUserId = auth.user?.id || verifiedUser?.id || null;
+    const isFaculty = requesterUserId ? await isVerifiedFacultyUser(requesterUserId) : false;
+    const isAuthorized = auth.authorized || isFaculty;
 
     if (!isAuthorized) {
       return NextResponse.json(
@@ -591,6 +417,12 @@ export async function DELETE(request: NextRequest) {
     const url = new URL(request.url);
     const clearAll = url.searchParams.get('clearAll') === 'true';
     const resetDefaults = url.searchParams.get('resetDefaults') === 'true';
+    if ((clearAll || resetDefaults) && !auth.authorized) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden: Only platform administrators can reset or clear all contests.' },
+        { status: 403 }
+      );
+    }
     let contestId = url.searchParams.get('contestId');
     let problemId = url.searchParams.get('problemId');
 

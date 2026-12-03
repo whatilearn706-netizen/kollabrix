@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase as defaultClient } from '@/lib/supabase/client';
-import { createClient } from '@supabase/supabase-js';
 import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 import {
   crossCheckCollegeName,
   fetchLinkedInProfileMetadata,
   verifyLinkedInIdentity,
 } from '@/lib/verification/collegeVerification';
+import { getStrictServiceClient, resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,14 +21,18 @@ function parseLinkedinHandle(urlOrHandle: string): string {
 }
 
 /**
- * GET: Returns all verified college records so ANY visitor or user across the platform
- * can see the verified checkmark badge universally.
+ * GET: Returns sanitized public college badge records so UI components can display
+ * verified checkmarks without exposing student roll numbers or personal LinkedIn URLs.
  */
 export async function GET() {
   try {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-    const client = createClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: false } });
+    const client = getStrictServiceClient();
+    if (!client) {
+      return NextResponse.json(
+        { success: true, verifications: [] },
+        { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0' } }
+      );
+    }
 
     const { data } = await client
       .from('platform_settings')
@@ -37,7 +40,18 @@ export async function GET() {
       .eq('key', 'linkedin_college_verifications')
       .maybeSingle();
 
-    const verifications = Array.isArray(data?.value) ? data.value : [];
+    const raw = Array.isArray(data?.value) ? data.value : [];
+    const verifications = raw.map((item: any) => ({
+      userId: item.userId || '',
+      username: item.username || '',
+      displayName: item.displayName || '',
+      college: item.college || '',
+      course: item.course || '',
+      academicYear: item.academicYear || '',
+      verifiedAt: item.verifiedAt || null,
+      status: item.status || 'approved',
+      collegeVerified: item.collegeVerified ?? true,
+    }));
 
     return NextResponse.json(
       { success: true, verifications },
@@ -68,16 +82,14 @@ export async function GET() {
  */
 export async function DELETE(request: NextRequest) {
   try {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-    const client = createClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: false } });
+    const client = getStrictServiceClient();
+    if (!client) {
+      return NextResponse.json({ success: false, error: 'Database service unavailable.' }, { status: 503 });
+    }
 
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
-    let authUser = null;
-    if (token) {
-      const { data: userData } = await client.auth.getUser(token);
-      authUser = userData?.user;
+    const { user: authUser } = await resolveVerifiedSupabaseUser(request);
+    if (!authUser) {
+      return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
     }
 
     const body = await request.json().catch(() => ({}));
@@ -90,8 +102,8 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    const isSelf = authUser && targetUserId && authUser.id === targetUserId;
-    const isOwner = authUser && authUser.email?.toLowerCase() === 'goyalmayank142@gmail.com';
+    const isSelf = targetUserId && authUser.id === targetUserId;
+    const isOwner = authUser.email?.toLowerCase() === 'goyalmayank142@gmail.com';
 
     if (!isSelf && !isOwner) {
       return NextResponse.json(
@@ -168,25 +180,27 @@ export async function DELETE(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: 'You must be signed in to verify your college affiliation.' },
+        { status: 401 }
+      );
+    }
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-
-    const client = token
-      ? createClient(supabaseUrl, supabaseAnonKey, {
-          global: { headers: { Authorization: `Bearer ${token}` } },
-          auth: { persistSession: false },
-        })
-      : defaultClient;
+    const client = getStrictServiceClient();
+    if (!client) {
+      return NextResponse.json(
+        { success: false, error: 'Verification service unavailable.' },
+        { status: 503 }
+      );
+    }
 
     const body = await request.json();
-    const { collegeName, linkedinUrl, claimedLinkedinCollege, userId } = body;
+    const { collegeName, linkedinUrl } = body;
 
     const cleanCollege = (collegeName || '').trim();
     const cleanLinkedin = (linkedinUrl || '').trim();
-    const cleanClaimed = (claimedLinkedinCollege || '').trim();
 
     if (!cleanCollege) {
       return NextResponse.json(
@@ -213,23 +227,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 1. Identify user
-    let user = null;
-    if (token) {
-      const { data: userData } = await client.auth.getUser(token);
-      user = userData?.user;
-    } else {
-      const { data: sessionData } = await client.auth.getUser();
-      user = sessionData?.user;
-    }
-
-    const targetUserId = user?.id || (isSupabaseConfigured() ? null : userId);
-    if (!targetUserId) {
-      return NextResponse.json(
-        { success: false, error: 'You must be signed in to verify your college affiliation.' },
-        { status: 401 }
-      );
-    }
+    // 1. Verified user target
+    const targetUserId = user.id;
 
     // Fetch user profile from database to get official display_name & username
     let userProfile: any = null;
@@ -249,42 +248,46 @@ export async function POST(request: NextRequest) {
     // 2. Fetch real LinkedIn profile OpenGraph metadata (Name, Education, Headline)
     const linkedInMeta = await fetchLinkedInProfileMetadata(handle);
 
-    // 3. ANTI-IMPERSONATION / OWNERSHIP CHECK:
-    // Verify that the user isn't pasting someone else's LinkedIn profile (e.g. Sundar Pichai, Satya Nadella)
-    if (linkedInMeta.name) {
-      const identityCheck = verifyLinkedInIdentity(
-        linkedInMeta.name,
-        handle,
-        effectiveDisplayName,
-        effectiveUsername,
-        effectiveEmail
-      );
-
-      if (!identityCheck.isMatch) {
-        return NextResponse.json({
-          success: false,
-          isMatch: false,
-          error: 'identity_mismatch',
-          linkedInName: linkedInMeta.name,
-          userDisplayName: effectiveDisplayName || effectiveUsername || 'Your account',
-          message:
-            identityCheck.reason ||
-            `Identity Mismatch! The LinkedIn profile belongs to "${linkedInMeta.name}", which does not match your Kollabrix account name ("${
-              effectiveDisplayName || effectiveUsername
-            }"). You cannot use someone else's LinkedIn profile.`,
-        });
-      }
+    // Fail closed if LinkedIn metadata could not be retrieved or lacks name
+    if (!linkedInMeta?.name) {
+      return NextResponse.json({
+        success: false,
+        isMatch: false,
+        error: 'linkedin_unreadable',
+        message: 'Could not verify public LinkedIn profile name. Please verify using your physical Student ID Card instead.',
+      });
     }
 
-    // 4. COLLEGE VERIFICATION:
-    // If LinkedIn metadata exposes their verified institution:
+    // 3. ANTI-IMPERSONATION / OWNERSHIP CHECK:
+    // Verify that the user isn't pasting someone else's LinkedIn profile (e.g. Sundar Pichai, Satya Nadella)
+    const identityCheck = verifyLinkedInIdentity(
+      linkedInMeta.name,
+      handle,
+      effectiveDisplayName,
+      effectiveUsername,
+      effectiveEmail
+    );
+
+    if (!identityCheck.isMatch) {
+      return NextResponse.json({
+        success: false,
+        isMatch: false,
+        error: 'identity_mismatch',
+        linkedInName: linkedInMeta.name,
+        userDisplayName: effectiveDisplayName || effectiveUsername || 'Your account',
+        message:
+          identityCheck.reason ||
+          `Identity Mismatch! The LinkedIn profile belongs to "${linkedInMeta.name}", which does not match your Kollabrix account name ("${
+            effectiveDisplayName || effectiveUsername
+          }"). You cannot use someone else's LinkedIn profile.`,
+      });
+    }
+
+    // 4. COLLEGE VERIFICATION (server-fetched LinkedIn metadata only; never trust client claimedLinkedinCollege):
     let targetLinkedinInstitute = '';
     if (linkedInMeta.education) {
       targetLinkedinInstitute = linkedInMeta.education;
-    } else if (cleanClaimed) {
-      targetLinkedinInstitute = cleanClaimed;
     } else if (linkedInMeta.rawDesc) {
-      // Check if the entered college appears in their description / headline
       const enteredTokens = cleanCollege.toLowerCase().split(/\s+/).filter((w: string) => w.length > 2);
       const descLower = linkedInMeta.rawDesc.toLowerCase();
       const hasMatch = enteredTokens.some((t: string) => descLower.includes(t));

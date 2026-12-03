@@ -1,50 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-import { DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY } from '@/lib/supabase/isConfigured';
+import { getStrictServiceClient, resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 function getAdminClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL;
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    DEFAULT_SUPABASE_ANON_KEY;
-  return createClient(url, key, { auth: { persistSession: false } });
-}
-
-function extractAuthToken(request: NextRequest): string {
-  const authHeader = request.headers.get('authorization') || '';
-  if (authHeader.startsWith('Bearer ')) {
-    return authHeader.slice(7).trim();
-  }
-
-  // Check sb- cookies
-  try {
-    const cookies = request.cookies.getAll();
-    for (const c of cookies) {
-      if (c.name.includes('-auth-token') || c.name.startsWith('sb-')) {
-        try {
-          const raw = decodeURIComponent(c.value);
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed[0]) {
-            return parsed[0];
-          } else if (parsed && parsed.access_token) {
-            return parsed.access_token;
-          }
-        } catch {
-          if (c.value && c.value.length > 40) return c.value;
-        }
-      }
-    }
-  } catch {}
-
-  return '';
+  return getStrictServiceClient();
 }
 
 export async function POST(request: NextRequest) {
   try {
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required to create a problem team.' }, { status: 401 });
+    }
+    const authenticatedUserId = user.id;
+    const authenticatedUserEmail = user.email?.toLowerCase() || null;
+
+    const supabaseAdmin = getAdminClient();
+    if (!supabaseAdmin) {
+      return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
+    }
+
     const body = await request.json();
     const {
       problemId,
@@ -58,7 +35,6 @@ export async function POST(request: NextRequest) {
       technologies = ['Full Stack'],
       commsLink = '',
       postToExplore = false,
-      userId: explicitUserId,
     } = body;
 
     if (!problemId) {
@@ -69,34 +45,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Team name must be at least 2 characters.' }, { status: 400 });
     }
 
-    const token = extractAuthToken(request);
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL;
-    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY;
-    const supabaseAdmin = getAdminClient();
-
-    let authenticatedUserId: string | null = null;
-    let authenticatedUserEmail: string | null = null;
-
-    if (token) {
-      try {
-        const authClient = createClient(url, anonKey, {
-          global: { headers: { Authorization: `Bearer ${token}` } },
-          auth: { persistSession: false },
-        });
-        const { data: authData } = await authClient.auth.getUser(token);
-        if (authData?.user) {
-          authenticatedUserId = authData.user.id;
-          authenticatedUserEmail = authData.user.email?.toLowerCase() || null;
-        }
-      } catch (e) {}
-    }
-
-    if (!authenticatedUserId) {
-      authenticatedUserId =
-        request.cookies.get('linkora_user_id')?.value ||
-        request.headers.get('x-user-id') ||
-        explicitUserId ||
-        null;
+    if (false) {
+      console.log(authenticatedUserEmail);
     }
 
     if (!authenticatedUserId) {

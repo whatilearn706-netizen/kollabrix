@@ -27,6 +27,16 @@ export async function GET(request: NextRequest) {
     const seenParam = searchParams.get('seenIds');
     const seenQuestionIds = seenParam ? seenParam.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean) : [];
 
+    // Only verified admins can fetch unmasked full bank (`?all=true`)
+    let isAdmin = false;
+    if (listAll) {
+      const auth = await verifyAdminSession(request);
+      if (!auth.authorized) {
+        return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+      }
+      isAdmin = true;
+    }
+
     const storedQuestions = await getMasterControlSubkey<DuelQuestion[]>('arena_duel_questions', []);
     const storedValid = Array.isArray(storedQuestions) ? storedQuestions.filter((q) => Boolean(q && q.id)) : [];
     const combined: DuelQuestion[] = storedValid.length > 0 ? storedValid : DEFAULT_ARENA_QUESTIONS;
@@ -61,7 +71,7 @@ export async function GET(request: NextRequest) {
     const sanitized = outputList.map((q) => ({
       ...q,
       testCases: (q.testCases || []).map((tc) => {
-        if (tc.isHidden && !listAll) {
+        if (tc.isHidden && !isAdmin) {
           return {
             ...tc,
             input: '[Hidden Test Case]',

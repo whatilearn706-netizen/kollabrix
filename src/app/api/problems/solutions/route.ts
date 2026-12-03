@@ -1,25 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase as defaultClient } from '@/lib/supabase/client';
-import { createClient } from '@supabase/supabase-js';
-import {
-  isSupabaseConfigured,
-  DEFAULT_SUPABASE_URL,
-  DEFAULT_SUPABASE_ANON_KEY,
-} from '@/lib/supabase/isConfigured';
-import { DEFAULT_SUPABASE_SERVICE_ROLE_KEY } from '@/lib/supabase/serviceKey';
+import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 import { ProblemSolution } from '@/types/database';
 import { checkUserOrCampusRateLimit, getClientIp } from '@/lib/security/ipRateLimit';
+import {
+  getStrictServiceClient,
+  isVerifiedFacultyUser,
+  resolveVerifiedSupabaseUser,
+} from '@/lib/security/serverAuth';
+import { safeExternalUrl } from '@/lib/security/urlSanitizer';
 
 export const runtime = 'nodejs';
 
 function getAdminClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL;
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    DEFAULT_SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    DEFAULT_SUPABASE_ANON_KEY;
-  return createClient(url, key, { auth: { persistSession: false } });
+  return getStrictServiceClient();
 }
 
 /**
@@ -27,20 +20,27 @@ function getAdminClient() {
  * Query problem answers / solutions with optional filters:
  * - problem_id: filter by specific problem statement
  * - author_id: filter by student submitter
- * - viewer_id: student privacy protection (students only see their own answer; faculty sees all)
  */
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const problemId = searchParams.get('problem_id');
     const authorId = searchParams.get('author_id');
-    const viewerId = searchParams.get('viewer_id');
 
     if (!isSupabaseConfigured()) {
       return NextResponse.json({ success: true, solutions: [] });
     }
 
-    const { data: settingRow } = await defaultClient
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ success: true, solutions: [] });
+    }
+
+    const admin = getAdminClient();
+    if (!admin) {
+      return NextResponse.json({ success: true, solutions: [] });
+    }
+    const { data: settingRow } = await admin
       .from('platform_settings')
       .select('value')
       .eq('key', 'problem_solutions_registry')
@@ -71,67 +71,26 @@ export async function GET(request: NextRequest) {
     }
 
     // ── Student privacy / Answer isolation ──
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
-    let authUserId: string | null = null;
-    let isFacultyOrAdmin = false;
+    let isFacultyOrAdmin = await isVerifiedFacultyUser(user.id);
 
-    if (token) {
+    // Also allow the verified faculty author of this specific problem statement
+    if (!isFacultyOrAdmin && problemId) {
       try {
-        const { data: authData } = await defaultClient.auth.getUser(token);
-        authUserId = authData?.user?.id || null;
-      } catch {}
-    }
-
-    if (!authUserId) {
-      authUserId =
-        request.cookies.get('linkora_user_id')?.value ||
-        request.headers.get('x-user-id') ||
-        searchParams.get('viewer_id') ||
-        null;
-    }
-
-    if (authUserId) {
-      if (
-        authUserId === '29359508-c755-424b-81a2-89e714577437' ||
-        authUserId === '9343b52f-f7e8-4ed8-a8a1-476829811b53'
-      ) {
-        isFacultyOrAdmin = true;
-      } else {
-        try {
-          const { data: prof } = await defaultClient
-            .from('profiles')
-            .select('role')
-            .eq('user_id', authUserId)
-            .maybeSingle();
-          if (prof?.role === 'admin' || prof?.role === 'teacher') {
-            isFacultyOrAdmin = true;
-          }
-        } catch {}
-
-        // Also check if authUserId is the author of this problem statement
-        if (!isFacultyOrAdmin && problemId) {
-          try {
-            const { data: ps } = await defaultClient
-              .from('problem_statements')
-              .select('author_id')
-              .eq('id', problemId)
-              .maybeSingle();
-            if (ps && ps.author_id && ps.author_id.toLowerCase() === authUserId.toLowerCase()) {
-              isFacultyOrAdmin = true;
-            }
-          } catch {}
+        const { data: ps } = await admin
+          .from('problem_statements')
+          .select('author_id')
+          .eq('id', problemId)
+          .maybeSingle();
+        if (ps?.author_id && ps.author_id.toLowerCase() === user.id.toLowerCase()) {
+          isFacultyOrAdmin = true;
         }
-      }
+      } catch {}
     }
 
     if (!isFacultyOrAdmin) {
       // Normal students can ONLY see their own team's submissions
-      if (!authUserId) {
-        return NextResponse.json({ success: true, solutions: [] });
-      }
       solutions = solutions.filter(
-        (s) => (s.author_id || '').toLowerCase() === authUserId.toLowerCase()
+        (s) => (s.author_id || '').toLowerCase() === user.id.toLowerCase()
       );
     }
 
@@ -142,7 +101,7 @@ export async function GET(request: NextRequest) {
         const profMap = new Map();
         for (let i = 0; i < authorIds.length; i += 40) {
           const chunk = authorIds.slice(i, i + 40);
-          const { data: profs } = await defaultClient
+          const { data: profs } = await admin
             .from('profiles')
             .select('user_id, display_name, username, avatar_url, college, course')
             .in('user_id', chunk);
@@ -187,25 +146,27 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const ip = getClientIp(request);
-    const body = await request.json();
-    const {
-      problem_id,
-      problem_title,
-      project_id,
-      team_name,
-      title,
-      solution_writeup,
-      repo_url,
-      demo_url,
-      video_url,
-      team_members = [],
-      author_id,
-      publish_to_explore = false,
-    } = body;
+
+    if (!isSupabaseConfigured()) {
+      return NextResponse.json(
+        { error: 'Solution submission service is not configured.' },
+        { status: 503 }
+      );
+    }
+
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json(
+        { error: 'You must be signed in to submit a solution.' },
+        { status: 401 }
+      );
+    }
+
+    const resolvedAuthorId = user.id;
 
     // User-ID rate limiting allows 1500+ students on campus Wi-Fi without false 429 blocks
     const rateLimit = checkUserOrCampusRateLimit(
-      author_id,
+      resolvedAuthorId,
       ip,
       25, // 25 submissions per minute per student
       60 * 1000,
@@ -218,18 +179,21 @@ export async function POST(request: NextRequest) {
         { status: 429 }
       );
     }
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-
-    const client = token
-      ? createClient(supabaseUrl, supabaseAnonKey, {
-          global: { headers: { Authorization: `Bearer ${token}` } },
-          auth: { persistSession: false },
-        })
-      : defaultClient;
+    const body = await request.json();
+    const {
+      problem_id,
+      problem_title,
+      project_id,
+      team_name,
+      title,
+      solution_writeup,
+      repo_url,
+      demo_url,
+      video_url,
+      team_members = [],
+      publish_to_explore = false,
+    } = body;
 
     if (!problem_id) {
       return NextResponse.json(
@@ -259,27 +223,87 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Identify user
-    let user = null;
-    if (token) {
-      try {
-        const { data: userData } = await client.auth.getUser(token);
-        user = userData?.user;
-      } catch {}
+    const sanitizeOptionalUrl = (val: unknown): string | null => {
+      if (!val || typeof val !== 'string' || !val.trim()) return null;
+      const cleaned = safeExternalUrl(val.trim().slice(0, 1000));
+      return cleaned === '#' ? null : cleaned;
+    };
+
+    const cleanRepoUrl = sanitizeOptionalUrl(repo_url);
+    const cleanDemoUrl = sanitizeOptionalUrl(demo_url);
+    const cleanVideoUrl = sanitizeOptionalUrl(video_url);
+
+    const admin = getAdminClient();
+    if (!admin) {
+      return NextResponse.json(
+        { error: 'Database service unavailable.' },
+        { status: 503 }
+      );
     }
 
-    const resolvedAuthorId = user?.id || author_id;
-    if (!resolvedAuthorId) {
-      return NextResponse.json(
-        { error: 'You must be signed in to submit a solution.' },
-        { status: 401 }
-      );
+    // Verify ownership/membership before modifying an existing project_id
+    let verifiedProjectId: string | null = null;
+    if (project_id && typeof project_id === 'string' && project_id.trim()) {
+      const candidateProjectId = project_id.trim();
+      const { data: existingProj } = await admin
+        .from('projects')
+        .select('id, owner_id')
+        .eq('id', candidateProjectId)
+        .maybeSingle();
+
+      if (existingProj) {
+        const isOwner = existingProj.owner_id?.toLowerCase() === resolvedAuthorId.toLowerCase();
+        let isMember = false;
+        if (!isOwner) {
+          const { data: memberRow } = await admin
+            .from('project_members')
+            .select('user_id')
+            .eq('project_id', candidateProjectId)
+            .eq('user_id', resolvedAuthorId)
+            .maybeSingle();
+          isMember = Boolean(memberRow);
+        }
+        if (!isOwner && !isMember) {
+          return NextResponse.json(
+            { error: 'Forbidden: You do not have permission to update or publish this project.' },
+            { status: 403 }
+          );
+        }
+        verifiedProjectId = candidateProjectId;
+      } else {
+        // Check if it is a registered squad ID belonging to this user
+        try {
+          const { data: regRow } = await admin
+            .from('platform_settings')
+            .select('value')
+            .eq('key', 'problem_teams_registry')
+            .maybeSingle();
+          if (Array.isArray(regRow?.value)) {
+            const matchedTeam = regRow.value.find((t: any) => t && t.id === candidateProjectId);
+            if (matchedTeam) {
+              const isTeamMember =
+                matchedTeam.owner_id?.toLowerCase() === resolvedAuthorId.toLowerCase() ||
+                (Array.isArray(matchedTeam.members) &&
+                  matchedTeam.members.some(
+                    (m: any) => String(m?.user_id || m?.id || m || '').toLowerCase() === resolvedAuthorId.toLowerCase()
+                  ));
+              if (!isTeamMember) {
+                return NextResponse.json(
+                  { error: 'Forbidden: You are not a member of that problem squad.' },
+                  { status: 403 }
+                );
+              }
+              verifiedProjectId = candidateProjectId;
+            }
+          }
+        } catch {}
+      }
     }
 
     // Fetch author profile
     let authorProfile: any = null;
     try {
-      const { data: prof } = await client
+      const { data: prof } = await admin
         .from('profiles')
         .select('user_id, display_name, username, avatar_url, college, course')
         .eq('user_id', resolvedAuthorId)
@@ -294,31 +318,23 @@ export async function POST(request: NextRequest) {
       id: `sol-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       problem_id: String(problem_id).trim(),
       problem_title: String(problem_title || 'Faculty Challenge').slice(0, 200),
-      project_id: project_id ? String(project_id).trim() : null,
+      project_id: verifiedProjectId,
       author_id: resolvedAuthorId,
       author: authorProfile,
       team_name: String(team_name || authorProfile?.display_name || 'Engineering Squad').trim().slice(0, 120),
       team_members: Array.isArray(team_members) ? team_members.slice(0, 20) : [],
       title: String(title).trim().slice(0, 200),
       solution_writeup: String(solution_writeup).trim().slice(0, 50000),
-      repo_url: repo_url ? String(repo_url).trim().slice(0, 1000) : null,
-      demo_url: demo_url ? String(demo_url).trim().slice(0, 1000) : null,
-      video_url: video_url ? String(video_url).trim().slice(0, 1000) : null,
+      repo_url: cleanRepoUrl,
+      demo_url: cleanDemoUrl,
+      video_url: cleanVideoUrl,
       status: 'submitted',
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
 
-    if (!isSupabaseConfigured()) {
-      return NextResponse.json({
-        success: true,
-        solution: newSolution,
-        message: 'Solution posted successfully (Demo Mode).',
-      });
-    }
-
     // Read cloud platform_settings registry safely
-    const { data: settingRow } = await defaultClient
+    const { data: settingRow } = await admin
       .from('platform_settings')
       .select('value')
       .eq('key', 'problem_solutions_registry')
@@ -358,7 +374,7 @@ export async function POST(request: NextRequest) {
       registry = registry.slice(0, 1000);
     }
 
-    const { error: saveErr } = await defaultClient
+    const { error: saveErr } = await admin
       .from('platform_settings')
       .upsert(
         {
@@ -375,8 +391,7 @@ export async function POST(request: NextRequest) {
 
     // Handle Explore publishing preference: Yes (Permanent Project on Explore) vs No (Private to Faculty & Workspace)
     try {
-      const admin = getAdminClient();
-      let targetProjectId = project_id;
+      let targetProjectId = verifiedProjectId;
 
       if (!targetProjectId) {
         const { data: userProj } = await admin
@@ -420,7 +435,12 @@ export async function POST(request: NextRequest) {
           .maybeSingle();
 
         if (Array.isArray(regRow?.value)) {
-          const foundTeam = regRow.value.find((t: any) => t && (t.id === targetProjectId || t.title === team_name));
+          const foundTeam = regRow.value.find(
+            (t: any) =>
+              t &&
+              ((targetProjectId && t.id === targetProjectId) ||
+                (t.owner_id === resolvedAuthorId && t.problem_statement_id === problem_id))
+          );
           if (foundTeam) {
             if (foundTeam.category) probCategory = foundTeam.category;
             if (foundTeam.difficulty) probDifficulty = foundTeam.difficulty;
@@ -453,50 +473,46 @@ export async function POST(request: NextRequest) {
           difficulty: probDifficulty,
           technologies: probTech,
           required_skills: probSkills,
-          repository_url: repo_url ? String(repo_url).trim() : null,
-          demo_url: demo_url ? String(demo_url).trim() : null,
-          documentation_url: video_url ? String(video_url).trim() : null,
+          repository_url: cleanRepoUrl,
+          demo_url: cleanDemoUrl,
+          documentation_url: cleanVideoUrl,
           status: 'Completed' as const,
           problem_statement_id: null, // Cleared so it is featured in the general Explore Projects feed!
           current_team_size: Math.max(actualTeamSize, Array.isArray(team_members) ? team_members.length : 1),
           updated_at: new Date().toISOString(),
         };
 
-        // Remove from deleted tombstone if previously flagged
-        try {
-          const { data: delRow } = await admin
-            .from('platform_settings')
-            .select('value')
-            .eq('key', 'deleted_projects')
-            .maybeSingle();
+        // Remove only the caller's verified project ID from deleted tombstone if previously flagged
+        if (targetProjectId) {
+          try {
+            const { data: delRow } = await admin
+              .from('platform_settings')
+              .select('value')
+              .eq('key', 'deleted_projects')
+              .maybeSingle();
 
-          if (delRow?.value) {
-            const raw = delRow.value;
-            const targetLower = String(title).trim().toLowerCase();
-            const idLower = String(targetProjectId).toLowerCase();
+            if (delRow?.value) {
+              const raw = delRow.value;
+              const idLower = String(targetProjectId).toLowerCase();
 
-            if (
-              (Array.isArray(raw.deletedIds) && raw.deletedIds.includes(idLower)) ||
-              (Array.isArray(raw.deletedTitles) && raw.deletedTitles.includes(targetLower))
-            ) {
-              const updatedIds = (raw.deletedIds || []).filter((id: string) => id !== idLower);
-              const updatedTitles = (raw.deletedTitles || []).filter((t: string) => t !== targetLower);
-              const newDeletedAt = { ...(raw.deletedAt || {}) };
-              delete newDeletedAt[idLower];
-              delete newDeletedAt[targetLower];
+              if (Array.isArray(raw.deletedIds) && raw.deletedIds.includes(idLower)) {
+                const updatedIds = (raw.deletedIds || []).filter((id: string) => id !== idLower);
+                const newDeletedAt = { ...(raw.deletedAt || {}) };
+                delete newDeletedAt[idLower];
 
-              await admin.from('platform_settings').upsert({
-                key: 'deleted_projects',
-                value: {
-                  deletedAt: newDeletedAt,
-                  deletedIds: updatedIds,
-                  deletedTitles: updatedTitles,
-                },
-                updated_at: new Date().toISOString(),
-              });
+                await admin.from('platform_settings').upsert({
+                  key: 'deleted_projects',
+                  value: {
+                    ...raw,
+                    deletedAt: newDeletedAt,
+                    deletedIds: updatedIds,
+                  },
+                  updated_at: new Date().toISOString(),
+                });
+              }
             }
-          }
-        } catch {}
+          } catch {}
+        }
 
         if (targetProjectId) {
           const { data: updated } = await admin
@@ -547,12 +563,15 @@ export async function POST(request: NextRequest) {
 
         if (Array.isArray(regRow?.value)) {
           const updatedReg = regRow.value.map((t: any) => {
-            if (t.id === targetProjectId || (t.owner_id === resolvedAuthorId && t.problem_statement_id === problem_id)) {
+            if (
+              (targetProjectId && t.id === targetProjectId) ||
+              (t.owner_id === resolvedAuthorId && t.problem_statement_id === problem_id)
+            ) {
               return {
                 ...t,
                 status: 'Completed',
-                demo_url: demo_url ? String(demo_url).trim() : t.demo_url,
-                repository_url: repo_url ? String(repo_url).trim() : t.repository_url,
+                demo_url: cleanDemoUrl || t.demo_url,
+                repository_url: cleanRepoUrl || t.repository_url,
                 is_permanent_project: Boolean(publish_to_explore),
               };
             }
@@ -588,47 +607,18 @@ export async function POST(request: NextRequest) {
  */
 export async function PATCH(request: NextRequest) {
   try {
-    // ── Authentication Check: Only verified faculty or administrators can evaluate solutions ──
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
-    if (!token && isSupabaseConfigured()) {
-      return NextResponse.json({ error: 'Authentication required to evaluate student solutions.' }, { status: 401 });
-    }
-
-    let authUserId: string | null = null;
-    let isAuthorized = false;
-
-    if (token) {
-      try {
-        const { data: authData } = await defaultClient.auth.getUser(token);
-        authUserId = authData?.user?.id || null;
-      } catch {}
-    }
-
-    if (authUserId) {
-      if (
-        authUserId === '29359508-c755-424b-81a2-89e714577437' ||
-        authUserId === '9343b52f-f7e8-4ed8-a8a1-476829811b53'
-      ) {
-        isAuthorized = true;
-      } else {
-        try {
-          const { data: prof } = await defaultClient
-            .from('profiles')
-            .select('role')
-            .eq('user_id', authUserId)
-            .maybeSingle();
-          if (prof?.role === 'admin' || prof?.role === 'teacher') {
-            isAuthorized = true;
-          }
-        } catch {}
-      }
-    }
-
-    if (!isAuthorized && isSupabaseConfigured()) {
+    if (!isSupabaseConfigured()) {
       return NextResponse.json(
-        { error: 'Forbidden: Only faculty mentors and administrators are authorized to grade solutions.' },
-        { status: 403 }
+        { error: 'Evaluation service is not configured.' },
+        { status: 503 }
+      );
+    }
+
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Authentication required to evaluate student solutions.' },
+        { status: 401 }
       );
     }
 
@@ -646,7 +636,14 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    const { data: settingRow } = await defaultClient
+    const admin = getAdminClient();
+    if (!admin) {
+      return NextResponse.json(
+        { error: 'Database service unavailable.' },
+        { status: 503 }
+      );
+    }
+    const { data: settingRow } = await admin
       .from('platform_settings')
       .select('value')
       .eq('key', 'problem_solutions_registry')
@@ -669,6 +666,27 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Solution not found.' }, { status: 404 });
     }
 
+    let isAuthorized = await isVerifiedFacultyUser(user.id);
+    if (!isAuthorized && registry[targetIdx]?.problem_id) {
+      try {
+        const { data: ps } = await admin
+          .from('problem_statements')
+          .select('author_id')
+          .eq('id', registry[targetIdx].problem_id)
+          .maybeSingle();
+        if (ps?.author_id && ps.author_id.toLowerCase() === user.id.toLowerCase()) {
+          isAuthorized = true;
+        }
+      } catch {}
+    }
+
+    if (!isAuthorized) {
+      return NextResponse.json(
+        { error: 'Forbidden: Only faculty mentors and administrators are authorized to grade solutions.' },
+        { status: 403 }
+      );
+    }
+
     registry[targetIdx] = {
       ...registry[targetIdx],
       status,
@@ -677,7 +695,7 @@ export async function PATCH(request: NextRequest) {
       updated_at: new Date().toISOString(),
     };
 
-    const { error: saveErr } = await defaultClient
+    const { error: saveErr } = await admin
       .from('platform_settings')
       .upsert(
         {

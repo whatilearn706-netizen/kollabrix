@@ -1,73 +1,46 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase/client';
-import { createClient } from '@supabase/supabase-js';
 import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 import { hashHackathonPassword } from '@/lib/security/hackathonSecurity';
+import {
+  getStrictServiceClient,
+  isVerifiedFacultyUser,
+  resolveVerifiedSupabaseUser,
+} from '@/lib/security/serverAuth';
 
 export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
-
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-
-    const client = token
-      ? createClient(supabaseUrl, supabaseAnonKey, {
-          global: { headers: { Authorization: `Bearer ${token}` } },
-          auth: { persistSession: false },
-        })
-      : supabase;
-
-    let user = null;
-    if (token) {
-      const { data: userData } = await client.auth.getUser(token);
-      user = userData?.user;
-    } else {
-      const { data: sessionData } = await client.auth.getUser();
-      user = sessionData?.user;
-    }
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    const client = getStrictServiceClient();
 
     const body = await request.json();
     const { hackathonId, newPassword, isJoinActive, resultsPublished, status } = body;
 
-    const effectiveUserId = user?.id || (!isSupabaseConfigured() ? body.userId : null);
-
-    if (!effectiveUserId || !hackathonId) {
+    if (!user || !hackathonId) {
       return NextResponse.json(
         { error: 'Authentication required: You must be signed in to modify hackathon settings.' },
         { status: 401 }
       );
     }
 
-    if (!isSupabaseConfigured()) {
-      return NextResponse.json({ success: true, message: 'Updated in Demo Mode.' });
+    if (!isSupabaseConfigured() || !client) {
+      return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
     }
 
-    // 1. Verify caller owns the hackathon or is faculty/admin
+    // 1. Verify caller owns the hackathon or is verified faculty/admin
     const { data: hackathon, error: fetchErr } = await client
       .from('hackathons')
       .select('id, creator_id')
       .eq('id', hackathonId)
       .single();
 
-    let isAuthorized = Boolean(hackathon && hackathon.creator_id === effectiveUserId);
-    if (!isAuthorized && user) {
-      try {
-        const { data: profile } = await client
-          .from('profiles')
-          .select('role')
-          .eq('id', user.id)
-          .maybeSingle();
-        if (profile?.role === 'teacher' || profile?.role === 'admin' || user.email?.includes('kollabrix')) {
-          isAuthorized = true;
-        }
-      } catch {}
-    }
+    const isOwner = Boolean(hackathon && hackathon.creator_id === user.id);
+    const isAdminOrFaculty =
+      user.email?.toLowerCase() === 'goyalmayank142@gmail.com' ||
+      (await isVerifiedFacultyUser(user.id));
 
-    if (fetchErr || !hackathon || !isAuthorized) {
+    if (fetchErr || !hackathon || (!isOwner && !isAdminOrFaculty)) {
       return NextResponse.json(
         { error: 'Unauthorized: Only the authentic hackathon organizer can rotate access credentials or update lifecycle state.' },
         { status: 403 }

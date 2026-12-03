@@ -1,5 +1,8 @@
 import crypto from 'crypto';
-import { getMasterControlSubkey, updateMasterControlSubkey } from '@/lib/admin/masterConfigStorage';
+import {
+  getPrivateServerConfigSubkey,
+  updatePrivateServerConfigSubkey,
+} from '@/lib/admin/masterConfigStorage';
 import { KA_PLANS, KaPlanId } from '@/lib/spark/plans';
 
 export interface RazorpaySettings {
@@ -12,7 +15,7 @@ export interface RazorpaySettings {
 }
 
 export async function getRazorpaySettings(): Promise<RazorpaySettings> {
-  const settings = await getMasterControlSubkey<RazorpaySettings>('razorpaySettings', {
+  const settings = await getPrivateServerConfigSubkey<RazorpaySettings>('razorpaySettings', {
     enabled: false,
     keyId: process.env.RAZORPAY_KEY_ID || '',
     keySecret: process.env.RAZORPAY_KEY_SECRET || '',
@@ -45,7 +48,7 @@ export async function saveRazorpaySettings(newSettings: Partial<RazorpaySettings
     lastUpdated: new Date().toISOString(),
   };
 
-  await updateMasterControlSubkey('razorpaySettings', updated);
+  await updatePrivateServerConfigSubkey('razorpaySettings', updated);
   return updated;
 }
 
@@ -119,8 +122,78 @@ export function verifyRazorpaySignature(
       .createHmac('sha256', keySecret)
       .update(`${orderId}|${paymentId}`)
       .digest('hex');
-    return expected === signature;
+    const a = Buffer.from(expected, 'utf8');
+    const b = Buffer.from(signature.trim(), 'utf8');
+    if (a.length !== b.length) return false;
+    return crypto.timingSafeEqual(a, b);
   } catch {
     return false;
+  }
+}
+
+/**
+ * Queries Razorpay REST API directly to verify order amount, currency, userId/planId notes,
+ * and payment capture status so cheaper orders or swapped planIds cannot unlock higher tiers.
+ */
+export async function verifyRazorpayOrderAndPayment(opts: {
+  orderId: string;
+  paymentId: string;
+  expectedAmountPaise: number;
+  expectedUserId: string;
+  expectedPlanId: string;
+  keyId: string;
+  keySecret: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { orderId, paymentId, expectedAmountPaise, expectedUserId, expectedPlanId, keyId, keySecret } = opts;
+  if (!keyId || !keySecret) {
+    return { ok: false, error: 'Razorpay credentials not configured.' };
+  }
+
+  const authHeader = 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+
+  try {
+    const [orderRes, payRes] = await Promise.all([
+      fetch(`https://api.razorpay.com/v1/orders/${encodeURIComponent(orderId)}`, {
+        headers: { Authorization: authHeader },
+        signal: AbortSignal.timeout(8000),
+      }),
+      fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, {
+        headers: { Authorization: authHeader },
+        signal: AbortSignal.timeout(8000),
+      }),
+    ]);
+
+    if (!orderRes.ok || !payRes.ok) {
+      return { ok: false, error: 'Unable to confirm transaction with Razorpay servers.' };
+    }
+
+    const order = await orderRes.json();
+    const payment = await payRes.json();
+
+    if (order?.id !== orderId || payment?.id !== paymentId) {
+      return { ok: false, error: 'Razorpay order or payment ID mismatch.' };
+    }
+    if (payment?.order_id !== orderId) {
+      return { ok: false, error: 'Payment does not belong to the specified order.' };
+    }
+    if (payment?.status !== 'captured' && payment?.status !== 'authorized') {
+      return { ok: false, error: `Payment is not settled (status: ${payment?.status || 'unknown'}).` };
+    }
+    if (order?.currency !== 'INR' || payment?.currency !== 'INR') {
+      return { ok: false, error: 'Invalid payment currency.' };
+    }
+    if (Number(order?.amount) < expectedAmountPaise || Number(payment?.amount) < expectedAmountPaise) {
+      return { ok: false, error: 'Paid amount is less than required plan price.' };
+    }
+    if (order?.notes?.userId && order.notes.userId !== expectedUserId) {
+      return { ok: false, error: 'Order user binding mismatch.' };
+    }
+    if (order?.notes?.planId && order.notes.planId !== expectedPlanId) {
+      return { ok: false, error: 'Order plan binding mismatch.' };
+    }
+
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Razorpay verification request failed.' };
   }
 }

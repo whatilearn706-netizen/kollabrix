@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getRazorpaySettings, verifyRazorpaySignature } from '@/lib/spark/razorpay';
+import {
+  getRazorpaySettings,
+  verifyRazorpayOrderAndPayment,
+  verifyRazorpaySignature,
+} from '@/lib/spark/razorpay';
 import {
   getAuthenticatedKaiUser,
   getKaiAdminClient,
@@ -126,8 +130,41 @@ export async function POST(request: NextRequest) {
     }
 
     const settings = await getRazorpaySettings().catch(() => null);
-    if (!settings?.keySecret || !verifyRazorpaySignature(orderId, paymentId, signature, settings.keySecret)) {
+    if (
+      !settings?.keyId ||
+      !settings?.keySecret ||
+      !verifyRazorpaySignature(orderId, paymentId, signature, settings.keySecret)
+    ) {
       return NextResponse.json({ error: 'Payment signature verification failed.' }, { status: 400 });
+    }
+
+    if (admin) {
+      const { data: existingPay } = await admin
+        .from('kai_subscriptions')
+        .select('user_id')
+        .eq('payment_id', paymentId)
+        .limit(1)
+        .maybeSingle();
+
+      if (existingPay) {
+        return NextResponse.json(
+          { error: 'This payment has already been redeemed.' },
+          { status: 409 }
+        );
+      }
+    }
+
+    const serverCheck = await verifyRazorpayOrderAndPayment({
+      orderId,
+      paymentId,
+      expectedAmountPaise: planDef.priceInr * 100,
+      expectedUserId: user.id,
+      expectedPlanId: planId,
+      keyId: settings.keyId,
+      keySecret: settings.keySecret,
+    });
+    if (!serverCheck.ok) {
+      return NextResponse.json({ error: serverCheck.error }, { status: 400 });
     }
 
     const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();

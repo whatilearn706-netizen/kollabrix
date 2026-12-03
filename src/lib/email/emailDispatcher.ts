@@ -1,3 +1,5 @@
+import { escapeHtml, safeExternalUrl, safeRelativeRedirectPath } from '@/lib/security/urlSanitizer';
+
 /**
  * Kollabrix Transactional Email Dispatcher
  * Powered by Resend (https://resend.com)
@@ -26,8 +28,25 @@ export interface TransactionalEmailPayload {
   actionUrl: string;
 }
 
+function resolveEmailActionUrl(rawUrl: string): string {
+  const cleaned = String(rawUrl || '').trim();
+  if (cleaned.startsWith('/')) {
+    const safePath = safeRelativeRedirectPath(cleaned, '/');
+    const base = (process.env.NEXT_PUBLIC_APP_URL || 'https://kollabrix.in').replace(/\/$/, '');
+    return `${base}${safePath}`;
+  }
+  const safeAbs = safeExternalUrl(cleaned);
+  return safeAbs === '#' ? 'https://kollabrix.in' : safeAbs;
+}
+
 export function generateKollabrixEmailHtml(payload: TransactionalEmailPayload): string {
-  const { recipientName = 'Builder', senderName, title, details, actionText, actionUrl } = payload;
+  const safeSubject = escapeHtml(payload.subject);
+  const safeRecipient = escapeHtml(payload.recipientName || 'Builder');
+  const safeSender = escapeHtml(payload.senderName);
+  const safeTitle = escapeHtml(payload.title);
+  const safeDetails = escapeHtml(payload.details);
+  const safeActionText = escapeHtml(payload.actionText);
+  const safeActionUrl = escapeHtml(resolveEmailActionUrl(payload.actionUrl));
 
   return `
 <!DOCTYPE html>
@@ -35,7 +54,7 @@ export function generateKollabrixEmailHtml(payload: TransactionalEmailPayload): 
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${payload.subject}</title>
+  <title>${safeSubject}</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #030712; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #f3f4f6;">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #030712; padding: 40px 16px;">
@@ -71,11 +90,11 @@ export function generateKollabrixEmailHtml(payload: TransactionalEmailPayload): 
               </p>
               
               <h1 style="font-size: 22px; font-weight: 800; color: #ffffff; line-height: 1.3; margin: 0 0 16px 0;">
-                ${title}
+                ${safeTitle}
               </h1>
 
               <p style="font-size: 14px; line-height: 1.6; color: #cbd5e1; margin: 0 0 24px 0;">
-                Hey <strong>${recipientName}</strong>, <strong>${senderName}</strong> has sent you a collegiate collaboration event on Kollabrix:
+                Hey <strong>${safeRecipient}</strong>, <strong>${safeSender}</strong> has sent you a collegiate collaboration event on Kollabrix:
               </p>
 
               <!-- Highlighted Details Box -->
@@ -83,7 +102,7 @@ export function generateKollabrixEmailHtml(payload: TransactionalEmailPayload): 
                 <tr>
                   <td style="padding: 20px;">
                     <p style="font-size: 13px; line-height: 1.6; color: #e2e8f0; margin: 0; font-style: italic;">
-                      "${details}"
+                      "${safeDetails}"
                     </p>
                   </td>
                 </tr>
@@ -93,15 +112,15 @@ export function generateKollabrixEmailHtml(payload: TransactionalEmailPayload): 
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                 <tr>
                   <td align="center">
-                    <a href="${actionUrl}" target="_blank" style="display: inline-block; padding: 14px 32px; background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%); color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 800; border-radius: 12px; letter-spacing: 0.3px; box-shadow: 0 10px 25px -5px rgba(6, 182, 212, 0.4);">
-                      ${actionText} &rarr;
+                    <a href="${safeActionUrl}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 14px 32px; background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%); color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 800; border-radius: 12px; letter-spacing: 0.3px; box-shadow: 0 10px 25px -5px rgba(6, 182, 212, 0.4);">
+                      ${safeActionText} &rarr;
                     </a>
                   </td>
                 </tr>
               </table>
 
               <p style="font-size: 11px; color: #64748b; text-align: center; margin: 24px 0 0 0;">
-                Or copy this direct link: <a href="${actionUrl}" style="color: #06b6d4; text-decoration: underline;">${actionUrl}</a>
+                Or copy this direct link: <a href="${safeActionUrl}" style="color: #06b6d4; text-decoration: underline;">${safeActionUrl}</a>
               </p>
             </td>
           </tr>

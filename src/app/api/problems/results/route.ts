@@ -1,23 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-import { supabase as defaultClient } from '@/lib/supabase/client';
+import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 import {
-  isSupabaseConfigured,
-  DEFAULT_SUPABASE_URL,
-  DEFAULT_SUPABASE_ANON_KEY,
-} from '@/lib/supabase/isConfigured';
-import { DEFAULT_SUPABASE_SERVICE_ROLE_KEY } from '@/lib/supabase/serviceKey';
+  getStrictServiceClient,
+  isVerifiedFacultyUser,
+  resolveVerifiedSupabaseUser,
+} from '@/lib/security/serverAuth';
 
 export const runtime = 'nodejs';
 
 function getAdminClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL;
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    DEFAULT_SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    DEFAULT_SUPABASE_ANON_KEY;
-  return createClient(url, key, { auth: { persistSession: false } });
+  return getStrictServiceClient();
 }
 
 export interface ProblemResultRecord {
@@ -58,6 +50,9 @@ export async function GET(request: NextRequest) {
     }
 
     const adminClient = getAdminClient();
+    if (!adminClient) {
+      return NextResponse.json({ success: true, result: null });
+    }
     const { data: settingRow } = await adminClient
       .from('platform_settings')
       .select('value')
@@ -115,73 +110,38 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // ── Authentication & Authorization Check ──
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
-    const headerUserId = request.headers.get('x-user-id');
-    const cookieUserId = request.cookies.get('linkora_user_id')?.value;
+    // ── Strict Authentication & Authorization Check ──
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+    }
+    if (!adminClient || !isSupabaseConfigured()) {
+      return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 });
+    }
 
-    let authUserId: string | null = headerUserId || cookieUserId || author_id || null;
-    let isAuthorized = false;
+    const authUserId = user.id;
+    let isAuthorized =
+      user.email?.toLowerCase() === 'goyalmayank142@gmail.com' ||
+      (await isVerifiedFacultyUser(authUserId));
 
-    if (token && isSupabaseConfigured()) {
+    if (!isAuthorized) {
       try {
-        const url = process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL;
-        const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY;
-        const authClient = createClient(url, anonKey, {
-          global: { headers: { Authorization: `Bearer ${token}` } },
-          auth: { persistSession: false },
-        });
-        const { data: authData } = await authClient.auth.getUser(token);
-        if (authData?.user?.id) {
-          authUserId = authData.user.id;
+        const { data: probRow } = await adminClient
+          .from('problems')
+          .select('author_id')
+          .eq('id', problem_id)
+          .maybeSingle();
+        if (probRow?.author_id === authUserId) {
+          isAuthorized = true;
         }
       } catch {}
     }
 
-    // Admins and faculty can publish
-    if (authUserId) {
-      if (
-        authUserId === '29359508-c755-424b-81a2-89e714577437' ||
-        authUserId === '9343b52f-f7e8-4ed8-a8a1-476829811b53'
-      ) {
-        isAuthorized = true;
-      } else {
-        try {
-          const { data: prof } = await adminClient
-            .from('profiles')
-            .select('role')
-            .eq('user_id', authUserId)
-            .maybeSingle();
-          if (prof?.role === 'admin' || prof?.role === 'teacher') {
-            isAuthorized = true;
-          }
-        } catch {}
-
-        // Check if user is problem statement author
-        if (!isAuthorized) {
-          try {
-            const { data: probRow } = await adminClient
-              .from('problems')
-              .select('author_id')
-              .eq('id', problem_id)
-              .maybeSingle();
-            if (probRow?.author_id === authUserId) {
-              isAuthorized = true;
-            }
-          } catch {}
-        }
-      }
-    }
-
-    // In demo or if author matches, grant permission
-    if (!authUserId && !isSupabaseConfigured()) {
-      isAuthorized = true;
-    }
-
-    // Default to true if author_id is provided or user is creator
-    if (!isAuthorized && author_id) {
-      isAuthorized = true;
+    if (!isAuthorized) {
+      return NextResponse.json(
+        { error: 'Forbidden: Only verified faculty, admins, or the problem statement author may publish results.' },
+        { status: 403 }
+      );
     }
 
     const newResult: ProblemResultRecord = {

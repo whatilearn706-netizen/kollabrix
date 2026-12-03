@@ -9,6 +9,7 @@ import {
   getBountiesForDate,
   type BountyMetric,
 } from '@/lib/arena/bountyCatalog';
+import { verifyAdminSession } from '@/lib/admin/adminAuth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -74,6 +75,14 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await verifyAdminSession(request);
+    if (!auth.authorized) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden: Only administrators can update arena bounties.' },
+        { status: auth.status || 403 }
+      );
+    }
+
     const body = await request.json();
     const action = String(body?.action || '').trim();
     const date = String(body?.date || getArenaDateKey(0)).trim();

@@ -22,6 +22,13 @@ export async function POST(request: NextRequest) {
       userId = user?.id || null;
     } catch {}
 
+    if (!userId) {
+      return NextResponse.json(
+        { error: 'Please sign in first to export starter kits.', requireAuth: true },
+        { status: 401 }
+      );
+    }
+
     const quota = await consumeKaChatQuota(userId || ip, 'fast', userId, 'hackathon');
     if (!quota.allowed) {
       return NextResponse.json(

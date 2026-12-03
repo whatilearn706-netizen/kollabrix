@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase as defaultClient } from '@/lib/supabase/client';
-import { createClient } from '@supabase/supabase-js';
+import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
+import { checkIpRateLimit } from '@/lib/security/ipRateLimit';
 import {
-  isSupabaseConfigured,
-  DEFAULT_SUPABASE_URL,
-} from '@/lib/supabase/isConfigured';
-import { DEFAULT_SUPABASE_SERVICE_ROLE_KEY } from '@/lib/supabase/serviceKey';
-import { checkIpRateLimit, getClientIp } from '@/lib/security/ipRateLimit';
+  getStrictServiceClient,
+  isVerifiedFacultyUser,
+  resolveVerifiedSupabaseUser,
+} from '@/lib/security/serverAuth';
 
 /** Sanitize text input — strip HTML, limit length */
 function sanitize(str: string | undefined, maxLen = 5000): string {
@@ -18,23 +18,17 @@ export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Authentication required to publish a problem statement.' },
+        { status: 401 }
+      );
+    }
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-
-    const client = token
-      ? createClient(supabaseUrl, supabaseAnonKey, {
-          global: { headers: { Authorization: `Bearer ${token}` } },
-          auth: { persistSession: false },
-        })
-      : defaultClient;
-
+    const client = getStrictServiceClient() || defaultClient;
     const body = await request.json();
     const {
-      author_id,
-      authorId: bodyAuthorId,
       title,
       description,
       category = 'Web Development',
@@ -48,21 +42,7 @@ export async function POST(request: NextRequest) {
       team_size,
     } = body;
 
-    // ── SECURITY: Always override authorId from verified JWT — never trust body ──
-    let authorId = author_id || bodyAuthorId;
-    if (token) {
-      const { data: authUser } = await client.auth.getUser(token);
-      if (authUser?.user?.id) {
-        authorId = authUser.user.id; // server-verified identity overrides whatever the client sent
-      }
-    }
-
-    if (!authorId) {
-      return NextResponse.json(
-        { error: 'Author identification is required to publish a problem statement.' },
-        { status: 401 }
-      );
-    }
+    const authorId = user.id;
 
     // ── Rate limit: max 20 problem statements per faculty per day (keyed by authorId, not shared IP) ────
     const rateCheck = checkIpRateLimit(`create-problem:${authorId}`, 20, 24 * 60 * 60 * 1000, 60 * 1000);
@@ -128,7 +108,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // 1. Fetch author profile and verify faculty permissions
+    // 1. Fetch author profile and verify faculty permissions strictly
     let authorProfile: any = null;
     try {
       const { data: prof } = await client
@@ -139,15 +119,8 @@ export async function POST(request: NextRequest) {
 
       authorProfile = prof;
 
-      const isOwner =
-        authorId === '29359508-c755-424b-81a2-89e714577437' ||
-        authorProfile?.username === 'mayank_admin';
-
-      const isAuthorizedFaculty =
-        isOwner ||
-        authorProfile?.role === 'teacher' ||
-        authorProfile?.role === 'admin' ||
-        Boolean(authorProfile?.faculty_verified);
+      const isOwner = user.email?.toLowerCase() === 'goyalmayank142@gmail.com';
+      const isAuthorizedFaculty = isOwner || (await isVerifiedFacultyUser(authorId));
 
       if (!isAuthorizedFaculty) {
         return NextResponse.json(
@@ -155,8 +128,8 @@ export async function POST(request: NextRequest) {
           { status: 403 }
         );
       }
-    } catch (e) {
-      console.warn('Profile role check error:', e);
+    } catch {
+      return NextResponse.json({ error: 'Unable to verify faculty permissions.' }, { status: 503 });
     }
 
     const problemId = crypto.randomUUID();
@@ -242,64 +215,58 @@ export async function POST(request: NextRequest) {
 
     if (!insertError && created) {
       try {
-        const adminKey =
-          process.env.SUPABASE_SERVICE_ROLE_KEY ||
-          DEFAULT_SUPABASE_SERVICE_ROLE_KEY ||
-          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-          '';
-        const adminClient = createClient(supabaseUrl || DEFAULT_SUPABASE_URL, adminKey, {
-          auth: { persistSession: false },
-        });
-
-        const { data: metaRow } = await adminClient
-          .from('platform_settings')
-          .select('value')
-          .eq('key', 'problem_statement_metadata')
-          .maybeSingle();
-
-        const currentMeta = (metaRow?.value && typeof metaRow.value === 'object') ? metaRow.value : {};
-        currentMeta[created.id] = {
-          team_size: resolvedTeamSize,
-          min_team_size: resolvedMin,
-          max_team_size: resolvedMax,
-        };
-
-        await adminClient.from('platform_settings').upsert({
-          key: 'problem_statement_metadata',
-          value: currentMeta,
-          description: 'Problem statement metadata (team size ranges, faculty limits)',
-          updated_at: new Date().toISOString(),
-        });
-
-        // Un-tombstone if a problem with this id or title was previously deleted
-        try {
-          const { data: delRow } = await adminClient
+        const adminClient = getStrictServiceClient();
+        if (adminClient) {
+          const { data: metaRow } = await adminClient
             .from('platform_settings')
             .select('value')
-            .eq('key', 'deleted_problems')
+            .eq('key', 'problem_statement_metadata')
             .maybeSingle();
 
-          if (delRow?.value) {
-            const raw = delRow.value;
-            const normTitle = (title || '').trim().toLowerCase();
-            const normId = (created.id || '').toLowerCase();
-            const filteredTitles = (raw.deletedTitles || []).filter((t: string) => t.trim().toLowerCase() !== normTitle);
-            const filteredIds = (raw.deletedIds || []).filter((id: string) => id.trim().toLowerCase() !== normId && id.trim().toLowerCase() !== normTitle);
-            if (filteredTitles.length !== (raw.deletedTitles || []).length || filteredIds.length !== (raw.deletedIds || []).length) {
-              await adminClient
-                .from('platform_settings')
-                .update({
-                  value: {
-                    ...raw,
-                    deletedTitles: filteredTitles,
-                    deletedIds: filteredIds,
-                  },
-                  updated_at: new Date().toISOString(),
-                })
-                .eq('key', 'deleted_problems');
+          const currentMeta = (metaRow?.value && typeof metaRow.value === 'object') ? metaRow.value : {};
+          currentMeta[created.id] = {
+            team_size: resolvedTeamSize,
+            min_team_size: resolvedMin,
+            max_team_size: resolvedMax,
+          };
+
+          await adminClient.from('platform_settings').upsert({
+            key: 'problem_statement_metadata',
+            value: currentMeta,
+            description: 'Problem statement metadata (team size ranges, faculty limits)',
+            updated_at: new Date().toISOString(),
+          });
+
+          // Un-tombstone if a problem with this id or title was previously deleted
+          try {
+            const { data: delRow } = await adminClient
+              .from('platform_settings')
+              .select('value')
+              .eq('key', 'deleted_problems')
+              .maybeSingle();
+
+            if (delRow?.value) {
+              const raw = delRow.value;
+              const normTitle = (title || '').trim().toLowerCase();
+              const normId = (created.id || '').toLowerCase();
+              const filteredTitles = (raw.deletedTitles || []).filter((t: string) => t.trim().toLowerCase() !== normTitle);
+              const filteredIds = (raw.deletedIds || []).filter((id: string) => id.trim().toLowerCase() !== normId && id.trim().toLowerCase() !== normTitle);
+              if (filteredTitles.length !== (raw.deletedTitles || []).length || filteredIds.length !== (raw.deletedIds || []).length) {
+                await adminClient
+                  .from('platform_settings')
+                  .update({
+                    value: {
+                      ...raw,
+                      deletedTitles: filteredTitles,
+                      deletedIds: filteredIds,
+                    },
+                    updated_at: new Date().toISOString(),
+                  })
+                  .eq('key', 'deleted_problems');
+              }
             }
-          }
-        } catch {}
+          } catch {}
+        }
       } catch (metaErr) {
         console.warn('Notice saving problem_statement_metadata:', metaErr);
       }

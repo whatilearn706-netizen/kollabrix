@@ -1,47 +1,67 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 import {
-  DEFAULT_SUPABASE_URL,
-  DEFAULT_SUPABASE_ANON_KEY,
-  isSupabaseConfigured,
-} from '@/lib/supabase/isConfigured';
-import { DEFAULT_SUPABASE_SERVICE_ROLE_KEY } from '@/lib/supabase/serviceKey';
+  getStrictServiceClient,
+  resolveVerifiedSupabaseUser,
+  verifyBiometricAttestation,
+} from '@/lib/security/serverAuth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-function getAdminClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL;
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    DEFAULT_SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    DEFAULT_SUPABASE_ANON_KEY;
-  return createClient(url, key, { auth: { persistSession: false } });
-}
-
 export async function POST(request: NextRequest) {
   try {
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
+    }
+
     const payload = await request.json();
     const {
-      userId,
-      username,
+      userId: bodyUserId,
+      username: bodyUsername,
       displayName,
       college,
       studentRollNo,
       course,
       academicYear,
       idCardImage,
-      faceImage,
-      matchScore = 95.0,
+      biometricToken,
     } = payload;
 
-    if (!userId && !username) {
-      return NextResponse.json({ success: false, error: 'User ID or username is required' }, { status: 400 });
+    if (bodyUserId && bodyUserId !== user.id) {
+      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
     }
 
+    const attestation = verifyBiometricAttestation(biometricToken, user.id);
+    if (!attestation.valid || !attestation.matchScore) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Valid server-verified biometric match attestation is required.',
+        },
+        { status: 403 }
+      );
+    }
+
+    const matchScore = attestation.matchScore;
+    const userId = user.id;
+    const supabaseAdmin = getStrictServiceClient();
+    if (!isSupabaseConfigured() || !supabaseAdmin) {
+      return NextResponse.json(
+        { success: false, error: 'Verification database unavailable.' },
+        { status: 503 }
+      );
+    }
+
+    const { data: existingProfile } = await supabaseAdmin
+      .from('profiles')
+      .select('username')
+      .eq('user_id', userId)
+      .maybeSingle();
+    const username = existingProfile?.username || bodyUsername || user.email?.split('@')[0] || '';
+
     const now = new Date().toISOString();
-    const supabaseAdmin = getAdminClient();
 
     const cleanCollege = (college || 'Collegiate Institution').trim();
     const cleanRollNo = (studentRollNo || '').trim();

@@ -72,24 +72,72 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (action === 'submit_upi' && String(utrNumber).trim().length < 6) {
-      return NextResponse.json(
-        { error: 'Please enter a valid 12-digit UPI UTR / Reference ID.' },
-        { status: 400 }
-      );
+    // Block sandbox self-activation in production
+    if (action === 'activate_demo') {
+      if (process.env.NODE_ENV === 'production') {
+        return NextResponse.json(
+          { error: 'Demo plan activation is disabled in production.' },
+          { status: 403 }
+        );
+      }
+      await activateUserPlan(userId, planId, { source: 'sandbox_demo' });
+      const entitlements = await getKaEntitlements(userId, userId);
+      return NextResponse.json({
+        success: true,
+        message: `${KA_PLANS[planId].name} activated!`,
+        entitlements,
+      });
     }
 
-    await activateUserPlan(userId, planId, {
-      utrNumber: utrNumber ? String(utrNumber).trim() : undefined,
-      source: action === 'submit_upi' ? 'upi' : 'sandbox_demo',
-    });
+    if (action === 'submit_upi') {
+      const cleanUtr = String(utrNumber).trim();
+      if (cleanUtr.length < 6) {
+        return NextResponse.json(
+          { error: 'Please enter a valid 12-digit UPI UTR / Reference ID.' },
+          { status: 400 }
+        );
+      }
+      // Do NOT auto-upgrade plan on unverified UTR; record for administrator approval
+      const { getStrictServiceClient } = await import('@/lib/security/serverAuth');
+      const client = getStrictServiceClient();
+      if (client) {
+        const { data: row } = await client
+          .from('platform_settings')
+          .select('value')
+          .eq('key', 'ka_upi_pending_requests')
+          .maybeSingle();
+        const existing = Array.isArray(row?.value) ? row.value : [];
+        const duplicateUtr = existing.some((r: any) => String(r?.utrNumber || '').trim() === cleanUtr);
+        if (duplicateUtr) {
+          return NextResponse.json({ error: 'This UTR reference was already submitted.' }, { status: 409 });
+        }
+        const nextList = [
+          {
+            userId,
+            planId,
+            utrNumber: cleanUtr,
+            amountInr: KA_PLANS[planId].priceInr,
+            status: 'pending_review',
+            submittedAt: new Date().toISOString(),
+          },
+          ...existing,
+        ].slice(0, 500);
+        await client.from('platform_settings').upsert(
+          { key: 'ka_upi_pending_requests', value: nextList, updated_at: new Date().toISOString() },
+          { onConflict: 'key' }
+        );
+      }
 
-    const entitlements = await getKaEntitlements(userId, userId);
-    return NextResponse.json({
-      success: true,
-      message: `${KA_PLANS[planId].name} activated!`,
-      entitlements,
-    });
+      const entitlements = await getKaEntitlements(userId, userId);
+      return NextResponse.json({
+        success: true,
+        pendingReview: true,
+        message: 'UPI UTR submitted for verification. Your plan will activate once confirmed by administration.',
+        entitlements,
+      });
+    }
+
+    return NextResponse.json({ error: 'Invalid action.' }, { status: 400 });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Failed to update plan' }, { status: 500 });
   }

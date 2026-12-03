@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { createClient } from '@supabase/supabase-js';
-import { supabase as defaultClient } from '@/lib/supabase/client';
 import {
   isSupabaseConfigured,
   DEFAULT_SUPABASE_URL,
   DEFAULT_SUPABASE_ANON_KEY,
 } from '@/lib/supabase/isConfigured';
 import { DEFAULT_SUPABASE_SERVICE_ROLE_KEY } from '@/lib/supabase/serviceKey';
+import { extractSupabaseTokenFromCookies, getStrictServiceClient } from '@/lib/security/serverAuth';
 import { Profile } from '@/types/database';
 
 export interface AdminAuthResult {
@@ -41,30 +41,10 @@ export async function verifyAdminSession(request: NextRequest): Promise<AdminAut
       ? authHeader.slice(7).trim()
       : '';
 
-    // If Authorization header wasn't provided, check cookies for Supabase auth tokens
+    // If Authorization header wasn't provided, check Supabase auth cookies (including chunked SSR cookies)
     if (!token) {
       try {
-        const cookies = request.cookies.getAll();
-        for (const c of cookies) {
-          if (c.name.includes('-auth-token') || c.name.startsWith('sb-')) {
-            try {
-              const raw = decodeURIComponent(c.value);
-              const parsed = JSON.parse(raw);
-              if (Array.isArray(parsed) && parsed[0]) {
-                token = parsed[0];
-                break;
-              } else if (parsed && parsed.access_token) {
-                token = parsed.access_token;
-                break;
-              }
-            } catch {
-              if (c.value && c.value.length > 40) {
-                token = c.value;
-                break;
-              }
-            }
-          }
-        }
+        token = extractSupabaseTokenFromCookies(request.cookies.getAll()) || '';
       } catch {}
     }
 
@@ -208,15 +188,24 @@ export async function verifyAdminSession(request: NextRequest): Promise<AdminAut
   }
 }
 
+function getAuditSigningSecret(): string | null {
+  return (
+    process.env.AUDIT_SIGNING_KEY ||
+    process.env.CLUSTER_SECRET ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    DEFAULT_SUPABASE_SERVICE_ROLE_KEY ||
+    null
+  );
+}
+
 /**
  * Generate cryptographic HMAC-SHA256 signature for immutable audit log integrity
  */
 export function signAuditLogEntry(payload: Record<string, any>): string {
-  const secret =
-    process.env.AUDIT_SIGNING_KEY ||
-    process.env.CLUSTER_SECRET ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    'kollabrix-immutable-audit-key';
+  const secret = getAuditSigningSecret();
+  if (!secret) {
+    return 'unsigned';
+  }
   const serialized = JSON.stringify(payload, Object.keys(payload).sort());
   return crypto.createHmac('sha256', secret).update(serialized).digest('hex');
 }
@@ -233,7 +222,8 @@ export function verifyAuditLogSignature(log: {
   outcome?: string;
   ip_address?: string | null;
 }): boolean {
-  if (!log?.details || !log.details._signature) return false;
+  if (!log?.details || typeof log.details._signature !== 'string') return false;
+  if (!getAuditSigningSecret()) return false;
   const { _signature, _signed_at, ...originalDetails } = log.details;
   const expectedSig = signAuditLogEntry({
     actorId: log.actor_id,
@@ -245,7 +235,10 @@ export function verifyAuditLogSignature(log: {
     ipAddress: log.ip_address,
     signedAt: _signed_at,
   });
-  return crypto.timingSafeEqual(Buffer.from(_signature), Buffer.from(expectedSig));
+  const sigBuf = Buffer.from(_signature, 'utf8');
+  const expBuf = Buffer.from(expectedSig, 'utf8');
+  if (sigBuf.length !== expBuf.length) return false;
+  return crypto.timingSafeEqual(sigBuf, expBuf);
 }
 
 /**
@@ -274,7 +267,8 @@ export async function recordAdminAuditLog({
   dbClient?: any;
 }) {
   try {
-    const client = dbClient || defaultClient;
+    const client = dbClient || getStrictServiceClient();
+    if (!client) return;
 
     // Sanitize details to never log passwords or tokens
     const sanitizedDetails: Record<string, any> = {};

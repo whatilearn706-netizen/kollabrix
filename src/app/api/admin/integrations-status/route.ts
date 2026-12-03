@@ -1,15 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sendTransactionalEmail } from '@/lib/email/emailDispatcher';
+import { verifyAdminSession } from '@/lib/admin/adminAuth';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 /**
  * GET /api/admin/integrations-status
- * Live diagnostic verification endpoint for Resend & PostHog API keys.
- * Also allows sending an on-demand test email via ?testEmail=user@example.com
+ * Admin-only diagnostic verification endpoint for Resend & PostHog API keys.
  */
 export async function GET(req: NextRequest) {
+  const auth = await verifyAdminSession(req);
+  if (!auth.authorized) {
+    return NextResponse.json(
+      { error: auth.error || 'Unauthorized' },
+      { status: auth.status || 403, headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
+
   const { searchParams } = new URL(req.url);
   const testEmail = searchParams.get('testEmail');
 

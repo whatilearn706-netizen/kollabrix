@@ -163,7 +163,7 @@ export function SiteThemeProvider({ children }: { children: React.ReactNode }) {
         ? 'none'
         : '0 2px 8px -2px rgba(0,0,0,0.06)';
 
-    styleEl.innerHTML = `
+    styleEl.textContent = `
       body, html {
         background-color: var(--site-bg) !important;
         color: var(--site-text) !important;
@@ -306,7 +306,7 @@ export function SiteThemeProvider({ children }: { children: React.ReactNode }) {
       }
 
       /* Custom CSS Injection by Admin */
-      ${currentTheme.customCss || ''}
+      ${String(currentTheme.customCss || '').replace(/<\/style/gi, '')}
     `;
   }, []);
 

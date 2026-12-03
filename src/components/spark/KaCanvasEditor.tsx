@@ -417,7 +417,7 @@ export function KaCanvasEditor({
               key={previewKey}
               srcDoc={previewHtml}
               title="Kollabrix Canvas Live Preview"
-              sandbox="allow-scripts allow-modals allow-same-origin"
+              sandbox="allow-scripts allow-modals"
               className="w-full h-full border-0 bg-[#030712]"
             />
           </div>

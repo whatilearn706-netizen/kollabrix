@@ -1,30 +1,34 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase as defaultClient } from '@/lib/supabase/client';
-import { createClient } from '@supabase/supabase-js';
 import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 import { parseFacultySettings } from '@/lib/admin/facultyPasscodes';
-import { getMasterControlRecord, updateMasterControlSubkey } from '@/lib/admin/masterConfigStorage';
+import {
+  getPrivateServerConfigSubkey,
+  updatePrivateServerConfigSubkey,
+} from '@/lib/admin/masterConfigStorage';
+import { getStrictServiceClient, resolveVerifiedSupabaseUser } from '@/lib/security/serverAuth';
 
 export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    if (!user) {
+      return NextResponse.json(
+        { error: 'You must be signed in to verify faculty status.' },
+        { status: 401 }
+      );
+    }
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-
-    const client = token
-      ? createClient(supabaseUrl, supabaseAnonKey, {
-          global: { headers: { Authorization: `Bearer ${token}` } },
-          auth: { persistSession: false },
-        })
-      : defaultClient;
+    const client = getStrictServiceClient();
+    if (!isSupabaseConfigured() || !client) {
+      return NextResponse.json(
+        { error: 'Faculty verification service unavailable.' },
+        { status: 503 }
+      );
+    }
 
     const body = await request.json();
     const rawCode = body.code || body.passcode || body.facultyPasscode;
-    const { userId } = body;
 
     if (!rawCode || typeof rawCode !== 'string' || !rawCode.trim()) {
       return NextResponse.json({ error: 'Faculty passcode is required.' }, { status: 400 });
@@ -50,24 +54,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!isSupabaseConfigured()) {
-      return NextResponse.json({
-        success: true,
-        message: 'Faculty status verified successfully (Demo Mode).',
-      });
-    }
-
-    // 1. Identify current user strictly from verified session
-    let user = null;
-    if (token) {
-      const { data: userData } = await client.auth.getUser(token);
-      user = userData?.user;
-    }
-    const targetUserId = user?.id || userId;
-
-    if (!targetUserId) {
-      return NextResponse.json({ error: 'You must be signed in to verify faculty status.' }, { status: 401 });
-    }
+    const targetUserId = user.id;
 
     // ── Rate limit: max 5 passcode verification attempts per IP/user per 15 minutes ──
     const { checkIpRateLimit, getClientIp } = await import('@/lib/security/ipRateLimit');
@@ -82,17 +69,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 2. Fetch passcodes from master control or platform_settings
+    // 2. Fetch passcodes from private server config or platform_settings
     let rawSettings: any = null;
     try {
-      const master = await getMasterControlRecord();
-      if (master?.facultySettings) {
-        rawSettings = master.facultySettings;
-      }
+      rawSettings = await getPrivateServerConfigSubkey<any>('facultySettings', null, true);
     } catch {}
 
     if (!rawSettings) {
-      const { data: settingData } = await defaultClient
+      const { data: settingData } = await client
         .from('platform_settings')
         .select('value')
         .eq('key', 'faculty_access_passcodes')
@@ -152,8 +136,7 @@ export async function POST(request: NextRequest) {
     // 3. Update user's profile role to 'teacher' in public.profiles
     if (targetUserId) {
       try {
-        const updateClient = client || defaultClient;
-        await updateClient
+        await client
           .from('profiles')
           .update({
             role: 'teacher',
@@ -180,14 +163,14 @@ export async function POST(request: NextRequest) {
 
     const facultyVal = { passcodes: updatedPasscodes, revokedUserIds, verifiedUserIds };
     try {
-      await updateMasterControlSubkey('facultySettings', facultyVal);
-      await defaultClient
+      await updatePrivateServerConfigSubkey('facultySettings', facultyVal);
+      await client
         .from('platform_settings')
         .upsert({
           key: 'faculty_access_passcodes',
           value: facultyVal,
           updated_at: new Date().toISOString(),
-          updated_by: '29359508-c755-424b-81a2-89e714577437',
+          updated_by: targetUserId,
         });
     } catch (err) {
       console.warn('Could not update faculty settings after verification:', err);

@@ -67,6 +67,13 @@ export async function POST(request: NextRequest) {
       userId = user?.id || null;
     } catch {}
 
+    if (!userId) {
+      return NextResponse.json(
+        { error: 'Please sign in first to access Hackathon Sprint Tools.', requireAuth: true },
+        { status: 401 }
+      );
+    }
+
     const body = await request.json();
     const {
       action,

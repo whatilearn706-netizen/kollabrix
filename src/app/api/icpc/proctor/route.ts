@@ -1,10 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ProctorIncident, ProctorLiveStats, ProctorViolationType, ActiveProctorSession, ContestSubmission } from '@/types/icpc';
-import { getMasterControlSubkey, updateMasterControlSubkey } from '@/lib/admin/masterConfigStorage';
+import {
+  getMasterControlSubkey,
+  getPrivateServerConfigSubkey,
+  updateMasterControlSubkey,
+  updatePrivateServerConfigSubkey,
+} from '@/lib/admin/masterConfigStorage';
 import { verifyAdminSession } from '@/lib/admin/adminAuth';
 import { checkUserOrCampusRateLimit, getClientIp } from '@/lib/security/ipRateLimit';
 import { sendTelegramIcpcAlert } from '@/lib/security/telegramAlert';
-import { createClient } from '@supabase/supabase-js';
+import {
+  getStrictServiceClient,
+  isVerifiedFacultyUser,
+  resolveVerifiedSupabaseUser,
+  verifySubmissionToken,
+} from '@/lib/security/serverAuth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -15,19 +25,16 @@ let memoryActiveSessions: Record<string, ActiveProctorSession> = {};
 let lastDbSessionFlush = 0;
 
 function getSupabaseAdmin() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-  if (!url || !key) return null;
-  return createClient(url, key, { auth: { persistSession: false } });
+  return getStrictServiceClient();
 }
 
 async function getTelegramConfig(): Promise<{ botToken: string; chatId: string; configured: boolean }> {
   try {
-    const icpcTg = await getMasterControlSubkey<{ botToken?: string; chatId?: string }>('icpc_telegram_config', {});
+    const icpcTg = await getPrivateServerConfigSubkey<{ botToken?: string; chatId?: string }>('icpc_telegram_config', {});
     if (icpcTg?.botToken && icpcTg?.chatId) {
       return { botToken: icpcTg.botToken.trim(), chatId: icpcTg.chatId.trim(), configured: true };
     }
-    const watchdog = await getMasterControlSubkey<{ telegramBotToken?: string; telegramChatId?: string }>('security_watchdog_v1', {});
+    const watchdog = await getPrivateServerConfigSubkey<{ telegramBotToken?: string; telegramChatId?: string }>('security', {});
     if (watchdog?.telegramBotToken && watchdog?.telegramChatId) {
       return { botToken: watchdog.telegramBotToken.trim(), chatId: watchdog.telegramChatId.trim(), configured: true };
     }
@@ -168,12 +175,28 @@ async function loadMeetingUrl(): Promise<string> {
   }
 }
 
-// ── GET: Read proctor incidents, live stats, and active sessions ──────────────
+// ── GET: Read proctor incidents, live stats, and active sessions (Faculty/Admin only) ──
 export async function GET(request: NextRequest) {
   try {
+    const meetingUrl = await loadMeetingUrl();
+    const adminAuth = await verifyAdminSession(request);
+    const { user } = await resolveVerifiedSupabaseUser(request);
+    const isFaculty = user?.id ? await isVerifiedFacultyUser(user.id) : false;
+
+    // Non-admin/non-faculty callers receive ONLY public proctor meeting link (zero snapshots/emails/tokens/submissions)
+    if (!adminAuth.authorized && !isFaculty) {
+      return NextResponse.json({
+        success: true,
+        incidents: [],
+        activeSessions: [],
+        submissions: [],
+        proctorMeetingUrl: meetingUrl,
+        count: 0,
+      });
+    }
+
     const incidents = await loadProctorIncidents();
     const activeMap = await loadActiveSessions();
-    const meetingUrl = await loadMeetingUrl();
     const submissions = await loadVerifiedSubmissions();
 
     // Active within the last 25 seconds and not explicitly exited
@@ -220,8 +243,6 @@ export async function GET(request: NextRequest) {
       configured: tgConfig.configured,
       botTokenMasked: tgConfig.botToken ? `${tgConfig.botToken.slice(0, 6)}...${tgConfig.botToken.slice(-4)}` : '',
       chatIdMasked: tgConfig.chatId ? `${tgConfig.chatId.slice(0, 3)}***${tgConfig.chatId.slice(-2)}` : '',
-      botToken: tgConfig.botToken,
-      chatId: tgConfig.chatId,
     };
 
     return NextResponse.json({
@@ -273,7 +294,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized: Admin authentication required.' }, { status: 401 });
       }
       const { botToken = '', chatId = '' } = body;
-      await updateMasterControlSubkey('icpc_telegram_config', {
+      await updatePrivateServerConfigSubkey('icpc_telegram_config', {
         botToken: typeof botToken === 'string' ? botToken.trim() : '',
         chatId: typeof chatId === 'string' ? chatId.trim() : '',
       });
@@ -358,59 +379,65 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, message: 'Session exited cleanly' });
     }
 
-    // 1a-3. Record verified submission for faculty desk (STRICT: only if verdict is Accepted / correct answer)
+    // 1a-3. Record verified submission for faculty desk (STRICT: requires valid Judge0 Accepted HMAC token)
     if (action === 'record_submission') {
+      const { user } = await resolveVerifiedSupabaseUser(request);
+      if (!user) {
+        return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+      }
+
       const {
         contestId,
         contestTitle,
         problemId,
         problemTitle,
-        studentId,
         studentName,
-        studentEmail,
         college,
         language,
         code,
         verdict,
         runtime,
         memory,
-        points,
+        verifiedSubmissionToken,
       } = body;
 
-      // Strict validation: Only genuine Accepted solutions go to the faculty
-      if (verdict === 'Accepted' && studentId && contestId) {
-        const allSubs = await loadVerifiedSubmissions();
-        const newSub: ContestSubmission = {
-          id: `sub-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-          contestId,
-          contestTitle: contestTitle || 'ICPC Contest',
-          problemId: problemId || '',
-          problemTitle: problemTitle || 'Problem',
-          studentId,
-          studentName: studentName || 'Contestant',
-          studentEmail,
-          college: college || 'Collegiate Network',
-          language: language || 'C++',
-          code: typeof code === 'string' ? code.slice(0, 10000) : '',
-          verdict: 'Accepted',
-          runtime: runtime || '0.00s',
-          memory: memory || '0 KB',
-          submittedAt: new Date().toISOString(),
-          pointsEarned: Number(points) || 100,
-        };
-
-        // Filter out duplicate submission for the same student + problem to keep latest verified solve
-        const filtered = allSubs.filter(
-          (s) => !(s.contestId === contestId && s.problemId === problemId && s.studentId === studentId)
+      if (
+        verdict !== 'Accepted' ||
+        !contestId ||
+        !problemId ||
+        !verifySubmissionToken(verifiedSubmissionToken, user.id, String(contestId), String(problemId))
+      ) {
+        return NextResponse.json(
+          { success: false, message: 'Server-verified Accepted submission token required.' },
+          { status: 403 }
         );
-        await saveVerifiedSubmissions([newSub, ...filtered]);
-        return NextResponse.json({ success: true, submission: newSub });
       }
 
-      return NextResponse.json({
-        success: false,
-        message: 'Only correct (Accepted) solutions are submitted to faculty.',
-      });
+      const allSubs = await loadVerifiedSubmissions();
+      const newSub: ContestSubmission = {
+        id: `sub-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        contestId,
+        contestTitle: contestTitle || 'ICPC Contest',
+        problemId: problemId || '',
+        problemTitle: problemTitle || 'Problem',
+        studentId: user.id,
+        studentName: studentName || user.email?.split('@')[0] || 'Contestant',
+        studentEmail: user.email,
+        college: college || 'Collegiate Network',
+        language: language || 'C++',
+        code: typeof code === 'string' ? code.slice(0, 10000) : '',
+        verdict: 'Accepted',
+        runtime: runtime || '0.00s',
+        memory: memory || '0 KB',
+        submittedAt: new Date().toISOString(),
+        pointsEarned: 100,
+      };
+
+      const filtered = allSubs.filter(
+        (s) => !(s.contestId === contestId && s.problemId === problemId && s.studentId === user.id)
+      );
+      await saveVerifiedSubmissions([newSub, ...filtered]);
+      return NextResponse.json({ success: true, submission: newSub });
     }
 
     // 1b. Heartbeat from student client
@@ -550,8 +577,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, connected: Boolean(connected) });
     }
 
-    // 2. Admin action: Give Caution to student
+    // 2. Admin / Faculty action: Give Caution to student
     if (action === 'caution') {
+      const adminAuth = await verifyAdminSession(request);
+      const { user } = await resolveVerifiedSupabaseUser(request);
+      const isFaculty = user?.id ? await isVerifiedFacultyUser(user.id) : false;
+      if (!adminAuth.authorized && !isFaculty) {
+        return NextResponse.json({ error: 'Forbidden: Proctor or admin role required.' }, { status: 403 });
+      }
       const { studentId, message = 'Proctor Warning: Academic integrity caution issued by faculty proctor.' } = body;
       const activeMap = await loadActiveSessions();
       if (!activeMap[studentId]) {
@@ -575,8 +608,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, message: 'Caution alert successfully sent to student.' });
     }
 
-    // 3. Admin action: Demolish / Disqualify contestant session
+    // 3. Admin / Faculty action: Demolish / Disqualify contestant session
     if (action === 'demolish') {
+      const adminAuth = await verifyAdminSession(request);
+      const { user } = await resolveVerifiedSupabaseUser(request);
+      const isFaculty = user?.id ? await isVerifiedFacultyUser(user.id) : false;
+      if (!adminAuth.authorized && !isFaculty) {
+        return NextResponse.json({ error: 'Forbidden: Proctor or admin role required.' }, { status: 403 });
+      }
       const { studentId, reason = 'Session forcefully demolished and contestant disqualified by faculty administrator.' } = body;
       const activeMap = await loadActiveSessions();
       const target = activeMap[studentId];
@@ -640,8 +679,14 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // 4. Admin action: Update External Proctor Meeting URL (Zoom/Meet/Discord)
+    // 4. Admin / Faculty action: Update External Proctor Meeting URL (Zoom/Meet/Discord)
     if (action === 'update_meeting_url') {
+      const adminAuth = await verifyAdminSession(request);
+      const { user } = await resolveVerifiedSupabaseUser(request);
+      const isFaculty = user?.id ? await isVerifiedFacultyUser(user.id) : false;
+      if (!adminAuth.authorized && !isFaculty) {
+        return NextResponse.json({ error: 'Forbidden: Proctor or admin role required.' }, { status: 403 });
+      }
       const { meetingUrl } = body;
       await updateMasterControlSubkey('icpc_proctor_meeting_url', typeof meetingUrl === 'string' ? meetingUrl.trim() : '');
       return NextResponse.json({ success: true, meetingUrl: meetingUrl || '' });

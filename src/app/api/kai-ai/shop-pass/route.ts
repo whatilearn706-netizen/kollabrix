@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { getClientIp } from '@/lib/security/ipRateLimit';
+import { checkIpRateLimit, getClientIp } from '@/lib/security/ipRateLimit';
 import {
   getAuthenticatedKaiUser,
   getKaiAdminClient,
@@ -14,12 +14,15 @@ const DEV_COOKIE_NAME = 'kai_shop_dev';
 const CLAIMED_COOKIE_NAME = 'kai_shop_claimed';
 
 function getCookieSecret(): string {
-  return (
+  const secret =
     process.env.KAI_SHOP_SECRET ||
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.GEMINI_API_KEY ||
-    'kollabrix-kai-shop-pass-v1'
-  );
+    '';
+  if (!secret) {
+    throw new Error('Shop pass signing secret missing');
+  }
+  return secret;
 }
 
 function hmacSign(value: string): string {
@@ -54,6 +57,7 @@ function resolveDeviceContext(request: NextRequest, clientDeviceToken?: string) 
   const isNewCookie = !cookieDev;
   return {
     devId,
+    hasStableDeviceId: Boolean(cookieDev || (clientDeviceToken && clientDeviceToken.length >= 12)),
     isNewCookie,
     cookieClaimed: claimedFlag === 'claimed_v1',
     deviceHash: sha256(devId),
@@ -65,6 +69,12 @@ function resolveDeviceContext(request: NextRequest, clientDeviceToken?: string) 
  * Checks whether a Shop QR code & current phone/browser are eligible before claiming.
  */
 export async function GET(request: NextRequest) {
+  const ip = getClientIp(request);
+  const rl = checkIpRateLimit(`shop-pass-get:${ip}`, 25, 10 * 60 * 1000, 10 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: 'Too many lookups. Please wait a few minutes.' }, { status: 429 });
+  }
+
   const code = String(request.nextUrl.searchParams.get('code') || '')
     .trim()
     .toUpperCase();
@@ -185,11 +195,19 @@ export async function GET(request: NextRequest) {
  * Claims a single-use Shop QR Pass for the signed-in user and locks the phone/browser against reuse.
  */
 export async function POST(request: NextRequest) {
+  const ip = getClientIp(request);
   const body = await request.json().catch(() => null);
   const code = String(body?.code || '').trim().toUpperCase();
   const clientDev = String(body?.deviceToken || '').trim().slice(0, 80);
 
   const ctx = resolveDeviceContext(request, clientDev);
+
+  if (!ctx.hasStableDeviceId) {
+    return NextResponse.json(
+      { error: 'Valid browser/device session required to claim this Shop Pass.' },
+      { status: 400 }
+    );
+  }
 
   if (ctx.cookieClaimed) {
     return NextResponse.json(
@@ -207,6 +225,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       { error: 'Please log in or create an account to activate your 15-day pass.', code: 'AUTH_REQUIRED' },
       { status: 401 }
+    );
+  }
+
+  const claimRl = checkIpRateLimit(`shop-pass-claim:${user.id}:${ip}`, 8, 15 * 60 * 1000, 15 * 60 * 1000);
+  if (!claimRl.allowed) {
+    return NextResponse.json(
+      { error: 'Too many claim attempts. Please try again later.' },
+      { status: 429 }
     );
   }
 
