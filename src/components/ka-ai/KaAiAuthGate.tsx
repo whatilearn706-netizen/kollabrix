@@ -323,7 +323,7 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
                           setPausedCycle(true);
                           setScenarioIdx(idx);
                         }}
-                        className={`px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-md text-[11px] sm:text-[11.5px] font-medium inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
+                        className={`px-1.5 sm:px-2.5 py-1.5 sm:py-1 rounded-md text-[10.5px] sm:text-[11.5px] font-medium inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                           active
                             ? isLight
                               ? 'bg-zinc-900 text-white'
@@ -453,7 +453,7 @@ export function KaAiAuthGate({ isLight, onToggleTheme, nextPath = '/kai-ai' }: K
           </div>
 
           {/* Bottom on Mobile / Left on Desktop: Small Minimal Title + Clean Auth Buttons */}
-          <div className="order-2 lg:order-1 lg:col-span-5 space-y-4 sm:space-y-5 max-w-[420px] mx-auto lg:mx-0 w-full mt-auto pt-2 lg:pt-0 pb-[max(12px,env(safe-area-inset-bottom))] lg:pb-0">
+          <div className="order-2 lg:order-1 lg:col-span-5 space-y-4 sm:space-y-5 max-w-[420px] mx-auto lg:mx-0 w-full mt-auto lg:mt-0 pt-2 lg:pt-0 pb-[max(12px,env(safe-area-inset-bottom))] lg:pb-0">
             <div className="hidden lg:block space-y-2">
               <div className="inline-flex items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
