@@ -18,7 +18,6 @@ import {
   Globe,
   Image as ImageIcon,
   Loader2,
-  MessageCircle,
   Mic,
   Moon,
   MoreHorizontal,
@@ -46,6 +45,7 @@ import { KaAiQuotaModal } from '@/components/ka-ai/KaAiQuotaModal';
 import { KaAiSettingsModal } from '@/components/ka-ai/KaAiSettingsModal';
 import { KaAiImageLightboxModal } from '@/components/ka-ai/KaAiImageLightboxModal';
 import { KaAiAnswerCards } from '@/components/ka-ai/KaAiAnswerCards';
+import { KaAiElementalDock } from '@/components/ka-ai/KaAiElementalDock';
 import { classifyEverydayOutputIntent } from '@/lib/kai-ai/kaiIntentRouter';
 import {
   createLightThumbnail,
@@ -1767,61 +1767,17 @@ export default function KaiAiPage() {
               </div>
             </div>
 
-            {/* Laptop / Desktop Only Minimal Precision Top-Center Dock */}
-            <nav
-              aria-label="Tellver modes dock"
-              className={`hidden md:flex md:absolute md:left-1/2 md:-translate-x-1/2 items-center gap-0.5 p-1 rounded-full border backdrop-blur-xl transition-all ${
-                isLight
-                  ? 'bg-white/95 border-zinc-200/90 shadow-[0_4px_20px_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.9)]'
-                  : 'bg-[#161619]/95 border-white/[0.08] shadow-[0_8px_28px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.06)]'
-              }`}
-            >
-              {MODE_OPTIONS.map((m) => {
-                const active = mode === m.id;
-                const Icon =
-                  m.id === 'study'
-                    ? BookOpen
-                    : m.id === 'photo'
-                      ? Camera
-                      : m.id === 'write'
-                        ? FileEdit
-                        : MessageCircle;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    title={m.desc}
-                    onClick={() => {
-                      setMode(m.id);
-                      setImageMode(false);
-                      setErrorMsg('');
-                    }}
-                    className={`px-3.5 py-1.5 rounded-full text-[12.5px] font-medium inline-flex items-center gap-1.5 transition-all duration-200 cursor-pointer whitespace-nowrap ${
-                      active
-                        ? isLight
-                          ? 'bg-zinc-900 text-white shadow-xs'
-                          : 'bg-[#26262B] text-white border border-white/[0.10] shadow-[0_2px_8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)]'
-                        : isLight
-                          ? 'text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100/80 border border-transparent'
-                          : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] border border-transparent'
-                    }`}
-                  >
-                    <Icon
-                      className={`w-3.5 h-3.5 shrink-0 transition-opacity ${
-                        active ? 'opacity-100' : 'opacity-65'
-                      }`}
-                    />
-                    <span>{m.shortLabel}</span>
-                    {active && (
-                      <span
-                        aria-hidden="true"
-                        className="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.9)]"
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
+            {/* Laptop / Desktop Only Elemental Physics Top-Center Dock */}
+            <KaAiElementalDock
+              mode={mode}
+              options={MODE_OPTIONS}
+              isLight={isLight}
+              onSelectMode={(m) => {
+                setMode(m);
+                setImageMode(false);
+                setErrorMsg('');
+              }}
+            />
 
             <div className="flex items-center gap-1.5">
               <button
