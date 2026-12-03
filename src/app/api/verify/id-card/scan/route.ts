@@ -464,7 +464,7 @@ function parseCollegiateData(rawText: string, _userDisplayName?: string, existin
   // 1. College Extraction (Priority: Named Institutions first, Generic suffixes second)
   let college = '';
   const specificCollegeRules: Array<{ match: RegExp; canonical?: string }> = [
-    { match: /\b(s-?vyasa|svyasa|vivekananda\s*yoga\s*anusandhana)\b/i, canonical: 'S-VYASA Deemed to be University' },
+    { match: /\b(s[\-\s]?vyasa|svyasa|vivekananda\s*yoga\s*anusandhana)\b/i, canonical: 'S-VYASA Deemed to be University' },
     { match: /\b(bosscoder|boss\s*coder)\b/i, canonical: 'Bosscoder Academy' },
     { match: /\bindian\s+institute\s+of\s+technology\b|\biit\s+[a-z]{3,}/i },
     { match: /\bnational\s+institute\s+of\s+technology\b|\bnit\s+[a-z]{3,}/i },
@@ -548,7 +548,10 @@ function parseCollegiateData(rawText: string, _userDisplayName?: string, existin
   if (rollMatch && rollMatch[1] && rollMatch[1].length >= 4 && !/identity|card|student|name|issue|valid/i.test(rollMatch[1])) {
     rollNo = rollMatch[1].trim();
   } else {
-    const pattern = fullText.match(/\b([0-9]{8,14}|[0-9]{2,4}[A-Za-z]{2,5}[0-9]{2,6}|[A-Za-z]{2,4}[0-9]{6,10})\b/);
+    const nonPhoneText = lines
+      .filter((l) => !/\b(phone|ph|tel|mob|mobile|helpline|fax|pin|pincode|www|http)\b|@/i.test(l))
+      .join('\n');
+    const pattern = nonPhoneText.match(/\b([0-9]{8,14}|[0-9]{2,4}[A-Za-z]{2,5}[0-9]{2,6}|[A-Za-z]{2,4}[0-9]{6,10})\b/);
     if (pattern && pattern[1]) {
       rollNo = pattern[1].trim();
     }
@@ -559,7 +562,7 @@ function parseCollegiateData(rawText: string, _userDisplayName?: string, existin
   const normalizedCourseText = fullText
     .replace(/（/g, '(')
     .replace(/）/g, ')')
-    .replace(/\bB\.?\s*Tech\b/gi, 'B.Tech')
+    .replace(/\b[B8]\.?\s*Tech\b/gi, 'B.Tech')
     .replace(/\(\s*Al\s*&\s*ML\s*\)/gi, '(AI & ML)')
     .replace(/\bAl\s*&\s*ML\b/gi, 'AI & ML')
     .replace(/AI\s*&\s*ML/gi, 'AI & ML');
@@ -599,7 +602,7 @@ function parseCollegiateData(rawText: string, _userDisplayName?: string, existin
   // 5. Student Name Extraction from Raw OCR (Supports initials like "VIKAS N" or "R K SHARMA")
   let cardStudentName = '';
   const nonNameWordsRegex =
-    /\b(college|university|institute|department|student|identity|engineering|technology|card|valid|till|temporary|deemed|authorized|authorised|signatory|branch|course|program|campus|hostel|library|january|february|march|april|may|june|july|august|september|october|november|december|b\.?tech|cse|aiml|ai|ml|signature|holder|phone|address|blood|dob|father|mother|issue|what\s*i\s*learn|kollabrix|svyasa|s-vyasa|for\s*now|scan\s*now|review|lock|finish|back|step|verification|diometric|biometric|faculty|bengaluru|bangalore|karnataka|india|pin|pincode|registrar|principal|director|dean|chancellor|verified|valid\s*upto|session|batch|semester|sem|year|blood\s*group|temporaryidcard|deemedtobeuniversity|studentidcard|identitycard|authorizedsignatory|authorisedsignatory|validtill|validupto)\b/i;
+    /\b(college|university|institute|department|student|identity|engineering|technology|card|valid|till|temporary|deemed|authorized|authorised|signatory|branch|course|program|campus|hostel|library|january|february|march|april|may|june|july|august|september|october|november|december|b\.?tech|cse|aiml|ai|ml|signature|holder|phone|address|blood|dob|father|mother|issue|what\s*i\s*learn|kollabrix|svyasa|s-vyasa|for\s*now|scan\s*now|review|lock|finish|back|step|verification|diometric|biometric|faculty|bengaluru|bangalore|karnataka|india|pin|pincode|registrar|principal|director|dean|chancellor|verified|valid\s*upto|session|batch|semester|sem|year|blood\s*group|temporaryidcard|deemedtobeuniversity|studentidcard|identitycard|authorizedsignatory|authorisedsignatory|validtill|validupto|computer|science|artificial|intelligence|data|school|management|commerce|arts|humanities|electronics|mechanical|civil|electrical|communication|information)\b/i;
 
   const nameLabelMatch = fullText.match(
     /(?:name\s*(?:of\s*(?:student|holder|candidate))?|student\s*name)\s*[:\-]?\s*([A-Za-z][A-Za-z\s.]{2,35})/i
@@ -624,8 +627,11 @@ function parseCollegiateData(rawText: string, _userDisplayName?: string, existin
       }
       // Recover spaceless OCR name (e.g. "Mayankgoyal") when it matches the user's entered displayName
       const spacelessLine = line.replace(/[^a-zA-Z]/g, '').toLowerCase();
-      if (spacelessDisplay.length >= 4 && spacelessLine === spacelessDisplay) {
-        cardStudentName = cleanDisplay;
+      if (
+        spacelessDisplay.length >= 4 &&
+        (spacelessLine === spacelessDisplay || spacelessLine.startsWith(spacelessDisplay))
+      ) {
+        cardStudentName = spacelessLine === spacelessDisplay ? cleanDisplay : line.trim();
         break;
       }
     }

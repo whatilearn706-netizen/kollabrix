@@ -680,7 +680,7 @@ export function StepPathBBiometricScan({
           setExtractedData({
             college: verifiedCollege,
             studentRollNo: (ext.studentRollNo || '').trim(),
-            course: (ext.course || 'B.Tech - Computer Science & Engineering').trim(),
+            course: (ext.course || '').trim(),
             academicYear: (ext.academicYear || '1st Year (Freshman)').trim(),
             studentName: verifiedCardName,
           });
