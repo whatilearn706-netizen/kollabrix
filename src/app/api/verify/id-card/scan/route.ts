@@ -523,7 +523,7 @@ function parseCollegiateData(rawText: string, _userDisplayName?: string, existin
   }
   if (!college) {
     if (/\bs[\-\s]?vyasa\b/i.test(fullText)) {
-      college = /deemed\s+to\s+be\s+university/i.test(fullText)
+      college = /deemed\s*to\s*be\s*university/i.test(fullText)
         ? 'S-VYASA (Deemed to be University)'
         : 'S-VYASA University';
     } else {
@@ -531,7 +531,7 @@ function parseCollegiateData(rawText: string, _userDisplayName?: string, existin
         if (
           line.length > 5 &&
           /\b(university|college|institute|academy|school|polytechnic|iit|nit|bits|vit|srm|dtu|nsut|svyasa|s-vyasa)\b/i.test(line) &&
-          !/student\s*id|identity\s*card|name|roll|valid|signature|holder|phone|temporary|authoris|^deemed\s+to\s+be\s+university$/i.test(line)
+          !/student\s*id|identity\s*card|name|roll|valid|signature|holder|phone|temporary|authoris|^deemed\s*to\s*be\s*university$/i.test(line)
         ) {
           college = line;
           break;
@@ -554,12 +554,15 @@ function parseCollegiateData(rawText: string, _userDisplayName?: string, existin
     }
   }
 
-  // 3. Course / Degree Extraction (Preserve specialization like (AI & ML), normalize OCR Al -> AI)
+  // 3. Course / Degree Extraction (Preserve specialization like (AI & ML), normalize OCR Al -> AI & full-width parens)
   let course = '';
   const normalizedCourseText = fullText
+    .replace(/（/g, '(')
+    .replace(/）/g, ')')
     .replace(/\bB\.?\s*Tech\b/gi, 'B.Tech')
     .replace(/\(\s*Al\s*&\s*ML\s*\)/gi, '(AI & ML)')
-    .replace(/\bAl\s*&\s*ML\b/gi, 'AI & ML');
+    .replace(/\bAl\s*&\s*ML\b/gi, 'AI & ML')
+    .replace(/AI\s*&\s*ML/gi, 'AI & ML');
 
   const courseLine = normalizedCourseText
     .split(/\r?\n/)
@@ -596,7 +599,7 @@ function parseCollegiateData(rawText: string, _userDisplayName?: string, existin
   // 5. Student Name Extraction from Raw OCR (Supports initials like "VIKAS N" or "R K SHARMA")
   let cardStudentName = '';
   const nonNameWordsRegex =
-    /\b(college|university|institute|department|student|identity|engineering|technology|card|valid|till|temporary|deemed|authorized|authorised|signatory|branch|course|program|campus|hostel|library|january|february|march|april|may|june|july|august|september|october|november|december|b\.?tech|cse|aiml|ai|ml|signature|holder|phone|address|blood|dob|father|mother|issue|what\s*i\s*learn|kollabrix|svyasa|s-vyasa|for\s*now|scan\s*now|review|lock|finish|back|step|verification|diometric|biometric|faculty|bengaluru|bangalore|karnataka|india|pin|pincode|registrar|principal|director|dean|chancellor|verified|valid\s*upto|session|batch|semester|sem|year|blood\s*group)\b/i;
+    /\b(college|university|institute|department|student|identity|engineering|technology|card|valid|till|temporary|deemed|authorized|authorised|signatory|branch|course|program|campus|hostel|library|january|february|march|april|may|june|july|august|september|october|november|december|b\.?tech|cse|aiml|ai|ml|signature|holder|phone|address|blood|dob|father|mother|issue|what\s*i\s*learn|kollabrix|svyasa|s-vyasa|for\s*now|scan\s*now|review|lock|finish|back|step|verification|diometric|biometric|faculty|bengaluru|bangalore|karnataka|india|pin|pincode|registrar|principal|director|dean|chancellor|verified|valid\s*upto|session|batch|semester|sem|year|blood\s*group|temporaryidcard|deemedtobeuniversity|studentidcard|identitycard|authorizedsignatory|authorisedsignatory|validtill|validupto)\b/i;
 
   const nameLabelMatch = fullText.match(
     /(?:name\s*(?:of\s*(?:student|holder|candidate))?|student\s*name)\s*[:\-]?\s*([A-Za-z][A-Za-z\s.]{2,35})/i
@@ -609,12 +612,20 @@ function parseCollegiateData(rawText: string, _userDisplayName?: string, existin
   }
 
   if (!cardStudentName) {
+    const cleanDisplay = (_userDisplayName || '').trim();
+    const spacelessDisplay = cleanDisplay.replace(/[^a-zA-Z]/g, '').toLowerCase();
     for (const line of lines) {
       if (/\d/.test(line)) continue;
       if (nonNameWordsRegex.test(line)) continue;
       // Allow 2-4 tokens where at least one token has >= 2 letters and initials (e.g. "VIKAS N", "A. K. VERMA") are allowed
       if (/^(?:[A-Za-z]{2,20}(?:\s+[A-Za-z]{1,20}\.?){1,3}|[A-Za-z]\.?\s+[A-Za-z]{2,20}(?:\s+[A-Za-z]{1,20}\.?){0,2})$/.test(line)) {
         cardStudentName = line.trim();
+        break;
+      }
+      // Recover spaceless OCR name (e.g. "Mayankgoyal") when it matches the user's entered displayName
+      const spacelessLine = line.replace(/[^a-zA-Z]/g, '').toLowerCase();
+      if (spacelessDisplay.length >= 4 && spacelessLine === spacelessDisplay) {
+        cardStudentName = cleanDisplay;
         break;
       }
     }

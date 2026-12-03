@@ -65,7 +65,7 @@ export async function compareLocalFaces(
 }
 
 export interface LocalCardOcrResult {
-  ok: boolean;
+  ok?: boolean;
   lines: string[];
   text: string;
 }
@@ -83,7 +83,7 @@ export async function ocrLocalCard(imageBase64: string): Promise<LocalCardOcrRes
     });
     if (!res.ok) return null;
     const data = await res.json();
-    if (!data?.ok || !Array.isArray(data?.lines)) return null;
+    if (!Array.isArray(data?.lines)) return null;
     return data as LocalCardOcrResult;
   } catch {
     return null;
