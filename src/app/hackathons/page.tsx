@@ -11,29 +11,19 @@ import { Hackathon, HackathonMode } from '@/types/database';
 import { CURATED_HACKATHONS } from '@/data/mockHackathons';
 import { parseDeletedHackathons } from '@/lib/admin/hackathonSettings';
 import { isHackathonClosed, isHackathonArchivedFromFeed } from '@/lib/hackathons/hackathonStatus';
-import { HackathonCard } from '@/components/hackathons/HackathonCard';
 import { CreateHackathonModal } from '@/components/hackathons/CreateHackathonModal';
 import { HackathonCardSkeleton } from '@/components/ui/Skeleton';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { ThreeDOrangeSwitch } from '@/components/ui/ThreeDOrangeSwitch';
+import { HackathonStageHero } from '@/components/hackathons/HackathonStageHero';
+import { HackathonStagePassCard } from '@/components/hackathons/HackathonStagePassCard';
 import {
   Trophy,
   Search,
-  Filter,
   Bookmark,
-  Calendar,
   PlusCircle,
-  Sparkles,
   RefreshCw,
-  Globe,
-  MapPin,
   Lock,
-  Shield,
   Users,
   ArrowRight,
-  CheckCircle2,
-  AlertCircle,
   Zap,
   GraduationCap,
 } from 'lucide-react';
@@ -47,10 +37,7 @@ export default function HackathonsPage() {
   const { theme, isDark } = useSiteTheme();
   const isTeacherOrAdmin = isFacultyUser(user, profile);
 
-  // Instant In-Memory / Stale-While-Revalidate Cache
-  const cachedHackathons = getPageCache<Hackathon[]>('kollabrix_hackathons_v3');
-
-  const [hackathons, setHackathons] = useState<Hackathon[]>(() => cachedHackathons || []);
+  const [hackathons, setHackathons] = useState<Hackathon[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [enrolledIds, setEnrolledIds] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<'all' | 'corporate' | 'private' | 'my-events' | 'saved'>('all');
@@ -61,10 +48,9 @@ export default function HackathonsPage() {
   const [selectedMode, setSelectedMode] = useState<string>('All');
   const [selectedTheme, setSelectedTheme] = useState<string>('All');
   const [onlyOpen, setOnlyOpen] = useState(false);
-  const [showMobileFilters, setShowMobileFilters] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isLoading, setIsLoading] = useState<boolean>(() => !cachedHackathons);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
 
   // Load hackathons from server API and saved bookmarks
   const loadHackathons = async () => {
@@ -229,6 +215,15 @@ export default function HackathonsPage() {
       setIsLoading(false);
     }
   };
+
+  // Hydrate cached hackathons post-mount to prevent SSR mismatches
+  useEffect(() => {
+    const cached = getPageCache<Hackathon[]>('kollabrix_hackathons_v3');
+    if (Array.isArray(cached) && cached.length > 0) {
+      setHackathons(cached);
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     loadHackathons();
@@ -477,435 +472,335 @@ export default function HackathonsPage() {
       });
   }, [hackathons, activeTab, timelineFilter, savedIds, enrolledIds, user, onlyOpen, selectedMode, selectedTheme, searchQuery]);
 
+  const showStageSpotlight =
+    timelineFilter === 'live' &&
+    !searchQuery.trim() &&
+    selectedMode === 'All' &&
+    selectedTheme === 'All' &&
+    filteredHackathons.length >= 2;
+
+  const heroHackathon = showStageSpotlight ? filteredHackathons[0] : null;
+  const passHackathons = showStageSpotlight
+    ? filteredHackathons.slice(1)
+    : filteredHackathons;
+
   return (
-    <div className="w-full max-w-[1840px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-16 py-10 space-y-8">
-      {/* Top Header */}
+    <div className="min-h-screen bg-[#050608] text-zinc-100 relative overflow-x-clip selection:bg-violet-500/25 selection:text-violet-100">
+      {/* Subtle Sapphire-Violet Competition Stage Dusk Glow */}
       <div
-        style={{ borderColor: isDark ? 'rgba(255,255,255,0.08)' : theme.borderColor }}
-        className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-6"
-      >
-        <div>
-          <div
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-2 border border-white/15 bg-white/[0.05] text-zinc-300"
-          >
-            <Trophy className="w-3.5 h-3.5 text-zinc-200" />
-            <span>{theme.hackathonsBadgeText || 'Campus Innovation Hub'}</span>
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 inset-x-0 h-[480px] z-0"
+        style={{
+          background:
+            'radial-gradient(ellipse 80% 340px at 50% 0%, rgba(109, 92, 231, 0.20) 0%, rgba(56, 78, 148, 0.08) 46%, rgba(5, 6, 8, 0) 78%)',
+        }}
+      />
+
+      <div className="relative z-10 w-full max-w-[1840px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-16 py-8 sm:py-10 space-y-6">
+        {/* Compact Header Strip (shown softly above Stage Hero or full header when filtered/past) */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+              {theme.hackathonsTitle || 'College Hackathons.'}
+            </h1>
+            <p className="text-xs sm:text-sm text-zinc-400 mt-1">
+              {theme.hackathonsSubtitle || 'Compete in collegiate sprints, prize-backed challenges, and national hackathons.'}
+            </p>
           </div>
-          <h1
-            style={{ color: isDark ? '#ffffff' : theme.headingColor }}
-            className="text-2xl sm:text-4xl font-black tracking-tight"
-          >
-            {theme.hackathonsTitle || 'Collegiate Hackathons'}
-          </h1>
-          <p
-            style={{ color: isDark ? '#a1a1aa' : theme.bodyTextColor }}
-            className="mt-1.5 text-xs sm:text-sm max-w-2xl font-medium"
-          >
-            {theme.hackathonsSubtitle || 'Explore college hackathons, form student teams with campus teammates, and compete in private university challenges or national tournaments.'}
-          </p>
-        </div>
 
-        <div className="flex items-center gap-3">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={loadHackathons}
-            className="border-white/15 bg-[#090C12] hover:bg-white/[0.08] text-zinc-200 font-bold"
-            leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />}
-          >
-            Refresh Events
-          </Button>
+          <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+            <button
+              type="button"
+              onClick={loadHackathons}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.1] text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-zinc-400 ${isLoading ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
+            </button>
 
-          {isTeacherOrAdmin && (
-            <Link href="/teacher/dashboard?tab=hackathons">
-              <Button
-                variant="outline"
-                size="sm"
-                className="border-white/20 bg-[#090C12] text-zinc-200 hover:bg-white/[0.08] font-bold"
-                leftIcon={<GraduationCap className="w-3.5 h-3.5" />}
-              >
-                Faculty Desk
-              </Button>
-            </Link>
-          )}
-
-          {isTeacherOrAdmin && (
-            <Link href="/hackathons/new">
-              <Button
-                variant="primary"
-                size="sm"
-                className="bg-gradient-to-b from-white to-zinc-200 hover:from-white hover:to-white text-zinc-950 border border-white/60 font-bold shadow-xs transition-all cursor-pointer"
-                leftIcon={<PlusCircle className="w-4 h-4" />}
-              >
-                Host College Hackathon
-              </Button>
-            </Link>
-          )}
-        </div>
-      </div>
-
-      {/* Faculty Organizer Notice: When faculty hosts a hackathon, they manage it from Faculty Desk */}
-      {myHostedHackathons.length > 0 && (
-        <div className="p-4 sm:p-5 rounded-3xl bg-[#090C12] border border-white/15 flex items-center justify-between gap-4 flex-wrap shadow-lg">
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-2xl bg-white/[0.07] text-zinc-100 border border-white/15 flex items-center justify-center shrink-0 shadow-inner">
-              <GraduationCap className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h4 className="text-sm sm:text-base font-bold text-white">
-                  Faculty Organizer Desk
-                </h4>
-                <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-white/10 text-zinc-200 border border-white/15">
-                  {myHostedHackathons.length} Hosted Hackathon{myHostedHackathons.length > 1 ? 's' : ''}
-                </span>
-              </div>
-              <p className="text-xs text-zinc-400 mt-1 max-w-2xl leading-relaxed">
-                You are hosting {myHostedHackathons.map((h) => `“${h.title}”`).join(', ')}. Your hosted hackathons are managed exclusively from your <strong className="text-white">Faculty Desk</strong> so you can easily review student teams, grade submissions, and publish official results.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <Link href="/teacher/dashboard?tab=hackathons">
-              <Button
-                variant="primary"
-                size="sm"
-                className="bg-gradient-to-b from-white to-zinc-200 hover:from-white hover:to-white text-zinc-950 font-bold text-xs shadow-md border border-white/60"
-                rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
-              >
-                Open Faculty Desk
-              </Button>
-            </Link>
-          </div>
-        </div>
-      )}
-
-      {/* Tabs & Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-2">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          <button
-            type="button"
-            onClick={() => {
-              setHasUserSelectedTab(true);
-              setActiveTab('all');
-            }}
-            className={`px-4 py-2 rounded-2xl text-xs font-black transition-all whitespace-nowrap cursor-pointer ${
-              activeTab === 'all'
-                ? 'bg-gradient-to-b from-white to-zinc-200 text-zinc-950 shadow-sm border border-white/60'
-                : 'text-zinc-400 hover:text-white hover:bg-white/[0.06] border border-transparent'
-            }`}
-          >
-            All Hackathons ({competitionHackathons.length})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setHasUserSelectedTab(true);
-              setActiveTab('private');
-            }}
-            className={`px-4 py-2 rounded-2xl text-xs font-black transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
-              activeTab === 'private'
-                ? 'bg-gradient-to-b from-white to-zinc-200 text-zinc-950 shadow-sm border border-white/60'
-                : 'text-zinc-400 hover:text-white hover:bg-white/[0.06] border border-transparent'
-            }`}
-          >
-            <Lock className="w-3.5 h-3.5" />
-            <span>Private Campus Events ({privateHackathons.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setHasUserSelectedTab(true);
-              setActiveTab('my-events');
-            }}
-            className={`px-4 py-2 rounded-2xl text-xs font-black transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
-              activeTab === 'my-events'
-                ? 'bg-gradient-to-b from-white to-zinc-200 text-zinc-950 shadow-sm border border-white/60'
-                : 'text-zinc-400 hover:text-white hover:bg-white/[0.06] border border-transparent'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>My Enrolled Events ({enrolledIds.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setHasUserSelectedTab(true);
-              setActiveTab('saved');
-            }}
-            className={`px-4 py-2 rounded-2xl text-xs font-black transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
-              activeTab === 'saved'
-                ? 'bg-gradient-to-b from-white to-zinc-200 text-zinc-950 shadow-sm border border-white/60'
-                : 'text-zinc-400 hover:text-white hover:bg-white/[0.06] border border-transparent'
-            }`}
-          >
-            <Bookmark className="w-3.5 h-3.5" />
-            <span>Saved Events ({savedIds.length})</span>
-          </button>
-        </div>
-
-        <div className="flex items-center gap-3 shrink-0 self-start sm:self-auto flex-wrap sm:flex-nowrap">
-          <button
-            type="button"
-            onClick={() => {
-              setHasUserSelectedTab(true);
-              setActiveTab('corporate');
-            }}
-            className={`px-3.5 py-2 rounded-2xl text-xs font-black transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
-              activeTab === 'corporate'
-                ? 'bg-gradient-to-b from-white to-zinc-200 text-zinc-950 shadow-md border border-white/60'
-                : 'text-zinc-200 bg-[#090C12] hover:bg-white/[0.08] border border-white/15 shadow-2xs'
-            }`}
-          >
-            <Zap className={`w-3.5 h-3.5 ${activeTab === 'corporate' ? 'fill-current text-zinc-950' : 'text-zinc-200'}`} />
-            <span>Sponsored ({corporateHackathons.length})</span>
-            {corporateHackathons.length > 0 && (
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping ml-0.5" />
+            {isTeacherOrAdmin && (
+              <>
+                <Link
+                  href="/teacher/dashboard?tab=hackathons"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.1] text-xs font-medium text-zinc-200 transition-colors"
+                >
+                  <GraduationCap className="w-3.5 h-3.5 text-zinc-400" />
+                  <span>Faculty Desk</span>
+                </Link>
+                <Link
+                  href="/hackathons/new"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FAFAFA] hover:bg-[#E4E4E7] text-[#09090B] text-xs font-semibold transition-colors"
+                >
+                  <PlusCircle className="w-3.5 h-3.5" />
+                  <span>Host Hackathon</span>
+                </Link>
+              </>
             )}
-          </button>
-
-          <label className="flex items-center gap-2 text-xs font-medium text-zinc-300 cursor-pointer shrink-0">
-            <input
-              type="checkbox"
-              checked={onlyOpen}
-              onChange={(e) => setOnlyOpen(e.target.checked)}
-              className="rounded border-white/20 bg-[#090C12] text-white focus:ring-white/40"
-            />
-            <span>Open for Registration Only</span>
-          </label>
+          </div>
         </div>
-      </div>
 
-      {/* Mobile Compact Search + Filter Drawer Toggle */}
-      <div className="flex sm:hidden items-center justify-between gap-2">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Search hackathons..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#090C12] border border-white/10 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none"
-          />
-        </div>
-        <button
-          type="button"
-          onClick={() => setShowMobileFilters((v) => !v)}
-          className="px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-white flex items-center gap-1.5 shrink-0"
-        >
-          <Filter className="w-3.5 h-3.5" />
-          <span>{showMobileFilters ? 'Hide' : 'Filters'}</span>
-        </button>
-      </div>
+        {/* Faculty Organizer Desk Banner */}
+        {myHostedHackathons.length > 0 && (
+          <div className="p-4 sm:p-5 rounded-2xl bg-[#0B0D12] border border-white/[0.1] flex items-center justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/[0.1] flex items-center justify-center text-zinc-200 shrink-0">
+                <GraduationCap className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h4 className="text-sm font-semibold text-white">Faculty Organizer Desk</h4>
+                  <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.1] text-zinc-300">
+                    {myHostedHackathons.length} Hosted
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-400 mt-0.5 max-w-2xl">
+                  Manage teams and grading for {myHostedHackathons.map((h) => `“${h.title}”`).join(', ')} in your Faculty Desk.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/teacher/dashboard?tab=hackathons"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FAFAFA] hover:bg-[#E4E4E7] text-[#09090B] text-xs font-semibold shrink-0"
+            >
+              <span>Open Faculty Desk</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        )}
 
-      {/* Filter and Search Bar */}
-      <div className={`${showMobileFilters ? 'block' : 'hidden sm:block'} rounded-3xl bg-[#090C12] border border-white/10 p-5 space-y-4 shadow-sm`}>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {/* Keyword Search */}
-          <div className="relative">
-            <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Search hackathons by name, theme..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3.5 py-2.5 rounded-2xl bg-black/50 border border-white/10 text-xs font-medium text-zinc-100 placeholder-zinc-500 focus:bg-black/80 focus:outline-none focus:border-white/30 transition-colors"
-            />
+        {/* Flagship Stage Spotlight Hero */}
+        {heroHackathon && <HackathonStageHero hackathon={heroHackathon} />}
+
+        {/* Single Inline Stage Bar: Event Tabs + Search + Mode Filter */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 pt-1">
+          <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-1 lg:pb-0">
+            <button
+              type="button"
+              onClick={() => {
+                setHasUserSelectedTab(true);
+                setActiveTab('all');
+                setTimelineFilter('live');
+              }}
+              className={`px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border ${
+                activeTab === 'all' && timelineFilter === 'live'
+                  ? 'bg-[#FAFAFA] text-[#09090B] border-transparent font-semibold'
+                  : 'bg-[#0B0D12] text-zinc-400 hover:text-white border-white/[0.08]'
+              }`}
+            >
+              Live &amp; Upcoming ({competitionHackathons.filter((h) => !isPastEvent(h)).length})
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setHasUserSelectedTab(true);
+                setActiveTab('private');
+                setTimelineFilter('live');
+              }}
+              className={`px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border flex items-center gap-1.5 ${
+                activeTab === 'private'
+                  ? 'bg-[#FAFAFA] text-[#09090B] border-transparent font-semibold'
+                  : 'bg-[#0B0D12] text-zinc-400 hover:text-white border-white/[0.08]'
+              }`}
+            >
+              <Lock className="w-3 h-3" />
+              <span>Campus Private ({privateHackathons.length})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setHasUserSelectedTab(true);
+                setActiveTab('my-events');
+              }}
+              className={`px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border flex items-center gap-1.5 ${
+                activeTab === 'my-events'
+                  ? 'bg-[#FAFAFA] text-[#09090B] border-transparent font-semibold'
+                  : 'bg-[#0B0D12] text-zinc-400 hover:text-white border-white/[0.08]'
+              }`}
+            >
+              <Users className="w-3 h-3" />
+              <span>Enrolled ({enrolledIds.length})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setHasUserSelectedTab(true);
+                setActiveTab('saved');
+              }}
+              className={`px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border flex items-center gap-1.5 ${
+                activeTab === 'saved'
+                  ? 'bg-[#FAFAFA] text-[#09090B] border-transparent font-semibold'
+                  : 'bg-[#0B0D12] text-zinc-400 hover:text-white border-white/[0.08]'
+              }`}
+            >
+              <Bookmark className="w-3 h-3" />
+              <span>Saved ({savedIds.length})</span>
+            </button>
+
+            {corporateHackathons.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setHasUserSelectedTab(true);
+                  setActiveTab('corporate');
+                  setTimelineFilter('live');
+                }}
+                className={`px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border flex items-center gap-1.5 ${
+                  activeTab === 'corporate'
+                    ? 'bg-[#FAFAFA] text-[#09090B] border-transparent font-semibold'
+                    : 'bg-[#0B0D12] text-zinc-300 hover:text-white border-white/[0.12]'
+                }`}
+              >
+                <Zap className="w-3 h-3 text-emerald-400" />
+                <span>Sponsored ({corporateHackathons.length})</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setHasUserSelectedTab(true);
+                setTimelineFilter((prev) => (prev === 'past' ? 'live' : 'past'));
+              }}
+              className={`px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border ${
+                timelineFilter === 'past'
+                  ? 'bg-[#FAFAFA] text-[#09090B] border-transparent font-semibold'
+                  : 'bg-[#0B0D12] text-zinc-400 hover:text-white border-white/[0.08]'
+              }`}
+            >
+              Past ({pastCount})
+            </button>
           </div>
 
-          {/* Mode Filter */}
-          <select
-            value={selectedMode}
-            onChange={(e) => setSelectedMode(e.target.value)}
-            className="w-full px-3 py-2.5 rounded-2xl bg-black/50 border border-white/10 text-xs font-bold text-zinc-100 focus:bg-black/80 focus:outline-none focus:border-white/30 transition-colors"
-          >
-            <option value="All" className="bg-[#090C12] text-white">All Formats (Online & In-Person)</option>
-            <option value="Online" className="bg-[#090C12] text-white">Online / Virtual</option>
-            <option value="In-Person" className="bg-[#090C12] text-white">In-Person (Campus)</option>
-            <option value="Hybrid" className="bg-[#090C12] text-white">Hybrid</option>
-          </select>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+            <div className="relative w-full sm:w-56">
+              <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Search events..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#0B0D12] border border-white/[0.08] text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-white/25"
+              />
+            </div>
 
-          {/* Theme Filter */}
-          <select
-            value={selectedTheme}
-            onChange={(e) => setSelectedTheme(e.target.value)}
-            className="w-full px-3 py-2.5 rounded-2xl bg-black/50 border border-white/10 text-xs font-bold text-zinc-100 focus:bg-black/80 focus:outline-none focus:border-white/30 transition-colors"
-          >
-            <option value="All" className="bg-[#090C12] text-white">All Domains & Themes</option>
-            {availableThemes.map((th) => (
-              <option key={th} value={th} className="bg-[#090C12] text-white">
-                Theme: {th}
-              </option>
-            ))}
-          </select>
+            <select
+              aria-label="Filter by format"
+              value={selectedMode}
+              onChange={(e) => setSelectedMode(e.target.value)}
+              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/[0.08] text-xs text-zinc-300 focus:outline-none cursor-pointer"
+            >
+              <option value="All">Format: All</option>
+              <option value="Online">Online</option>
+              <option value="In-Person">In-Person</option>
+              <option value="Hybrid">Hybrid</option>
+            </select>
+
+            {availableThemes.length > 0 && (
+              <select
+                aria-label="Filter by theme"
+                value={selectedTheme}
+                onChange={(e) => setSelectedTheme(e.target.value)}
+                className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/[0.08] text-xs text-zinc-300 focus:outline-none cursor-pointer max-w-[160px]"
+              >
+                <option value="All">Domain: All</option>
+                {availableThemes.map((th) => (
+                  <option key={th} value={th}>
+                    {th}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-zinc-400 pt-1 font-medium">
-          <div className="flex items-center gap-3">
-            <span>
-              Showing <strong className="text-white font-black">{filteredHackathons.length}</strong> event
-              {filteredHackathons.length !== 1 ? 's' : ''}
-            </span>
+        {/* Perforated Competition Passes Deck */}
+        {isLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {Array.from({ length: 3 }).map((_, n) => (
+              <HackathonCardSkeleton key={n} />
+            ))}
+          </div>
+        ) : filteredHackathons.length > 0 ? (
+          passHackathons.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
+              {passHackathons.map((hackathon, idx) => (
+                <div
+                  key={hackathon.id}
+                  className="blur-to-focus-card h-full"
+                  style={{ animationDelay: `${Math.min(idx * 35, 350)}ms` }}
+                >
+                  <HackathonStagePassCard
+                    hackathon={hackathon}
+                    index={idx}
+                    isSaved={savedIds.includes(hackathon.id)}
+                    isEnrolled={
+                      enrolledIds.includes(hackathon.id) &&
+                      hackathon.creator_id !== user?.id
+                    }
+                    onToggleSave={handleToggleSave}
+                  />
+                </div>
+              ))}
+            </div>
+          )
+        ) : (
+          <div className="p-12 rounded-3xl bg-[#0B0D12] border border-white/[0.08] text-center space-y-4 my-4 max-w-lg mx-auto">
+            <div className="w-12 h-12 rounded-2xl bg-white/[0.05] border border-white/[0.1] flex items-center justify-center mx-auto text-zinc-300">
+              {myHostedHackathons.length > 0 && activeTab === 'all' ? (
+                <GraduationCap className="w-6 h-6" />
+              ) : activeTab === 'private' ? (
+                <Lock className="w-6 h-6" />
+              ) : (
+                <Trophy className="w-6 h-6" />
+              )}
+            </div>
+            <h3 className="text-base font-semibold text-white">
+              {myHostedHackathons.length > 0 && activeTab === 'all'
+                ? 'Your Hosted Hackathon is Live on Campus'
+                : activeTab === 'corporate'
+                ? 'No Sponsored Hackathons Found'
+                : activeTab === 'private'
+                ? 'No Private Campus Hackathons Found'
+                : activeTab === 'my-events'
+                ? "You Haven't Enrolled in Any Hackathons Yet"
+                : 'No Matching Hackathons Found'}
+            </h3>
+            <p className="text-xs text-zinc-400 max-w-sm mx-auto leading-relaxed">
+              {searchQuery || selectedMode !== 'All' || selectedTheme !== 'All' || onlyOpen
+                ? 'Try clearing your search or format filters to see all available passes.'
+                : activeTab === 'private'
+                ? 'Use a private campus passcode link from your organizer to enter restricted events.'
+                : 'Upcoming collegiate hackathons and corporate challenges will appear here.'}
+            </p>
             {(searchQuery || selectedMode !== 'All' || selectedTheme !== 'All' || onlyOpen) && (
               <button
+                type="button"
                 onClick={() => {
                   setSearchQuery('');
                   setSelectedMode('All');
                   setSelectedTheme('All');
                   setOnlyOpen(false);
                 }}
-                className="text-zinc-200 hover:text-white font-bold cursor-pointer underline underline-offset-2"
+                className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs font-medium text-white cursor-pointer"
               >
                 Reset Filters
               </button>
             )}
           </div>
+        )}
 
-          {/* 3D Dark Orange Live vs Past Toggle Switch Button (matches video design: recessed track, amber bloom, 3D metallic thumb) */}
-          <div className="flex items-center justify-end">
-            <ThreeDOrangeSwitch
-              isPast={timelineFilter === 'past'}
-              onToggle={(past) => setTimelineFilter(past ? 'past' : 'live')}
-              liveCount={liveCount}
-              pastCount={pastCount}
-            />
-          </div>
-        </div>
+        {/* Create / Host Hackathon Modal */}
+        <CreateHackathonModal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          onSuccess={(newHack) => {
+            setHackathons((prev) => [newHack, ...prev]);
+          }}
+        />
       </div>
-
-      {/* Scrollable Container with Blur-to-Focus Stack */}
-      <div className="relative rounded-3xl border border-white/10 bg-[#090C12]/70 p-2 sm:p-4 shadow-xs overflow-hidden">
-        {/* Blur Curtains for Upper & Lower Margins */}
-        <div className="scroll-blur-curtain-top" />
-        <div className="scroll-blur-curtain-bottom" />
-
-        {/* Hackathons Viewport with Blur-to-Focus Mask */}
-        <div className="tech-scroll-viewport blur-focus-scroll px-1 py-3">
-          {isLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {Array.from({ length: 6 }).map((_, n) => (
-                <HackathonCardSkeleton key={n} />
-              ))}
-            </div>
-          ) : filteredHackathons.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredHackathons.map((hackathon, idx) => (
-                <div
-                  key={hackathon.id}
-                  className="blur-to-focus-card"
-                  style={{ animationDelay: `${Math.min(idx * 35, 350)}ms` }}
-                >
-                  <HackathonCard
-                    hackathon={hackathon}
-                    isSaved={savedIds.includes(hackathon.id)}
-                    isEnrolled={enrolledIds.includes(hackathon.id) && hackathon.creator_id !== user?.id}
-                    onToggleSave={handleToggleSave}
-                  />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="p-12 rounded-3xl bg-[#090C12] border border-white/10 text-center space-y-4 shadow-sm my-6 max-w-lg mx-auto">
-              <div className="w-12 h-12 rounded-full bg-white/[0.06] border border-white/15 flex items-center justify-center mx-auto text-zinc-300">
-                {myHostedHackathons.length > 0 && activeTab === 'all' ? (
-                  <GraduationCap className="w-6 h-6 text-zinc-200" />
-                ) : activeTab === 'private' ? (
-                  <Lock className="w-6 h-6 text-zinc-200" />
-                ) : (
-                  <Trophy className="w-6 h-6" />
-                )}
-              </div>
-              <h3 className="text-base font-black text-white">
-                {myHostedHackathons.length > 0 && activeTab === 'all'
-                  ? 'Your Hosted Hackathon is Live on Campus!'
-                  : activeTab === 'corporate'
-                  ? 'No Sponsored Hackathons Found'
-                  : activeTab === 'private'
-                  ? 'No Private Campus Hackathons Found'
-                  : activeTab === 'my-events'
-                  ? "You Haven't Enrolled in Any Hackathons Yet"
-                  : 'No Hackathons Available'}
-              </h3>
-              <p className="text-xs text-slate-600 dark:text-slate-400 max-w-sm mx-auto font-medium">
-                {myHostedHackathons.length > 0 && activeTab === 'all'
-                  ? `As the faculty organizer, your event ${myHostedHackathons.map((h) => `“${h.title}”`).join(', ')} is live for student registrations and team formation. Manage student teams, challenges, and evaluations from your Faculty Desk.`
-                  : activeTab === 'corporate'
-                  ? 'Corporate and enterprise sponsored challenges with cash prize pools and direct hiring tracks will appear here.'
-                  : activeTab === 'private'
-                  ? 'Have an access passcode or link from your professor? Use the passcode portal at the top to enter your campus event.'
-                  : activeTab === 'my-events'
-                  ? 'Enter an event join code or browse open competitions to participate with campus teammates.'
-                  : isTeacherOrAdmin
-                  ? 'Faculty-hosted college hackathons and open student competitions will appear here. Click "Sponsored" to view enterprise challenges, or host a new college hackathon!'
-                  : 'Faculty-hosted college hackathons and open student competitions will appear here. Click "Sponsored" to view enterprise challenges, or check back soon for campus competitions!'}
-              </p>
-              {myHostedHackathons.length > 0 && activeTab === 'all' ? (
-                <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2">
-                  <Link href="/teacher/dashboard?tab=hackathons">
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      className="bg-gradient-to-b from-white to-zinc-200 hover:from-white hover:to-white text-zinc-950 font-bold text-xs shadow-md border border-white/60"
-                      leftIcon={<GraduationCap className="w-3.5 h-3.5" />}
-                    >
-                      Open Faculty Desk
-                    </Button>
-                  </Link>
-                  <Link href="/hackathons/new">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="text-xs font-bold border-white/15 text-zinc-200"
-                      leftIcon={<PlusCircle className="w-3.5 h-3.5" />}
-                    >
-                      Host Another Hackathon
-                    </Button>
-                  </Link>
-                </div>
-              ) : activeTab === 'all' && corporateHackathons.length > 0 ? (
-                <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => {
-                      setHasUserSelectedTab(true);
-                      setActiveTab('corporate');
-                    }}
-                    className="bg-gradient-to-b from-white to-zinc-200 hover:from-white hover:to-white text-zinc-950 font-bold text-xs border border-white/60"
-                    leftIcon={<Zap className="w-3.5 h-3.5" />}
-                  >
-                    View Sponsored Challenges ({corporateHackathons.length})
-                  </Button>
-                  {isTeacherOrAdmin && (
-                    <Link href="/hackathons/new">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="text-xs font-bold"
-                        leftIcon={<PlusCircle className="w-3.5 h-3.5" />}
-                      >
-                        Host College Hackathon
-                      </Button>
-                    </Link>
-                  )}
-                </div>
-              ) : null}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Create / Host Hackathon Modal */}
-      <CreateHackathonModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSuccess={(newHack) => {
-          setHackathons((prev) => [newHack, ...prev]);
-        }}
-      />
     </div>
   );
 }
