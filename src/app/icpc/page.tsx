@@ -969,114 +969,109 @@ export default function IcpcCollegiateArenaPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col selection:bg-cyan-500/30 selection:text-cyan-200">
-      <main className="flex-1 pb-20">
+    <div className="min-h-screen bg-[#050608] text-zinc-100 flex flex-col relative overflow-x-clip selection:bg-emerald-500/25 selection:text-emerald-200">
+      {/* Subtle Misty Emerald-Sage Top Atmospheric Glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 inset-x-0 h-[500px] z-0"
+        style={{
+          background:
+            'radial-gradient(ellipse 88% 360px at 42% 0%, rgba(52, 118, 92, 0.34) 0%, rgba(24, 64, 50, 0.20) 42%, rgba(5, 6, 8, 0) 78%), radial-gradient(ellipse 55% 260px at 80% 10%, rgba(74, 145, 115, 0.14) 0%, rgba(5, 6, 8, 0) 72%)',
+        }}
+      />
 
-        {/* Minimal Hero Section */}
-        <section className="relative pt-10 pb-12 overflow-hidden border-b border-charcoal-800/80 bg-gradient-to-b from-charcoal-950 via-slate-900 to-charcoal-900">
-          {/* Subtle Ambient Orbs */}
-          <div className="absolute top-1/4 left-1/4 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-cyan-600/10 rounded-full blur-[120px] pointer-events-none" />
-          <div className="absolute top-1/3 right-10 w-96 h-96 bg-indigo-600/10 rounded-full blur-[120px] pointer-events-none" />
+      <main className="flex-1 pb-24 relative z-10">
 
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-              {/* Left Column: Clean Title, Intro & Host CTA */}
+        {/* Matte Obsidian Hero Header */}
+        <section className="relative pt-10 pb-10 border-b border-white/[0.07]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8">
+              {/* Left Column: Brand Pill, Pure White Title & High-Contrast CTAs */}
               <div className="space-y-4 max-w-2xl">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-xs font-mono font-medium backdrop-blur-md">
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500" />
-                  </span>
-                  <span>COMPETITIVE PRACTICE</span>
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.11] text-zinc-300 text-[11px] font-mono tracking-[0.14em] uppercase backdrop-blur-md">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  <span>Zero-Cheat Placement Engine</span>
                 </div>
 
-                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white leading-tight">
-                  Competitive{' '}
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-indigo-400 to-violet-400">
-                    Practice.
-                  </span>
+                <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-white leading-[1.08]">
+                  Competitive Practice.
                 </h1>
 
-                <p className="text-sm sm:text-base text-slate-400 leading-relaxed font-normal max-w-xl">
-                  Solve company placement OA challenges, take faculty lab assessments with anti-cheat, and sharpen your algorithmic skills.
+                <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
+                  Real timed Online Assessments with fullscreen lock and verified coding scores.
                 </p>
 
                 <div className="flex items-center gap-3 pt-1 flex-wrap">
-                  <a href="#practice-contests">
-                    <Button
-                      variant="primary"
-                      size="md"
-                      leftIcon={<Sparkles className="w-4 h-4 text-slate-900" />}
-                      className="bg-white hover:bg-zinc-100 text-slate-950 font-bold px-5 py-2.5 rounded-xl shadow-md border-0 text-xs"
-                    >
-                      Start Practicing
-                    </Button>
-                  </a>
-                  <Button
-                    variant="outline"
-                    size="md"
-                    onClick={handleHostContestClick}
-                    className="border-white/20 text-slate-200 hover:text-white hover:bg-white/10 font-bold px-4 py-2.5 rounded-xl text-xs"
+                  <a
+                    href="#practice-contests"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs sm:text-sm transition-colors shadow-[0_1px_16px_rgba(255,255,255,0.12)]"
                   >
-                    Host Faculty Lab
-                  </Button>
+                    <span>Start Mock OA</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={handleHostContestClick}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] text-zinc-200 hover:text-white border border-white/[0.12] font-medium text-xs sm:text-sm transition-colors cursor-pointer"
+                  >
+                    <span>Host Faculty Lab</span>
+                  </button>
+
                   {isFacultyUser && (
-                    <Link href="/teacher/dashboard?tab=icpc">
-                      <Button
-                        variant="outline"
-                        size="md"
-                        leftIcon={<ShieldAlert className="w-4 h-4 text-cyan-400" />}
-                        className="border-cyan-500/40 text-cyan-300 hover:text-white hover:bg-cyan-500/20 font-bold px-4 py-2.5 rounded-xl text-xs"
-                      >
-                        🛡️ Faculty Proctor Desk
-                      </Button>
+                    <Link
+                      href="/teacher/dashboard?tab=icpc"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-medium text-xs sm:text-sm transition-colors"
+                    >
+                      <ShieldAlert className="w-4 h-4 text-emerald-400" />
+                      <span>Faculty Proctor Desk</span>
                     </Link>
                   )}
                 </div>
               </div>
 
-              {/* Right Column: Sleek, Minimal Student Stats Card (Real stats only when signed in) */}
+              {/* Right Column: Compact 3-Metric Obsidian Telemetry Card */}
               {user ? (
-                <div className="flex items-center gap-5 p-4 rounded-2xl bg-charcoal-900/80 border border-charcoal-750 backdrop-blur-md shadow-xl self-start lg:self-auto">
-                  {/* Streak */}
-                  <div className="flex items-center gap-3 pr-5 border-r border-charcoal-750">
-                    <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 text-lg shadow-sm">
-                      🔥
-                    </div>
-                    <div>
-                      <div className="text-xs font-mono text-slate-400">Streak</div>
-                      <div className="text-base font-black text-white">
-                        {progress.streak} <span className="text-xs font-medium text-amber-400">day{progress.streak === 1 ? '' : 's'}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Points */}
-                  <div className="pr-5 border-r border-charcoal-750">
-                    <div className="text-xs font-mono text-slate-400">Arena Points</div>
-                    <div className="text-base font-black text-amber-300 font-mono">
-                      {progress.totalPoints} <span className="text-[10px] text-slate-400 font-sans">pts</span>
-                    </div>
-                  </div>
-
-                  {/* Solved */}
+                <div className="flex items-center gap-6 px-6 py-4 rounded-2xl bg-[#0B0D12]/90 border border-white/[0.08] backdrop-blur-md shadow-2xl self-start lg:self-auto">
                   <div>
-                    <div className="text-xs font-mono text-slate-400">Solved</div>
-                    <div className="text-base font-black text-emerald-400 font-mono">
-                      {progress.solvedProblemIds.length} <span className="text-[10px] text-slate-400 font-sans">probs</span>
+                    <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-500">Streak</div>
+                    <div className="text-lg font-bold text-white mt-0.5 tabular-nums">
+                      {progress.streak}{' '}
+                      <span className="text-xs font-normal text-zinc-400">day{progress.streak === 1 ? '' : 's'}</span>
+                    </div>
+                  </div>
+
+                  <div className="w-px h-9 bg-white/[0.08]" />
+
+                  <div>
+                    <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-500">Solved</div>
+                    <div className="text-lg font-bold text-emerald-400 mt-0.5 tabular-nums">
+                      {progress.solvedProblemIds.length}{' '}
+                      <span className="text-xs font-normal text-zinc-400">probs</span>
+                    </div>
+                  </div>
+
+                  <div className="w-px h-9 bg-white/[0.08]" />
+
+                  <div>
+                    <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-500">Arena Points</div>
+                    <div className="text-lg font-bold text-white mt-0.5 tabular-nums">
+                      {progress.totalPoints}{' '}
+                      <span className="text-xs font-normal text-zinc-400">pts</span>
                     </div>
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center gap-4 p-4 rounded-2xl bg-charcoal-900/80 border border-charcoal-750 backdrop-blur-md shadow-xl self-start lg:self-auto">
+                <div className="flex items-center gap-5 px-5 py-4 rounded-2xl bg-[#0B0D12]/90 border border-white/[0.08] backdrop-blur-md shadow-2xl self-start lg:self-auto">
                   <div>
-                    <div className="text-xs font-bold text-white">Track your Streak &amp; Arena Points</div>
-                    <div className="text-[11px] text-slate-400">Sign in to save solved problems and climb the leaderboard.</div>
+                    <div className="text-xs font-semibold text-white">Track your Streak &amp; Verified Score</div>
+                    <div className="text-[11px] text-zinc-400 mt-0.5">Sign in to save solves and unlock rankings.</div>
                   </div>
-                  <Link href="/login?next=%2Ficpc">
-                    <Button size="sm" className="bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs font-bold shrink-0">
-                      Sign In
-                    </Button>
+                  <Link
+                    href="/login?next=%2Ficpc"
+                    className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold transition-colors shrink-0"
+                  >
+                    Sign In
                   </Link>
                 </div>
               )}
@@ -1086,53 +1081,51 @@ export default function IcpcCollegiateArenaPage() {
 
         {/* Campus Champions Leaderboard Section (Controlled via Admin Control Center Toggle) */}
         {isLeaderboardLive && (
-          <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 animate-fadeIn">
-            <div className="rounded-3xl bg-charcoal-900/90 border border-charcoal-750 p-5 sm:p-7 shadow-elevated relative overflow-hidden backdrop-blur-md">
-              <div className="absolute top-0 right-0 w-80 h-80 bg-gradient-to-bl from-amber-500/10 via-cyan-500/5 to-transparent rounded-full blur-3xl pointer-events-none" />
-
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-charcoal-800 pb-5">
+          <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+            <div className="rounded-3xl bg-[#0B0D12] border border-white/[0.08] p-5 sm:p-6 shadow-2xl relative overflow-hidden">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.07] pb-5">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shadow-md">
-                    <Trophy className="w-5 h-5" />
+                  <div className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/[0.1] flex items-center justify-center text-zinc-200">
+                    <Trophy className="w-4 h-4 text-emerald-400" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h2 className="text-lg font-black text-white">Campus Champions Leaderboard</h2>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                      <h2 className="text-base sm:text-lg font-semibold text-white">Campus Champions Leaderboard</h2>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
                         LIVE
                       </span>
                     </div>
-                    <p className="text-xs text-slate-400">
-                      Top placement contenders &amp; competitive coders ranked by problem solves and streak
+                    <p className="text-xs text-zinc-400">
+                      Top placement contenders ranked by verified solves and daily streak
                     </p>
                   </div>
                 </div>
 
                 {/* Weekly vs Overall Tab Switcher */}
-                <div className="flex items-center gap-1 p-1 rounded-xl bg-charcoal-950 border border-charcoal-800 self-start sm:self-auto">
+                <div className="flex items-center gap-1 p-1 rounded-xl bg-[#06080C] border border-white/[0.08] self-start sm:self-auto">
                   <button
                     type="button"
                     onClick={() => setLeaderboardTab('weekly')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
                       leaderboardTab === 'weekly'
-                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-xs'
-                        : 'text-slate-400 hover:text-white'
+                        ? 'bg-white/[0.1] text-white border border-white/[0.12]'
+                        : 'text-zinc-400 hover:text-zinc-200'
                     }`}
                   >
-                    <Zap className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Weekly (Resets Mon)</span>
+                    <Zap className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Weekly</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setLeaderboardTab('all-time')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
                       leaderboardTab === 'all-time'
-                        ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-xs'
-                        : 'text-slate-400 hover:text-white'
+                        ? 'bg-white/[0.1] text-white border border-white/[0.12]'
+                        : 'text-zinc-400 hover:text-zinc-200'
                     }`}
                   >
-                    <Trophy className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>All-Time Overall</span>
+                    <Trophy className="w-3.5 h-3.5 text-zinc-300" />
+                    <span>All-Time</span>
                   </button>
                 </div>
               </div>
@@ -1140,47 +1133,37 @@ export default function IcpcCollegiateArenaPage() {
               {/* Leaderboard Grid */}
               <div className="mt-4 grid grid-cols-1 md:grid-cols-5 gap-3">
                 {(leaderboardTab === 'weekly' ? WEEKLY_LEADERBOARD : OVERALL_LEADERBOARD).map((champ) => {
-                  const isGold = champ.rank === 1;
-                  const isSilver = champ.rank === 2;
-                  const isBronze = champ.rank === 3;
+                  const isTop = champ.rank === 1;
                   return (
                     <div
                       key={champ.name}
                       className={`p-3.5 rounded-2xl border transition-all ${
-                        isGold
-                          ? 'bg-gradient-to-b from-amber-500/15 to-charcoal-950 border-amber-500/40 shadow-lg shadow-amber-500/5'
-                          : isSilver
-                          ? 'bg-gradient-to-b from-slate-400/10 to-charcoal-950 border-slate-400/30'
-                          : isBronze
-                          ? 'bg-gradient-to-b from-amber-700/10 to-charcoal-950 border-amber-700/30'
-                          : 'bg-charcoal-950/70 border-charcoal-800'
+                        isTop
+                          ? 'bg-[#11151E] border-emerald-500/35'
+                          : 'bg-[#080A0E] border-white/[0.07]'
                       }`}
                     >
                       <div className="flex items-center justify-between mb-2">
                         <span
-                          className={`text-xs font-mono font-black px-2 py-0.5 rounded-md ${
-                            isGold
-                              ? 'bg-amber-400 text-charcoal-950'
-                              : isSilver
-                              ? 'bg-slate-300 text-charcoal-950'
-                              : isBronze
-                              ? 'bg-amber-700 text-white'
-                              : 'bg-charcoal-800 text-slate-300'
+                          className={`text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md ${
+                            isTop
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : 'bg-white/[0.06] text-zinc-400'
                           }`}
                         >
                           #{champ.rank}
                         </span>
-                        <span className="text-base">{champ.avatar}</span>
+                        <span className="text-sm">{champ.avatar}</span>
                       </div>
-                      <div className="font-bold text-white text-xs truncate" title={champ.name}>
+                      <div className="font-semibold text-white text-xs truncate" title={champ.name}>
                         {champ.name}
                       </div>
-                      <div className="text-[10px] text-slate-400 truncate mb-2" title={champ.college}>
+                      <div className="text-[11px] text-zinc-500 truncate mb-2" title={champ.college}>
                         {champ.college}
                       </div>
-                      <div className="flex items-center justify-between text-[11px] font-mono pt-2 border-t border-charcoal-800/80">
-                        <span className="text-amber-300 font-bold">{champ.points} pts</span>
-                        <span className="text-orange-400 flex items-center gap-0.5">
+                      <div className="flex items-center justify-between text-[11px] font-mono pt-2 border-t border-white/[0.06]">
+                        <span className="text-zinc-200 font-semibold">{champ.points} pts</span>
+                        <span className="text-emerald-400 flex items-center gap-0.5">
                           <Flame className="w-3 h-3" />
                           <span>{champ.streak}d</span>
                         </span>
@@ -1191,93 +1174,93 @@ export default function IcpcCollegiateArenaPage() {
               </div>
 
               {/* Current User Standing Banner */}
-              <div className="mt-4 p-3 rounded-2xl bg-charcoal-950/80 border border-cyan-500/30 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+              <div className="mt-4 px-4 py-3 rounded-2xl bg-[#080A0E] border border-white/[0.07] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 flex items-center justify-center font-bold text-xs">
+                  <div className="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center justify-center font-mono font-semibold text-xs">
                     #1
                   </div>
                   <div>
-                    <span className="font-bold text-white">Your Standing: </span>
-                    <span className="text-cyan-300 font-mono font-bold">
-                      {profile?.display_name || user?.email?.split('@')[0] || 'You'} ({progress.totalPoints} pts • 🔥 {progress.streak}d streak)
+                    <span className="font-medium text-zinc-400">Your Standing: </span>
+                    <span className="text-white font-mono font-semibold">
+                      {profile?.display_name || user?.email?.split('@')[0] || 'You'} ({progress.totalPoints} pts • {progress.streak}d streak)
                     </span>
                   </div>
                 </div>
-                <div className="text-[11px] font-mono text-slate-400 flex items-center gap-2">
-                  <span className="text-emerald-400 font-bold">✓ Daily streak active</span>
+                <div className="text-[11px] font-mono text-zinc-400 flex items-center gap-2">
+                  <span className="text-emerald-400">✓ Daily streak active</span>
                   <span>•</span>
-                  <span>Solve questions below to increase your rank</span>
+                  <span>Solve problems below to climb rank</span>
                 </div>
               </div>
             </div>
           </section>
         )}
 
-        {/* Filter Bar & Contests Feed */}
+        {/* Controls Bar + Two-Column Assessment Workspace */}
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-6">
-          {/* Controls Header: Category Track Tabs on Left & Search Bar on Right */}
+          {/* Controls Header: Monochrome Segmented Tabs on Left & Minimalist Search on Right */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            {/* Category Track Selector */}
-            <div className="flex items-center gap-2 p-1.5 rounded-2xl bg-charcoal-900 border border-charcoal-750 overflow-x-auto select-none scrollbar-none">
+            {/* Monochrome Segmented Track Selector */}
+            <div className="inline-flex items-center gap-1 p-1 rounded-2xl bg-[#0B0D12] border border-white/[0.08] overflow-x-auto select-none scrollbar-none self-start max-w-full">
               <button
                 type="button"
                 onClick={() => setSelectedTrack('placement')}
-                className={`px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 border ${
                   selectedTrack === 'placement'
-                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-xs'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-white/[0.1] text-white border-white/[0.12] shadow-sm'
+                    : 'text-zinc-400 hover:text-zinc-200 border-transparent'
                 }`}
               >
-                <span>🏢 Company Placement</span>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-amber-500/30 text-amber-200">
+                <span>Company Placement</span>
+                <span className="text-[11px] font-mono px-1.5 py-0.5 rounded-md bg-white/[0.07] text-zinc-300 tabular-nums">
                   {contests.filter((c) => c.category === 'placement' || Boolean(c.companyTag)).length}
                 </span>
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedTrack('faculty')}
-                className={`px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 border ${
                   selectedTrack === 'faculty'
-                    ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40 shadow-xs'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-white/[0.1] text-white border-white/[0.12] shadow-sm'
+                    : 'text-zinc-400 hover:text-zinc-200 border-transparent'
                 }`}
               >
-                <span>🎓 Faculty Labs</span>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-purple-500/30 text-purple-200">
+                <span>Faculty Labs</span>
+                <span className="text-[11px] font-mono px-1.5 py-0.5 rounded-md bg-white/[0.07] text-zinc-300 tabular-nums">
                   {contests.filter((c) => c.category === 'faculty' || c.visibility === 'passcode').length}
                 </span>
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedTrack('icpc')}
-                className={`px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 border ${
                   selectedTrack === 'icpc'
-                    ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-xs'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-white/[0.1] text-white border-white/[0.12] shadow-sm'
+                    : 'text-zinc-400 hover:text-zinc-200 border-transparent'
                 }`}
               >
-                <span>⚡ Speedrun Contests</span>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-cyan-500/30 text-cyan-200">
+                <span>Speedrun Contests</span>
+                <span className="text-[11px] font-mono px-1.5 py-0.5 rounded-md bg-white/[0.07] text-zinc-300 tabular-nums">
                   {contests.filter((c) => c.category === 'icpc' || (!c.category && !c.companyTag && c.visibility !== 'passcode')).length}
                 </span>
               </button>
             </div>
 
-            {/* Search Input */}
+            {/* Minimalist Obsidian Search Input */}
             <div className="relative w-full lg:w-80">
-              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search company (Amazon, TCS), topic, or professor..."
-                className="w-full pl-10 pr-8 py-2.5 rounded-2xl bg-charcoal-900 border border-charcoal-750 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 font-mono transition-colors shadow-inner"
+                placeholder="Search company, topic, or faculty..."
+                className="w-full pl-10 pr-8 py-2.5 rounded-xl bg-[#0B0D12] border border-white/[0.08] text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-emerald-500/45 transition-colors"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white text-xs font-bold"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white text-xs font-bold cursor-pointer"
                 >
                   ✕
                 </button>
@@ -1285,69 +1268,96 @@ export default function IcpcCollegiateArenaPage() {
             </div>
           </div>
 
-          {/* Contests Grid */}
-          {isLoading ? (
-            <div className="py-20 text-center space-y-3">
-              <div className="w-8 h-8 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin mx-auto" />
-              <p className="text-xs font-mono text-slate-400">Loading live collegiate contests & problem sets...</p>
-            </div>
-          ) : filteredContests.length === 0 ? (
-            <div className="py-16 text-center rounded-3xl bg-charcoal-900/50 border border-charcoal-800 space-y-3">
-              <Terminal className="w-10 h-10 text-slate-500 mx-auto" />
-              <h3 className="text-base font-bold text-white">No Contests Found</h3>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                No active collegiate contests match your search or filter. Switch tabs or upload a new challenge as faculty.
-              </p>
-            </div>
-          ) : (
-            <div id="practice-contests" className="relative rounded-3xl border border-charcoal-800 bg-charcoal-950/40 p-2 sm:p-4 shadow-xs overflow-hidden">
-              {/* Contests Viewport (Crisp cards, no blur) */}
-              <div className="tech-scroll-viewport px-1 py-3">
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Main 2-Column Workspace */}
+          <div id="practice-contests" className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left Column (~65%): Unified Available Assessment Tracks */}
+            <div className="lg:col-span-8 rounded-3xl bg-[#0B0D12] border border-white/[0.08] p-5 sm:p-6 shadow-2xl space-y-5">
+              <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] pb-4">
+                <div>
+                  <h2 className="text-base sm:text-lg font-semibold text-white">
+                    Available Assessment Tracks
+                  </h2>
+                  <p className="text-xs text-zinc-400 mt-0.5">
+                    Select a company simulation or launch any verified coding problem directly.
+                  </p>
+                </div>
+                <span className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-400 shrink-0 tabular-nums">
+                  {filteredContests.length} track{filteredContests.length === 1 ? '' : 's'}
+                </span>
+              </div>
+
+              {isLoading ? (
+                <div className="py-16 text-center space-y-3">
+                  <div className="w-7 h-7 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin mx-auto" />
+                  <p className="text-xs font-mono text-zinc-400">Loading assessment tracks...</p>
+                </div>
+              ) : filteredContests.length === 0 ? (
+                <div className="py-14 text-center rounded-2xl bg-[#080A0E] border border-white/[0.06] space-y-3">
+                  <Terminal className="w-8 h-8 text-zinc-500 mx-auto" />
+                  <h3 className="text-sm font-semibold text-white">No Assessment Tracks Found</h3>
+                  <p className="text-xs text-zinc-400 max-w-sm mx-auto">
+                    Try another track tab or clear your search filter.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
                   {filteredContests.map((contest, idx) => {
-                    const isUpcoming = contest.status === 'upcoming' || (contest.contestType !== 'practice' && contest.startTime && new Date() < new Date(contest.startTime));
+                    const isUpcoming =
+                      contest.status === 'upcoming' ||
+                      (contest.contestType !== 'practice' &&
+                        Boolean(contest.startTime) &&
+                        new Date() < new Date(contest.startTime!));
+                    const isContestFullySolved =
+                      contest.problems.length > 0 &&
+                      contest.problems.every((p) => progress.solvedProblemIds.includes(p.id));
+                    const solvedCount = contest.problems.filter((p) =>
+                      progress.solvedProblemIds.includes(p.id)
+                    ).length;
 
                     return (
-                    <div
-                      key={contest.id}
-                      className="h-full"
-                    >
-                      <div className="h-full rounded-3xl bg-charcoal-900/90 border border-charcoal-750 hover:border-cyan-500/40 transition-all duration-300 p-6 flex flex-col justify-between space-y-5 shadow-elevated group">
-                        <div className="space-y-4">
-                          {/* Badge Row */}
-                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div
+                        key={contest.id}
+                        className={`rounded-2xl border p-5 transition-all space-y-4 ${
+                          idx === 0
+                            ? 'bg-[#10131C] border-white/[0.14]'
+                            : 'bg-[#080A0E] border-white/[0.07] hover:border-white/[0.14]'
+                        }`}
+                      >
+                        {/* Top Header & Primary Enter Action */}
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                          <div className="space-y-2 min-w-0">
+                            {/* Subtle Status & Metadata Badges */}
                             <div className="flex items-center gap-2 flex-wrap">
-                              {/* Category Track Badge */}
-                              {contest.category === 'placement' || contest.companyTag ? (
-                                <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 uppercase tracking-wider flex items-center gap-1">
-                                  <span>🏢 {contest.companyTag || 'Placement'}</span>
-                                </span>
-                              ) : contest.category === 'faculty' || contest.visibility === 'passcode' ? (
-                                <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40 uppercase tracking-wider flex items-center gap-1">
-                                  <span>🎓 Faculty Lab</span>
-                                </span>
-                              ) : (
-                                <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 uppercase tracking-wider flex items-center gap-1">
-                                  <span>⚡ Arena &amp; Speedrun</span>
-                                </span>
-                              )}
+                              <span className="text-[10px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.1] text-zinc-300">
+                                {contest.category === 'placement' || contest.companyTag
+                                  ? contest.companyTag || 'Placement'
+                                  : contest.category === 'faculty' || contest.visibility === 'passcode'
+                                  ? 'Faculty Lab'
+                                  : 'Speedrun'}
+                              </span>
 
                               <span
-                                className={`text-[10px] font-mono font-bold px-2.5 py-1 rounded-full border uppercase tracking-wider ${
+                                className={`inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
                                   contest.status === 'live'
-                                    ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40'
+                                    ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25'
                                     : isUpcoming
-                                    ? 'bg-indigo-500/20 text-indigo-400 border-indigo-500/40'
-                                    : 'bg-slate-700/40 text-slate-300 border-slate-600'
+                                    ? 'bg-white/[0.05] text-zinc-300 border-white/[0.1]'
+                                    : 'bg-white/[0.05] text-zinc-400 border-white/[0.08]'
                                 }`}
                               >
-                                {contest.status === 'live' ? '🟢 Live Contest' : isUpcoming ? '🕒 Upcoming' : '🏁 Practice Mode'}
+                                {contest.status === 'live' && (
+                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                                )}
+                                <span>
+                                  {contest.status === 'live' ? 'Live' : isUpcoming ? 'Upcoming' : 'Practice'}
+                                </span>
                               </span>
+
                               {contest.visibility === 'passcode' && (
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-[10px] font-mono text-purple-300 px-2 py-0.5 rounded-full bg-purple-500/15 border border-purple-500/30 flex items-center gap-1">
-                                    <Lock className="w-3 h-3 text-purple-400" />
-                                    <span>Private Room</span>
+                                <>
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/[0.09] text-zinc-300">
+                                    <Lock className="w-2.5 h-2.5" />
+                                    <span>Private</span>
                                   </span>
                                   <button
                                     type="button"
@@ -1355,225 +1365,291 @@ export default function IcpcCollegiateArenaPage() {
                                       e.stopPropagation();
                                       handleCopyRoomLink(contest);
                                     }}
-                                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-500/20 hover:bg-purple-500/35 border border-purple-500/40 text-[10px] font-mono font-bold text-purple-300 transition-colors cursor-pointer shadow-xs"
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-[10px] font-mono text-zinc-300 transition-colors cursor-pointer"
                                     title="Copy Direct Classroom Invite Link"
                                   >
                                     {copiedContestId === contest.id ? (
                                       <>
-                                        <Check className="w-3 h-3 text-emerald-400" />
-                                        <span className="text-emerald-300">Link Copied!</span>
+                                        <Check className="w-2.5 h-2.5 text-emerald-400" />
+                                        <span className="text-emerald-300">Copied</span>
                                       </>
                                     ) : (
                                       <>
-                                        <Copy className="w-3 h-3" />
-                                        <span>Copy Room Link</span>
+                                        <Copy className="w-2.5 h-2.5" />
+                                        <span>Copy Link</span>
                                       </>
                                     )}
                                   </button>
-                                </div>
+                                </>
                               )}
                             </div>
 
-                            <span className="text-xs font-mono text-slate-400 flex items-center gap-1">
-                              <Users className="w-3.5 h-3.5 text-cyan-400" />
-                              <span>{contest.participantCount} Registered</span>
-                            </span>
+                            <div>
+                              <h3 className="text-base sm:text-lg font-semibold text-white leading-snug">
+                                {contest.title}
+                              </h3>
+                              <p className="text-xs text-zinc-400 mt-1">{contest.subtitle}</p>
+                            </div>
+
+                            {/* Compact Meta Row */}
+                            <div className="flex items-center flex-wrap gap-x-4 gap-y-1 text-[11px] font-mono text-zinc-400">
+                              <span className="inline-flex items-center gap-1">
+                                <Clock className="w-3 h-3 text-zinc-500" />
+                                <span>{contest.durationMinutes} min</span>
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <GraduationCap className="w-3.5 h-3.5 text-zinc-500" />
+                                <span className="text-zinc-300">{contest.organizer}</span>
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <Users className="w-3 h-3 text-zinc-500" />
+                                <span>{contest.participantCount} Registered</span>
+                              </span>
+                            </div>
                           </div>
 
-                    {/* Title & Subtitle */}
-                    <div>
-                      <h3 className="text-xl font-bold text-white group-hover:text-cyan-300 transition-colors">
-                        {contest.title}
-                      </h3>
-                      <p className="text-xs text-slate-400 mt-1">{contest.subtitle}</p>
-                    </div>
-
-                    {/* Upcoming Contest Countdown Banner */}
-                    {isUpcoming && contest.startTime && (
-                      <div className="p-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-between text-xs font-mono text-indigo-300">
-                        <span className="flex items-center gap-1.5 font-bold">
-                          <Clock className="w-3.5 h-3.5 text-indigo-400 animate-pulse" />
-                          <span>Opens: {formatContestSchedule(contest.startTime)}</span>
-                        </span>
-                        <span className="text-[11px] text-indigo-300/90 font-bold bg-indigo-500/20 px-2 py-0.5 rounded-md">
-                          {getTimeUntilContest(contest.startTime)}
-                        </span>
-                      </div>
-                    )}
-
-                    {/* Organizer Meta */}
-                    <div className="p-3 rounded-2xl bg-charcoal-950/70 border border-charcoal-800 flex items-center justify-between text-xs text-slate-300">
-                      <div className="flex items-center gap-2">
-                        <GraduationCap className="w-4 h-4 text-violet-400 shrink-0" />
-                        <div>
-                          <span className="font-bold text-white">{contest.organizer}</span>
-                          <span className="text-[11px] text-slate-400 block">{contest.college}</span>
-                        </div>
-                      </div>
-                      <div className="text-right text-[11px] font-mono text-slate-400">
-                        <span>Duration: {contest.durationMinutes} min</span>
-                      </div>
-                    </div>
-
-                    {/* Problems List preview */}
-                    <div className="space-y-2">
-                      <span className="text-[11px] font-mono font-bold text-slate-400 uppercase tracking-wider block">
-                        Problem Set ({contest.problems.length})
-                      </span>
-                      <div className="space-y-1.5">
-                        {contest.problems.map((problem, pIdx) => (
-                          <div
-                            key={problem.id}
-                            onClick={() => {
-                              if (isUpcoming) {
-                                setUpcomingLockedContest(contest);
-                                return;
-                              }
-                              handleInitiateArena(contest, problem);
-                            }}
-                            className={`p-3 rounded-xl bg-charcoal-950/50 border border-charcoal-800 transition-all flex items-center justify-between gap-3 ${
-                              isUpcoming
-                                ? 'cursor-not-allowed opacity-80'
-                                : 'hover:bg-charcoal-800/80 hover:border-cyan-500/50 cursor-pointer group/prob'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <span className="text-xs font-mono font-bold text-cyan-400 shrink-0">
-                                {String.fromCharCode(65 + pIdx)}.
-                              </span>
-                              <span className="text-xs font-bold text-slate-200 group-hover/prob:text-white truncate">
-                                {problem.title}
-                              </span>
-                              <span
-                                className={`text-[9px] font-mono px-2 py-0.5 rounded-full border shrink-0 ${
-                                  problem.difficulty === 'Easy'
-                                    ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
-                                    : problem.difficulty === 'Hard'
-                                    ? 'bg-rose-500/15 border-rose-500/30 text-rose-400'
-                                    : 'bg-amber-500/15 border-amber-500/30 text-amber-400'
+                          {/* Crisp Primary Track Action */}
+                          <div className="shrink-0">
+                            {isUpcoming ? (
+                              <button
+                                type="button"
+                                onClick={() => setUpcomingLockedContest(contest)}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] text-zinc-200 text-xs font-mono cursor-pointer transition-colors"
+                              >
+                                <Clock className="w-3.5 h-3.5 text-emerald-400" />
+                                <span>{formatContestSchedule(contest.startTime)}</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleInitiateArena(contest)}
+                                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                                  !user
+                                    ? 'bg-white/[0.08] hover:bg-white/[0.14] text-zinc-100 border border-white/[0.12]'
+                                    : contest.visibility === 'passcode' && !unlockedContests[contest.id]
+                                    ? 'bg-white/[0.1] hover:bg-white/[0.16] text-white border border-white/[0.14]'
+                                    : isContestFullySolved
+                                    ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30'
+                                    : idx === 0
+                                    ? 'bg-white hover:bg-zinc-200 text-zinc-950'
+                                    : 'bg-white/[0.08] hover:bg-white/[0.15] text-white border border-white/[0.12]'
                                 }`}
                               >
-                                {problem.difficulty}
-                              </span>
-                            </div>
+                                <span>
+                                  {!user
+                                    ? 'Sign In to Enter'
+                                    : contest.visibility === 'passcode' && !unlockedContests[contest.id]
+                                    ? 'Enter Passcode'
+                                    : isContestFullySolved
+                                    ? `Solved (${solvedCount}/${contest.problems.length})`
+                                    : solvedCount > 0
+                                    ? `Resume (${solvedCount}/${contest.problems.length})`
+                                    : 'Enter'}
+                                </span>
+                                {!user || (contest.visibility === 'passcode' && !unlockedContests[contest.id]) ? (
+                                  <Lock className="w-3.5 h-3.5" />
+                                ) : isContestFullySolved ? (
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                ) : (
+                                  <ArrowRight className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                            )}
+                          </div>
+                        </div>
 
-                            <div className="flex items-center gap-2 shrink-0">
-                              <span className="text-[11px] font-mono text-slate-400">+{problem.points} pts</span>
-                              {progress.solvedProblemIds.includes(problem.id) ? (
-                                <div className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-mono font-bold select-none">
-                                  <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                                  <span>Solved</span>
-                                </div>
-                              ) : isUpcoming ? (
-                                <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-[10px] font-mono font-bold select-none">
-                                  <Lock className="w-2.5 h-2.5 text-indigo-400" />
-                                  <span>Locked</span>
-                                </div>
-                              ) : (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
+                        {/* Upcoming Countdown Banner */}
+                        {isUpcoming && contest.startTime && (
+                          <div className="px-3.5 py-2.5 rounded-xl bg-[#0B0D12] border border-white/[0.08] flex items-center justify-between text-xs font-mono text-zinc-300">
+                            <span className="flex items-center gap-2">
+                              <Clock className="w-3.5 h-3.5 text-emerald-400" />
+                              <span>Opens: {formatContestSchedule(contest.startTime)}</span>
+                            </span>
+                            <span className="text-[11px] text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-md border border-emerald-500/25">
+                              {getTimeUntilContest(contest.startTime)}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Interactive Problem Pills Row */}
+                        <div className="pt-3 border-t border-white/[0.06] space-y-2">
+                          <div className="flex items-center justify-between text-[11px] font-mono text-zinc-500">
+                            <span>PROBLEM SET ({contest.problems.length})</span>
+                            <span>SCORING: {(contest.scoringType || 'icpc').toUpperCase()}</span>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            {contest.problems.map((problem, pIdx) => {
+                              const isProblemSolved = progress.solvedProblemIds.includes(problem.id);
+                              return (
+                                <div
+                                  key={problem.id}
+                                  onClick={() => {
+                                    if (isUpcoming) {
+                                      setUpcomingLockedContest(contest);
+                                      return;
+                                    }
                                     handleInitiateArena(contest, problem);
                                   }}
-                                  className="text-[10px] h-6 px-2 border-cyan-500/30 text-cyan-300 group-hover/prob:bg-cyan-500/20"
+                                  className={`px-3.5 py-2.5 rounded-xl bg-[#050608]/80 border border-white/[0.06] transition-all flex items-center justify-between gap-3 ${
+                                    isUpcoming
+                                      ? 'cursor-not-allowed opacity-70'
+                                      : 'hover:bg-white/[0.04] hover:border-white/[0.14] cursor-pointer group/prob'
+                                  }`}
                                 >
-                                  Solve
-                                </Button>
-                              )}
-                            </div>
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <span className="text-xs font-mono font-semibold text-zinc-400 shrink-0">
+                                      {String.fromCharCode(65 + pIdx)}.
+                                    </span>
+                                    <span className="text-xs font-medium text-zinc-200 group-hover/prob:text-white truncate">
+                                      {problem.title}
+                                    </span>
+                                    <span
+                                      className={`text-[10px] font-mono px-2 py-0.5 rounded-md border shrink-0 ${
+                                        problem.difficulty === 'Easy'
+                                          ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-400'
+                                          : problem.difficulty === 'Hard'
+                                          ? 'bg-rose-500/10 border-rose-500/25 text-rose-400'
+                                          : 'bg-white/[0.05] border-white/[0.1] text-zinc-300'
+                                      }`}
+                                    >
+                                      {problem.difficulty}
+                                    </span>
+                                  </div>
+
+                                  <div className="flex items-center gap-3 shrink-0">
+                                    <span className="text-[11px] font-mono text-zinc-500">+{problem.points} pts</span>
+                                    {isProblemSolved ? (
+                                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 text-[10px] font-mono font-semibold">
+                                        <CheckCircle2 className="w-3 h-3" />
+                                        <span>Solved</span>
+                                      </span>
+                                    ) : isUpcoming ? (
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.08] text-zinc-400 text-[10px] font-mono">
+                                        <Lock className="w-2.5 h-2.5" />
+                                        <span>Locked</span>
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.06] group-hover/prob:bg-white group-hover/prob:text-zinc-950 border border-white/[0.1] text-zinc-200 text-[10px] font-semibold transition-colors">
+                                        <span>Solve</span>
+                                        <ChevronRight className="w-3 h-3" />
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
                           </div>
-                        ))}
+                        </div>
+
+                        {isFacultyUser && (contest.category === 'faculty' || contest.visibility === 'passcode') && (
+                          <div className="pt-1 flex justify-end">
+                            <Link
+                              href="/teacher/dashboard?tab=icpc"
+                              className="text-[11px] font-mono text-emerald-400 hover:text-emerald-300 underline"
+                            >
+                              Open Faculty Proctor Desk
+                            </Link>
+                          </div>
+                        )}
                       </div>
-                    </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Right Column (~35%): Proctor & Integrity Guard Panel */}
+            <aside className="lg:col-span-4 lg:sticky lg:top-24 rounded-3xl bg-[#0B0D12] border border-white/[0.08] p-5 sm:p-6 shadow-2xl space-y-5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-semibold text-white">Proctor &amp; Integrity Guard</h2>
+                <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.08] text-zinc-400">
+                  Engine
+                </span>
+              </div>
+
+              {/* Crisp Dark Sandbox Preview Visual */}
+              <div className="rounded-2xl bg-[#06080C] border border-white/[0.08] overflow-hidden">
+                <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-white/[0.06] bg-white/[0.02]">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-zinc-700" />
+                    <span className="w-2 h-2 rounded-full bg-zinc-700" />
+                    <span className="w-2 h-2 rounded-full bg-zinc-700" />
+                    <span className="text-[10px] font-mono text-zinc-500 ml-1.5">oa-sandbox.cpp</span>
                   </div>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/25 text-[10px] font-mono text-emerald-400">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <span>Lockdown Ready</span>
+                  </span>
+                </div>
 
-                  {/* Card Bottom CTA */}
-                  <div className="pt-3 border-t border-charcoal-800/80 flex items-center justify-between text-xs gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-mono text-slate-500">
-                        Scoring: {(contest.scoringType || 'icpc').toUpperCase()}
-                      </span>
-                      {isFacultyUser && (contest.category === 'faculty' || contest.visibility === 'passcode') && (
-                        <Link href="/teacher/dashboard?tab=icpc">
-                          <span className="text-[10px] font-mono font-bold text-cyan-400 hover:text-cyan-300 underline cursor-pointer">
-                            🛡️ Proctor Desk
-                          </span>
-                        </Link>
-                      )}
-                    </div>
-                    {(() => {
-                      const isContestFullySolved =
-                        contest.problems.length > 0 &&
-                        contest.problems.every((p) => progress.solvedProblemIds.includes(p.id));
-                      const solvedCount = contest.problems.filter((p) =>
-                        progress.solvedProblemIds.includes(p.id)
-                      ).length;
-
-                      if (isUpcoming) {
-                        return (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setUpcomingLockedContest(contest)}
-                            className="bg-indigo-950/40 border-indigo-500/40 text-indigo-300 hover:bg-indigo-900/40 font-mono text-xs cursor-pointer shadow-xs"
-                            leftIcon={<Clock className="w-3.5 h-3.5 text-indigo-400 animate-pulse" />}
-                          >
-                            <span>Opens {formatContestSchedule(contest.startTime)}</span>
-                          </Button>
-                        );
-                      }
-
-                      return (
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          onClick={() => {
-                            handleInitiateArena(contest);
-                          }}
-                          rightIcon={
-                            !user ? (
-                              <Lock className="w-3.5 h-3.5 text-cyan-200" />
-                            ) : contest.visibility === 'passcode' && !unlockedContests[contest.id] ? (
-                              <Lock className="w-3.5 h-3.5 text-purple-200" />
-                            ) : isContestFullySolved ? (
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-200" />
-                            ) : (
-                              <ArrowRight className="w-3.5 h-3.5" />
-                            )
-                          }
-                          className={
-                            !user
-                              ? 'bg-none bg-charcoal-800 text-slate-300 border-0 font-bold text-xs'
-                              : contest.visibility === 'passcode' && !unlockedContests[contest.id]
-                              ? 'bg-none bg-purple-600 hover:bg-purple-500 text-white border-0 font-bold text-xs'
-                              : isContestFullySolved
-                              ? 'bg-none bg-emerald-600 hover:bg-emerald-500 text-white border-0 font-bold text-xs shadow-md shadow-emerald-600/20'
-                              : 'bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 hover:from-amber-500 hover:to-orange-500 text-white border-0 font-bold text-xs shadow-md hover:shadow-amber-500/25'
-                          }
-                        >
-                          {!user
-                            ? 'Log In to Enter Arena'
-                            : contest.visibility === 'passcode' && !unlockedContests[contest.id]
-                            ? 'Enter with Passcode'
-                            : isContestFullySolved
-                            ? `✓ Submitted (${solvedCount}/${contest.problems.length}) • Review Arena`
-                            : solvedCount > 0
-                            ? `Enter Arena (${solvedCount}/${contest.problems.length} Done)`
-                            : 'Enter Arena'}
-                        </Button>
-                      );
-                    })()}
+                <div className="p-4 font-mono text-[11px] leading-relaxed text-zinc-400 space-y-1 select-none">
+                  <div>
+                    <span className="text-zinc-500">1</span>{' '}
+                    <span className="text-emerald-400/90">int</span>{' '}
+                    <span className="text-zinc-100">maxUniqueWindow</span>(string s) {'{'}
+                  </div>
+                  <div>
+                    <span className="text-zinc-500">2</span>{' '}
+                    <span className="pl-3 text-zinc-400">vector&lt;int&gt; seen(256, -1);</span>
+                  </div>
+                  <div>
+                    <span className="text-zinc-500">3</span>{' '}
+                    <span className="pl-3 text-zinc-400">int left = 0, best = 0;</span>
+                  </div>
+                  <div>
+                    <span className="text-zinc-500">4</span>{' '}
+                    <span className="pl-3 text-emerald-400/90">for</span> (int r = 0; r &lt; s.size(); ++r) {'{'}
+                  </div>
+                  <div>
+                    <span className="text-zinc-500">5</span>{' '}
+                    <span className="pl-6 text-zinc-300">best = max(best, r - left + 1);</span>
+                  </div>
+                  <div>
+                    <span className="text-zinc-500">6</span>{' '}
+                    <span className="pl-3 text-zinc-500">{'}'}</span>
+                  </div>
+                  <div>
+                    <span className="text-zinc-500">7</span>{' '}
+                    <span className="text-zinc-100">{'}'}</span>
                   </div>
                 </div>
               </div>
-              );
-            })}
+
+              {/* Verification Checklist */}
+              <div className="space-y-3 text-xs">
+                <div className="flex items-center justify-between py-2 border-b border-white/[0.06]">
+                  <span className="flex items-center gap-2.5 text-zinc-300">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span>Fullscreen Lock</span>
+                  </span>
+                  <span className="font-mono text-white font-medium">Active</span>
+                </div>
+
+                <div className="flex items-center justify-between py-2 border-b border-white/[0.06]">
+                  <span className="flex items-center gap-2.5 text-zinc-300">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span>Tab-Switch Guard</span>
+                  </span>
+                  <span className="font-mono text-white font-medium">Enforced</span>
+                </div>
+
+                <div className="flex items-center justify-between py-2">
+                  <span className="flex items-center gap-2.5 text-zinc-300">
+                    <Camera className="w-4 h-4 text-zinc-400 shrink-0" />
+                    <span>Dual-Lens Phone Cam</span>
+                  </span>
+                  <span className="font-mono text-zinc-400">Optional</span>
+                </div>
+              </div>
+
+              {/* Rankings Unlock Note */}
+              <div className="pt-3 border-t border-white/[0.07] flex items-center gap-2.5 text-xs text-zinc-400">
+                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>Rankings unlock after 1 verified solve</span>
+              </div>
+            </aside>
           </div>
-        </div>
-      </div>
-    )}
         </section>
 
         {/* LeetCode-style Problem Solver Modal with Recruiter-Grade Proctoring */}
