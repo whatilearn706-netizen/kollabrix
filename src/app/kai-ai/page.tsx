@@ -64,6 +64,7 @@ const MODE_OPTIONS: Array<{
   desc: string;
 }> = [
   { id: 'ask', shortLabel: 'Ask', label: 'Ask Anything', desc: 'Everyday answers, life clarity & web' },
+  { id: 'dost', shortLabel: 'Dost', label: 'Dost (Friend)', desc: 'Honest human-like friend with deep 150-fact memory' },
   { id: 'study', shortLabel: 'Study', label: 'Study & Exams', desc: 'Concepts, derivations & practice MCQs' },
   { id: 'photo', shortLabel: 'Photo & Docs', label: 'Photo & Papers', desc: 'Bills, homework, PDFs & spreadsheets' },
   { id: 'write', shortLabel: 'Write', label: 'Write & Translate', desc: 'Letters, KYC requests & messages' },
@@ -123,6 +124,12 @@ const QUICK_CHIPS: Array<{
 
 function getPersonalGreeting(mode: EverydayMode, firstName?: string): { heading: string; sub: string } {
   const who = firstName ? `, ${firstName}` : '';
+  if (mode === 'dost') {
+    return {
+      heading: firstName ? `Hey ${firstName} — kya haal hai?` : 'Hey yaar — kya chal raha hai?',
+      sub: 'Your personal Dost with deep 150-fact memory. Talk freely like a real friend — wins, stress, honest advice, or any doubt.',
+    };
+  }
   if (mode === 'study') {
     return {
       heading: `Ready to study${who}?`,
@@ -1225,6 +1232,21 @@ export default function KaiAiPage() {
     handleStop();
     stopSpeaking();
     setActiveThreadId(null);
+    if (mode === 'dost') setMode('ask');
+    setMessages([]);
+    setInput('');
+    setAttachments([]);
+    setImageMode(false);
+    setEditingMsgIdx(null);
+    setReportedIdx({});
+    setErrorMsg('');
+  };
+
+  const handleOpenDost = () => {
+    handleStop();
+    stopSpeaking();
+    setActiveThreadId(null);
+    setMode('dost');
     setMessages([]);
     setInput('');
     setAttachments([]);
@@ -1616,6 +1638,7 @@ export default function KaiAiPage() {
           userName={userDisplayName}
           userEmail={user.email}
           onNewChat={handleNewChat}
+          onOpenDost={handleOpenDost}
           onSelectThread={(t) => {
             handleStop();
             stopSpeaking();

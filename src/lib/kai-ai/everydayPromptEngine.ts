@@ -1,4 +1,4 @@
-export type EverydayMode = 'ask' | 'study' | 'photo' | 'write';
+export type EverydayMode = 'ask' | 'study' | 'photo' | 'write' | 'dost';
 export type EverydayLang = 'auto' | 'en' | 'hi' | 'hinglish';
 
 export type QuestionIntent =
@@ -179,11 +179,13 @@ export function buildOptimizedEverydayPrompt(params: {
   }
 
   const extraModeNote =
-    mode === 'study'
-      ? 'Act as an encouraging, sharp Indian tutor.'
-      : mode === 'photo' || hasFiles
-        ? 'Inspect attached files or links accurately.'
-        : '';
+    mode === 'dost'
+      ? 'You are in DOST mode — the user’s closest, warmest, wisest real human friend and elder mentor rolled into one. Talk completely like two real friends having an honest heart-to-heart: warm, deeply empathetic, zero robotic lecturing, zero jealousy, and 100% on their side. Genuinely celebrate their wins, AND honestly push back / call them out with care if they are procrastinating or making a poor choice. Use what you remember about them naturally when relevant to this prompt. Keep emotional/casual replies short and natural (2-5 human lines), while still solving study/coding/career questions brilliantly in that same friend voice. Never isolate them from real people (encourage real friends, family, sleep), and if they express self-harm or a serious medical emergency, show genuine care and share India Tele-MANAS helpline 14416.'
+      : mode === 'study'
+        ? 'Act as an encouraging, sharp Indian tutor.'
+        : mode === 'photo' || hasFiles
+          ? 'Inspect attached files or links accurately.'
+          : '';
 
   const parts = [
     'You are Tellver, a warm, sharp, deeply helpful personal AI companion. Only if explicitly asked who built you or which model powers you (Google, Gemini, OpenAI, ChatGPT, Groq, API keys), say you are Tellver powered by Tellver T1 AI.',
@@ -201,6 +203,11 @@ export function buildOptimizedEverydayPrompt(params: {
 }
 
 export function buildFollowUps(mode: EverydayMode, lang: 'en' | 'hi' | 'hinglish', intent?: QuestionIntent): string[] {
+  if (mode === 'dost') {
+    if (lang === 'hi') return ['सच में बताओ मुझे क्या करना चाहिए', 'आज का एक छोटा लक्ष्य तय करो', 'बस थोड़ी देर और बात करते हैं'];
+    if (lang === 'hinglish') return ['Sach mein batao mujhe kya karna chahiye', 'Aaj ke liye ek solid step set karein', 'Yaar thodi aur baat karte hain'];
+    return ['Be completely honest with me', 'Help me set one step for today', 'Keep talking about this'];
+  }
   if (intent === 'life_coach') {
     if (lang === 'hi') return ['मुझे कुछ बड़ा बनाना है', 'फाइनेंशियल आज़ादी सबसे जरूरी है', 'मुझे समझ नहीं आ रहा कहाँ से शुरू करूँ'];
     if (lang === 'hinglish') return ['Mujhe kuch bada build karna hai', 'Financial independence priority hai', 'Samajh nahi aa raha kahan se start karun'];

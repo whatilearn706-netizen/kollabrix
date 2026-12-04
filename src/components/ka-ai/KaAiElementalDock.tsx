@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { BookOpen, Camera, FileEdit, MessageCircle } from 'lucide-react';
+import { BookOpen, Camera, FileEdit, Heart, MessageCircle } from 'lucide-react';
 import type { EverydayMode } from '@/app/api/kai-ai/chat/route';
 import {
   createInitialEngineState,
@@ -26,6 +26,7 @@ interface KaAiElementalDockProps {
 
 const ELEMENT_ACCENT_DOT: Record<EverydayMode, string> = {
   ask: 'bg-stone-400 shadow-[0_0_8px_rgba(168,162,158,0.85)]',
+  dost: 'bg-rose-400 shadow-[0_0_9px_rgba(251,113,133,0.95)]',
   study: 'bg-amber-500 shadow-[0_0_9px_rgba(245,158,11,0.95)]',
   photo: 'bg-sky-400 shadow-[0_0_9px_rgba(56,189,248,0.95)]',
   write: 'bg-zinc-200 shadow-[0_0_8px_rgba(244,244,245,0.9)]',
@@ -72,7 +73,7 @@ export function KaAiElementalDock({
     const state = engineRef.current;
     state.dockW = dw;
     state.dockH = dh;
-    (['ask', 'study', 'photo', 'write'] as EverydayMode[]).forEach((id) => {
+    (['ask', 'dost', 'study', 'photo', 'write'] as EverydayMode[]).forEach((id) => {
       const btn = btnRefs.current[id];
       if (!btn) return;
       state.pills[id] = {
@@ -174,13 +175,15 @@ export function KaAiElementalDock({
         const active = mode === m.id;
         const bursting = burstMode === m.id;
         const Icon =
-          m.id === 'study'
-            ? BookOpen
-            : m.id === 'photo'
-              ? Camera
-              : m.id === 'write'
-                ? FileEdit
-                : MessageCircle;
+          m.id === 'dost'
+            ? Heart
+            : m.id === 'study'
+              ? BookOpen
+              : m.id === 'photo'
+                ? Camera
+                : m.id === 'write'
+                  ? FileEdit
+                  : MessageCircle;
 
         const burstTransform = !bursting
           ? ''

@@ -9,6 +9,7 @@ import {
   reconcileActualKaiSpend,
   resolveGeminiKeys,
   resolveOpenAiKeys,
+  selectRelevantMemoryFacts,
 } from '@/lib/kai-ai/supabaseAdmin';
 import { maybeExtractAutoMemory } from '@/lib/kai-ai/autoMemory';
 import {
@@ -73,19 +74,20 @@ const EXPLICIT_MEMORY_REGEX =
 const IDENTITY_PROBE_REGEX =
   /(which\s+(ai|llm|model)|what\s+(ai|llm|model)\s+(are|is|do|does)\s+(you|this|tellver|it)|are\s+you\s+(gemini|google|chatgpt|gpt|openai|claude|groq|grok|llama)|is\s+(gemini|google|openai|chatgpt|groq|grok)|gemini\s+api(\s+key)?|api\s*key\s+(is|are|used|using)|who\s+(made|built|created|trained|owns)\s+(you|tellver)|who\s+are\s+you|what\s+is\s+tellver|konsa\s+(ai|model)|kaun\s*sa\s*(ai|model)|tum\s+kaun\s+ho|aap\s+kaun\s+ho|kisne\s+banaya|किसने\s+बनाया|कौन\s*सा\s*(ai|मॉडल))/i;
 
-async function maybeSaveExplicitMemory(userId: string, prompt: string) {
+async function maybeSaveExplicitMemory(userId: string, prompt: string, mode: EverydayMode = 'ask') {
   if (!EXPLICIT_MEMORY_REGEX.test(prompt) || prompt.length > 220) return;
   const admin = getKaiAdminClient();
   if (!admin) return;
+  const maxFacts = mode === 'dost' ? 150 : 25;
   try {
-    const current = await loadUserMemoryFacts(userId);
+    const current = await loadUserMemoryFacts(userId, maxFacts);
     if (!current.enabled) return;
     const cleanedFact = prompt.replace(/\s+/g, ' ').trim().slice(0, 140);
     if (current.facts.some((f) => f.text.toLowerCase() === cleanedFact.toLowerCase())) return;
     const nextFacts = [
       { id: `mem-${Date.now()}`, text: cleanedFact, createdAt: new Date().toISOString() },
       ...current.facts,
-    ].slice(0, 25);
+    ].slice(0, maxFacts);
     await admin.from('kai_user_memory').upsert(
       { user_id: userId, enabled: current.enabled, facts: nextFacts, updated_at: new Date().toISOString() },
       { onConflict: 'user_id' }
@@ -317,8 +319,13 @@ export async function POST(request: NextRequest) {
       liveSearchRegex: LIVE_SEARCH_REGEX,
     });
 
-    const memory = await loadUserMemoryFacts(user.id);
-    const memoryTexts = memory.enabled ? memory.facts.map((f) => f.text) : [];
+    const isDostMode = mode === 'dost';
+    const memory = await loadUserMemoryFacts(user.id, isDostMode ? 150 : 25);
+    const memoryTexts = !memory.enabled
+      ? []
+      : isDostMode
+        ? selectRelevantMemoryFacts(memory.facts, shapedPrompt, 12)
+        : memory.facts.map((f) => f.text);
     const smartCache = buildSmartCacheMeta({
       mode,
       lang: detectedLang,
@@ -331,6 +338,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (
+      !isDostMode &&
       intent !== 'emotional_talk' &&
       intent !== 'life_coach' &&
       smartCache.cacheable &&
@@ -382,11 +390,13 @@ export async function POST(request: NextRequest) {
     });
 
     const temperature =
-      intent === 'emotional_talk' || intent === 'life_coach' || intent === 'casual_chat'
-        ? 0.8
-        : intent === 'math_solve' || intent === 'coding' || mode === 'study'
-          ? 0.25
-          : 0.6;
+      mode === 'dost' && intent !== 'math_solve' && intent !== 'coding'
+        ? 0.82
+        : intent === 'emotional_talk' || intent === 'life_coach' || intent === 'casual_chat'
+          ? 0.8
+          : intent === 'math_solve' || intent === 'coding' || mode === 'study'
+            ? 0.25
+            : 0.6;
 
     const maxOutputTokens = isThrottled
       ? isProTier ? 550 : 400
@@ -468,11 +478,12 @@ export async function POST(request: NextRequest) {
     }
 
     if (memory.enabled) {
-      void maybeSaveExplicitMemory(user.id, shapedPrompt);
+      void maybeSaveExplicitMemory(user.id, shapedPrompt, mode);
       void maybeExtractAutoMemory({
         userId: user.id,
         prompt: shapedPrompt,
         openAiKey: openAiKeys[0],
+        mode,
       });
     }
 

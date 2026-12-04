@@ -16,7 +16,7 @@ export async function GET() {
   if (!user?.id) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  const memory = await loadUserMemoryFacts(user.id);
+  const memory = await loadUserMemoryFacts(user.id, 150);
   return NextResponse.json(memory);
 }
 
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
   }
 
   const body = await request.json().catch(() => null);
-  const current = await loadUserMemoryFacts(user.id);
+  const current = await loadUserMemoryFacts(user.id, 150);
   let enabled = current.enabled;
   let facts = [...current.facts];
 
@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
   if (typeof body?.addFact === 'string' && body.addFact.trim()) {
     const clean = body.addFact.replace(/\s+/g, ' ').trim().slice(0, 140);
     if (!facts.some((f) => f.text.toLowerCase() === clean.toLowerCase())) {
-      facts = [{ id: `mem-${Date.now()}`, text: clean, createdAt: new Date().toISOString() }, ...facts].slice(0, 25);
+      facts = [{ id: `mem-${Date.now()}`, text: clean, createdAt: new Date().toISOString() }, ...facts].slice(0, 150);
     }
   }
 

@@ -82,6 +82,7 @@ export function createInitialEngineState(
     pad,
     pills: {
       ask: emptyPill('ask'),
+      dost: emptyPill('dost'),
       study: emptyPill('study'),
       photo: emptyPill('photo'),
       write: emptyPill('write'),

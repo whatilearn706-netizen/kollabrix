@@ -523,7 +523,10 @@ export async function setSharedCachedReply(
   } catch {}
 }
 
-export async function loadUserMemoryFacts(userId: string): Promise<{
+export async function loadUserMemoryFacts(
+  userId: string,
+  maxFacts = 25
+): Promise<{
   enabled: boolean;
   facts: KaiMemoryFact[];
 }> {
@@ -538,9 +541,49 @@ export async function loadUserMemoryFacts(userId: string): Promise<{
     if (!data) return { enabled: true, facts: [] };
     return {
       enabled: data.enabled !== false,
-      facts: Array.isArray(data.facts) ? (data.facts as KaiMemoryFact[]).slice(0, 25) : [],
+      facts: Array.isArray(data.facts) ? (data.facts as KaiMemoryFact[]).slice(0, maxFacts) : [],
     };
   } catch {
     return { enabled: true, facts: [] };
   }
+}
+
+/**
+ * Selects only prompt-relevant + recent facts from up to 150 stored Dost memories
+ * so responses stay personal without bloating tokens.
+ */
+export function selectRelevantMemoryFacts(
+  facts: KaiMemoryFact[],
+  prompt: string,
+  limit = 12
+): string[] {
+  if (!facts || facts.length === 0) return [];
+  if (facts.length <= limit) return facts.map((f) => f.text);
+
+  const tokens = Array.from(
+    new Set(
+      prompt
+        .toLowerCase()
+        .replace(/[^a-z0-9\u0900-\u097f\s]/g, ' ')
+        .split(/\s+/)
+        .filter((w) => w.length >= 3)
+    )
+  );
+
+  // Always retain the top 4 newest/core facts, then rank remaining by prompt overlap + recency
+  const pinned = facts.slice(0, 4);
+  const rest = facts.slice(4).map((fact, idx) => {
+    const lower = fact.text.toLowerCase();
+    let hits = 0;
+    for (const t of tokens) {
+      if (lower.includes(t)) hits += 2;
+    }
+    const recencyBoost = Math.max(0, 1 - idx / Math.max(1, facts.length));
+    return { fact, score: hits + recencyBoost };
+  });
+
+  rest.sort((a, b) => b.score - a.score);
+  return [...pinned, ...rest.slice(0, Math.max(0, limit - pinned.length)).map((r) => r.fact)].map(
+    (f) => f.text
+  );
 }
