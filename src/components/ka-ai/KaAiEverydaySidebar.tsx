@@ -205,19 +205,14 @@ export function KaAiEverydaySidebar({
                 onOpenDost();
                 closeOnMobile();
               }}
-              className={`w-full px-3 py-2 rounded-xl border text-[13.5px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+              className={`w-full px-3 py-2 rounded-xl border text-[13.5px] font-medium flex items-center gap-2.5 transition-colors cursor-pointer ${
                 isLight
                   ? 'bg-rose-50/80 hover:bg-rose-100/80 border-rose-200/80 text-rose-950 shadow-2xs'
                   : 'bg-rose-500/[0.08] hover:bg-rose-500/[0.14] border-rose-500/20 text-rose-100'
               }`}
             >
-              <span className="inline-flex items-center gap-2.5">
-                <Heart className="w-4 h-4 text-rose-400 shrink-0" />
-                <span>Your Dost</span>
-              </span>
-              <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md ${isLight ? 'bg-rose-200/70 text-rose-800' : 'bg-rose-500/20 text-rose-300'}`}>
-                Deep Memory
-              </span>
+              <Heart className="w-4 h-4 text-rose-400 shrink-0" />
+              <span>Your Dost</span>
             </button>
           )}
 

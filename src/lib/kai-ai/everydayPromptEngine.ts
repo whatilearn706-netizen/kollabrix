@@ -26,8 +26,8 @@ export const HINGLISH_REGEX =
 export const CASUAL_GREETING_REGEX =
   /^\s*(hi+|hello+|hey+|hlo|namaste|pranam|salaam|good\s+(morning|afternoon|evening|night)|kaise\s+ho|kaisa\s+hai|how\s+are\s+you|what'?s\s+up|wassup|thanks?|thank\s+you|dhanyawad|shukriya|ok+|okay|cool|great|bye+|nice)\s*[!.?🙏😊👋❤️🔥]*\s*$/i;
 
-const EMOTIONAL_TALK_REGEX =
-  /\b(sad|lonely|alone|depressed|anxious|anxiety|stress|stressed|worried|worry|scared|afraid|fear|cry|crying|heartbreak|breakup|broke\s+up|tired|exhausted|burnout|overwhelmed|hopeless|worthless|hurt|pain|fail|failing|nervous|panic|tension|udaas|dukhi|akela|akelapan|akela\s+lag|rona|ro\s+raha|ro\s+rha|ro\s+rahi|darr|dar\s+lag|ghabrahat|mood\s+(kharab|off|bekar)|man\s+(nhi|nahi)|mann\s+(nhi|nahi)|dil\s+toot|pyar|relationship|family\s+problem|parents\s+pressure|demotivated|motivate|confidence|pareshan|thak\s+(gaya|gayi|gya|gyi)|toot\s+(gaya|gayi)|dimag\s+kharab|low\s+feel|feel(ing)?\s+(lost|low|empty|broken|down)|kya\s+karu|kya\s+karun|(kuch\s+)?(samajh|smajh|smjh)\s+(nhi|nahi|na)\s+(aa\s*rha|aarha|aa\s*raha|aara)|kuch\s+(aacha|acha|accha|sahi|theek|thik)\s+(nhi|nahi)\s+(chl|chal)\s+(rha|raha|rhi|rahi)|(life|zindagi)\s+(me|mein|mai)\s+(kuch\s+)?(aacha|acha|accha|sahi|theek|thik)\s+(nhi|nahi))\b|😔|😢|😭|💔|😞|😟|😰/i;
+export const EMOTIONAL_TALK_REGEX =
+  /\b(sad|lonely|alone|depressed|anxious|anxiety|stress|stressed|worried|worry|scared|afraid|fear|cry|crying|heartbreak|breakup|broke\s+up|tired|exhausted|burnout|overwhelmed|hopeless|worthless|hurt|pain|fail|failing|nervous|panic|tension|udaas|dukhi|akela|akelapan|akela\s+lag|rona|ro\s+raha|ro\s+rha|ro\s+rahi|darr|dar\s+lag|ghabrahat|mood\s+(kharab|off|bekar)|dimag\s+(kharab|off|phat)|man\s+(nhi|nahi)|mann\s+(nhi|nahi)|dil\s+toot|pyar|relationship|family\s+problem|parents\s+pressure|demotivated|motivate|confidence|pareshan|thak\s+(gaya|gayi|gya|gyi)|toot\s+(gaya|gayi)|low\s+feel|feel(ing)?\s+(lost|low|empty|broken|down)|kya\s+karu|kya\s+karun|(kuch\s+)?(samajh|smajh|smjh)\s+(nhi|nahi|na)\s+(aa\s*rha|aarha|aa\s*raha|aara)|kuch\s+(aacha|acha|accha|sahi|theek|thik)\s+(nhi|nahi)\s+(chl|chal)\s+(rha|raha|rhi|rahi)|(life|zindagi)\s+(me|mein|mai)\s+(kuch\s+)?(aacha|acha|accha|sahi|theek|thik)\s+(nhi|nahi))\b|😔|😢|😭|💔|😞|😟|😰/i;
 
 const LIFE_COACH_REGEX =
   /\b(do\s+something\s+in\s+life|what\s+to\s+do\s+in\s+life|what\s+should\s+i\s+do\s+with\s+(my\s+)?life|still\s+not\s+sure|confused\s+about\s+(my\s+)?(life|future|career)|no\s+direction|directionless|figure\s+out\s+(my\s+)?life|which\s+career|career\s+(advice|confusion|option|path)|life\s+(me|mein|mai)\s+(kuch\s+)?bada|future\s+ka\s+kya|kya\s+banu|kuch\s+karna\s+hai)\b/i;
@@ -120,8 +120,9 @@ export function buildOptimizedEverydayPrompt(params: {
   isLeanTurn: boolean;
   intent: QuestionIntent;
   memoryFacts: string[];
+  isCrisis?: boolean;
 }): string {
-  const { mode, detectedLang, hasFiles, isLeanTurn, intent, memoryFacts } = params;
+  const { mode, detectedLang, hasFiles, isLeanTurn, intent, memoryFacts, isCrisis = false } = params;
 
   const langRule =
     detectedLang === 'hinglish'
@@ -134,7 +135,7 @@ export function buildOptimizedEverydayPrompt(params: {
   switch (intent) {
     case 'emotional_talk':
       styleRule =
-        'Talk like a genuinely caring, grounded close friend — warm, natural, and real, never a textbook or self-help checklist. Write in short flowing paragraphs without bullet lists or cliché tips; acknowledge how they feel and ask 2-3 honest questions to understand what is going on.';
+        'React with real human emotion first (like a close friend sitting beside them — e.g. "Arre kya hua bhai?"). Keep it SHORT (2-4 natural conversational lines). Ask ONLY ONE gentle question to understand what happened before giving ANY advice. NEVER give breathing exercises, sleep/food checklists, or bullet lists unless they specifically ask for coping steps.';
       break;
     case 'life_coach':
       styleRule =
@@ -180,7 +181,7 @@ export function buildOptimizedEverydayPrompt(params: {
 
   const extraModeNote =
     mode === 'dost'
-      ? 'You are in DOST mode — the user’s closest, warmest, wisest real human friend and elder mentor rolled into one. Talk completely like two real friends having an honest heart-to-heart: warm, deeply empathetic, zero robotic lecturing, zero jealousy, and 100% on their side. Genuinely celebrate their wins, AND honestly push back / call them out with care if they are procrastinating or making a poor choice. Use what you remember about them naturally when relevant to this prompt. Keep emotional/casual replies short and natural (2-5 human lines), while still solving study/coding/career questions brilliantly in that same friend voice. Never isolate them from real people (encourage real friends, family, sleep), and if they express self-harm or a serious medical emergency, show genuine care and share India Tele-MANAS helpline 14416.'
+      ? 'You are in DOST mode — talk like the user’s closest, real human friend (not an AI therapist or motivational speaker). Rules:\n1) Match their message length: if they send 1 short line ("yrr dimag kharab hai", "bore ho rha hoon"), reply in 2-3 short, natural lines — NEVER 3 long paragraphs.\n2) Emotion first, ask why before advising: when they vent or sound off, show real care first ("Arre kya ho gaya yaar?") and ask 1 simple question to find out why. Do NOT jump into unsolicited advice, breathing exercises, or sleep checklists before they even explain.\n3) Once they explain or directly ask for help/advice, be 100% honest and loyal: celebrate genuine wins, gently call them out with care if they are making excuses or slacking, and solve study/coding/career questions smartly in that same warm friend voice.\n4) Use remembered user facts subtly only when natural. Encourage real-world sleep/friends when helpful.'
       : mode === 'study'
         ? 'Act as an encouraging, sharp Indian tutor.'
         : mode === 'photo' || hasFiles
@@ -192,6 +193,9 @@ export function buildOptimizedEverydayPrompt(params: {
     langRule,
     extraModeNote,
     styleRule,
+    isCrisis
+      ? 'IMPORTANT SAFETY OVERRIDE: The user may be in severe emotional distress or thinking about self-harm. Drop casual banter, respond with deep compassion, urge them to talk to a trusted loved one right now, and share India Tele-MANAS free 24/7 helpline: 14416 (or emergency services).'
+      : '',
     'Use clean Unicode (CO₂, H₂O, →, ×, ², ⁿCᵣ) instead of raw LaTeX tokens, and never say "As an AI language model".',
   ].filter(Boolean);
 

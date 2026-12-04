@@ -379,6 +379,9 @@ export async function POST(request: NextRequest) {
     if (extractedDocsText.length > 0) enrichedPromptParts.push(`\n[Uploaded File Content]\n${extractedDocsText.join('\n\n')}`);
     if (urlContextBlocks.length > 0) enrichedPromptParts.push(`\n[Fetched Web Page Content]\n${urlContextBlocks.join('\n\n')}`);
 
+    const isCrisisTurn = /\b(suicide|kill\s*myself|end\s*(my\s*)?life|self[\-\s]?harm|want\s*to\s*die|mar\s*(jana|jaun|jaunga|jaungi)|khudkushi|jeena\s*(nhi|nahi)\s*chahta)\b/i.test(
+      shapedPrompt
+    );
     const systemPrompt = buildOptimizedEverydayPrompt({
       mode,
       lang,
@@ -387,6 +390,7 @@ export async function POST(request: NextRequest) {
       isLeanTurn: isLean || isThrottled,
       intent,
       memoryFacts: memoryTexts,
+      isCrisis: isCrisisTurn,
     });
 
     const temperature =
