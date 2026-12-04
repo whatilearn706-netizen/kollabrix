@@ -973,10 +973,10 @@ export default function IcpcCollegiateArenaPage() {
       {/* Subtle Misty Emerald-Sage Top Atmospheric Glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 inset-x-0 h-[500px] z-0"
+        className="pointer-events-none absolute -top-28 inset-x-0 h-[540px] z-0"
         style={{
           background:
-            'radial-gradient(ellipse 88% 360px at 42% 0%, rgba(52, 118, 92, 0.34) 0%, rgba(24, 64, 50, 0.20) 42%, rgba(5, 6, 8, 0) 78%), radial-gradient(ellipse 55% 260px at 80% 10%, rgba(74, 145, 115, 0.14) 0%, rgba(5, 6, 8, 0) 72%)',
+            'radial-gradient(ellipse 92% 400px at 45% 0%, rgba(68, 134, 106, 0.46) 0%, rgba(36, 78, 62, 0.30) 44%, rgba(5, 6, 8, 0) 78%), radial-gradient(ellipse 60% 280px at 78% 20px, rgba(84, 152, 122, 0.20) 0%, rgba(5, 6, 8, 0) 72%)',
         }}
       />
 
@@ -1004,7 +1004,7 @@ export default function IcpcCollegiateArenaPage() {
                 <div className="flex items-center gap-3 pt-1 flex-wrap">
                   <a
                     href="#practice-contests"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs sm:text-sm transition-colors shadow-[0_1px_16px_rgba(255,255,255,0.12)]"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FAFAFA] hover:bg-[#E4E4E7] text-[#09090B] font-semibold text-xs sm:text-sm transition-colors shadow-[0_1px_18px_rgba(255,255,255,0.14)]"
                   >
                     <span>Start Mock OA</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -1069,7 +1069,7 @@ export default function IcpcCollegiateArenaPage() {
                   </div>
                   <Link
                     href="/login?next=%2Ficpc"
-                    className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold transition-colors shrink-0"
+                    className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-[#FAFAFA] hover:bg-[#E4E4E7] text-[#09090B] text-xs font-semibold transition-colors shrink-0"
                   >
                     Sign In
                   </Link>
@@ -1431,7 +1431,7 @@ export default function IcpcCollegiateArenaPage() {
                                     : isContestFullySolved
                                     ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30'
                                     : idx === 0
-                                    ? 'bg-white hover:bg-zinc-200 text-zinc-950'
+                                    ? 'bg-[#FAFAFA] hover:bg-[#E4E4E7] text-[#09090B]'
                                     : 'bg-white/[0.08] hover:bg-white/[0.15] text-white border border-white/[0.12]'
                                 }`}
                               >
@@ -1530,7 +1530,7 @@ export default function IcpcCollegiateArenaPage() {
                                         <span>Locked</span>
                                       </span>
                                     ) : (
-                                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.06] group-hover/prob:bg-white group-hover/prob:text-zinc-950 border border-white/[0.1] text-zinc-200 text-[10px] font-semibold transition-colors">
+                                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.06] group-hover/prob:bg-[#FAFAFA] group-hover/prob:text-[#09090B] border border-white/[0.1] text-zinc-200 text-[10px] font-semibold transition-colors">
                                         <span>Solve</span>
                                         <ChevronRight className="w-3 h-3" />
                                       </span>
