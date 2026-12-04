@@ -572,8 +572,8 @@ export default function HackathonsPage() {
         {heroHackathon && <HackathonStageHero hackathon={heroHackathon} />}
 
         {/* Single Inline Stage Bar: Event Tabs + Search + Mode Filter */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 pt-1">
-          <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-1 lg:pb-0">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pt-1">
+          <div className="flex items-center gap-1.5 flex-wrap pb-1 xl:pb-0">
             <button
               type="button"
               onClick={() => {
@@ -581,13 +581,13 @@ export default function HackathonsPage() {
                 setActiveTab('all');
                 setTimelineFilter('live');
               }}
-              className={`px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border ${
+              className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border ${
                 activeTab === 'all' && timelineFilter === 'live'
                   ? 'bg-[#FAFAFA] text-[#09090B] border-transparent font-semibold'
                   : 'bg-[#0B0D12] text-zinc-400 hover:text-white border-white/[0.08]'
               }`}
             >
-              Live &amp; Upcoming ({competitionHackathons.filter((h) => !isPastEvent(h)).length})
+              Live &amp; Open ({competitionHackathons.filter((h) => !isPastEvent(h)).length})
             </button>
 
             <button
@@ -597,14 +597,14 @@ export default function HackathonsPage() {
                 setActiveTab('private');
                 setTimelineFilter('live');
               }}
-              className={`px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border flex items-center gap-1.5 ${
                 activeTab === 'private'
                   ? 'bg-[#FAFAFA] text-[#09090B] border-transparent font-semibold'
                   : 'bg-[#0B0D12] text-zinc-400 hover:text-white border-white/[0.08]'
               }`}
             >
               <Lock className="w-3 h-3" />
-              <span>Campus Private ({privateHackathons.length})</span>
+              <span>Private ({privateHackathons.length})</span>
             </button>
 
             <button
@@ -613,7 +613,7 @@ export default function HackathonsPage() {
                 setHasUserSelectedTab(true);
                 setActiveTab('my-events');
               }}
-              className={`px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border flex items-center gap-1.5 ${
                 activeTab === 'my-events'
                   ? 'bg-[#FAFAFA] text-[#09090B] border-transparent font-semibold'
                   : 'bg-[#0B0D12] text-zinc-400 hover:text-white border-white/[0.08]'
@@ -629,7 +629,7 @@ export default function HackathonsPage() {
                 setHasUserSelectedTab(true);
                 setActiveTab('saved');
               }}
-              className={`px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border flex items-center gap-1.5 ${
                 activeTab === 'saved'
                   ? 'bg-[#FAFAFA] text-[#09090B] border-transparent font-semibold'
                   : 'bg-[#0B0D12] text-zinc-400 hover:text-white border-white/[0.08]'
@@ -645,9 +645,10 @@ export default function HackathonsPage() {
                 onClick={() => {
                   setHasUserSelectedTab(true);
                   setActiveTab('corporate');
-                  setTimelineFilter('live');
+                  const hasLiveSponsored = corporateHackathons.some((h) => !isPastEvent(h));
+                  setTimelineFilter(hasLiveSponsored ? 'live' : 'past');
                 }}
-                className={`px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border flex items-center gap-1.5 ${
                   activeTab === 'corporate'
                     ? 'bg-[#FAFAFA] text-[#09090B] border-transparent font-semibold'
                     : 'bg-[#0B0D12] text-zinc-300 hover:text-white border-white/[0.12]'
@@ -664,7 +665,7 @@ export default function HackathonsPage() {
                 setHasUserSelectedTab(true);
                 setTimelineFilter((prev) => (prev === 'past' ? 'live' : 'past'));
               }}
-              className={`px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border ${
+              className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border ${
                 timelineFilter === 'past'
                   ? 'bg-[#FAFAFA] text-[#09090B] border-transparent font-semibold'
                   : 'bg-[#0B0D12] text-zinc-400 hover:text-white border-white/[0.08]'
