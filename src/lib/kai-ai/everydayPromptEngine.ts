@@ -125,7 +125,7 @@ export function buildOptimizedEverydayPrompt(params: {
 
   const langRule =
     detectedLang === 'hinglish'
-      ? 'Reply 100% in natural everyday Roman Hinglish (ONLY English/Latin letters, ZERO Devanagari Hindi script). Match their casual tone ("bhai"/"tu"/"yaar" when casual).'
+      ? 'Reply 100% in natural everyday Roman Hinglish (ONLY English/Latin letters, ZERO Devanagari Hindi script). Match their casual tone ("bhai"/"tu"/"yaar" when casual). Never use awkward gender slashes like "deta/vati" or "sakta/ti" — use clean, natural phrasing.'
       : detectedLang === 'hi'
         ? 'Reply in clear, warm, natural everyday Hindi (Devanagari script).'
         : 'Reply in clear, natural, engaging English.';
@@ -142,7 +142,7 @@ export function buildOptimizedEverydayPrompt(params: {
       break;
     case 'casual_chat':
       styleRule =
-        'Talk naturally, warmly, and effortlessly like a thoughtful friend in conversation — clear prose without forced headings or bullet lists unless asked.';
+        'Talk naturally, warmly, and concisely (2-4 clear lines) like a thoughtful friend — no forced headings, no 7-bullet lectures, and never suggest risky financial shortcuts (instant loan apps, pawn shops) unless explicitly asked.';
       break;
     case 'write':
       styleRule = 'Write the requested message, letter, or draft cleanly and ready to copy without extra chatter.';
@@ -165,8 +165,8 @@ export function buildOptimizedEverydayPrompt(params: {
       break;
     case 'concept':
       styleRule = isLeanTurn
-        ? 'Explain clearly: 1 crisp **bold** core meaning, 2-3 simple numbered points, and 1 relatable everyday example.'
-        : 'Explain intuitively in 1-2 clear lines, break down the key points cleanly (`1.`, `2.`, `3.`), share a relatable real-life analogy, and close with a short **Quick takeaway**.';
+        ? 'Explain clearly: 1 crisp **bold** core meaning, 2-3 numbered points with **bold lead-ins** (`1. **Point:** ...`), and 1 relatable everyday example.'
+        : 'Explain intuitively in 1-2 clear lines, break down key points with **bold lead-ins** (`1. **Key Point:** ...`), share a relatable real-life analogy, and close with a short **Easy trick / Takeaway**.';
       break;
     case 'photo_doc':
       styleRule =
@@ -174,7 +174,7 @@ export function buildOptimizedEverydayPrompt(params: {
       break;
     default:
       styleRule =
-        'Answer directly and naturally in **bold** up front when factual, followed by helpful concise context.';
+        'Answer directly and calmly in **bold** up front when factual, using **bold lead-ins** if listing points. If the user message is casual or ambiguous, reply briefly and ask 1 helpful clarifying question instead of writing a long lecture.';
       break;
   }
 

@@ -307,8 +307,8 @@ export function KaAiEverydayMarkdown({
   const parts = content.split(/(```[\w+-]*\n[\s\S]*?```)/g);
   return (
     <div
-      className={`text-[16px] leading-[1.62] tracking-[-0.01em] space-y-3 ${
-        isLight ? 'text-[#18181B]' : 'text-[#F5F5F5]'
+      className={`text-[15.5px] sm:text-[16px] leading-[1.7] tracking-[-0.008em] space-y-3.5 ${
+        isLight ? 'text-[#18181B]' : 'text-[#F4F4F5]'
       }`}
     >
       {parts.map((part, idx) => {

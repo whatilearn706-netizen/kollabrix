@@ -1251,18 +1251,18 @@ export default function KaiAiPage() {
   const activeModeMeta = MODE_OPTIONS.find((m) => m.id === mode) || MODE_OPTIONS[0];
 
   const renderComposer = () => (
-    <div className="w-full max-w-[680px] mx-auto space-y-2">
+    <div className="w-full max-w-[740px] mx-auto space-y-2">
       {errorMsg && <p className="text-xs text-rose-500 font-medium text-center">{errorMsg}</p>}
       <div
         style={
           isLight
             ? { backgroundColor: '#FFFFFF', borderColor: '#E4E4E7', color: '#09090B' }
-            : { backgroundColor: '#19191C', borderColor: 'rgba(255,255,255,0.09)', color: '#FAFAFA' }
+            : { backgroundColor: '#212126', borderColor: 'rgba(255,255,255,0.11)', color: '#FAFAFA' }
         }
-        className={`rounded-[22px] border transition-colors ${
+        className={`rounded-[26px] border transition-colors ${
           isLight
             ? 'bg-white border-zinc-200 focus-within:border-zinc-400 shadow-[0_2px_14px_rgba(0,0,0,0.04)]'
-            : 'bg-[#19191C] border-white/[0.09] focus-within:border-white/[0.22]'
+            : 'bg-[#212126] border-white/[0.11] focus-within:border-white/[0.24]'
         }`}
       >
         {(attachments.length > 0 || imageMode) && (
@@ -1512,6 +1512,9 @@ export default function KaiAiPage() {
           </div>
         </div>
       </div>
+      <p className={`text-[11px] text-center ${isLight ? 'text-zinc-400' : 'text-zinc-500'}`}>
+        Tellver can make mistakes. Check important info.
+      </p>
     </div>
   );
 
@@ -1915,7 +1918,7 @@ export default function KaiAiPage() {
         ) : (
           <>
             <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 sm:px-6 py-4">
-              <div className="max-w-[680px] mx-auto space-y-6 pb-8">
+              <div className="max-w-[740px] mx-auto space-y-6 pb-8">
                 {messages.map((msg, idx) => (
                   <div key={idx} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
                     {msg.role === 'user' ? (
