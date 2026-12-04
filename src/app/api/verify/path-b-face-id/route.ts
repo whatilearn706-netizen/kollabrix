@@ -199,8 +199,8 @@ export async function POST(request: NextRequest) {
         status: 'approved',
         submittedAt: now,
         reviewedAt: now,
-        reviewedBy: 'Apple Face ID AI Engine',
-        reviewNotes: `Biometrically verified via live Apple Face ID match (${matchScore}% confidence) with physical student ID scan.`,
+        reviewedBy: 'Kollabrix Biometric Engine',
+        reviewNotes: `Biometrically verified via live Biometric Face & ID match (${matchScore}% confidence) with physical student ID scan.`,
         idCardImage: idCardImage ? 'captured_optical_card' : null,
       });
 

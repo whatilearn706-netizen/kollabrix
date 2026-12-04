@@ -64,6 +64,7 @@ export default function TermsOfServicePage() {
             </p>
             <ul className="list-disc pl-6 space-y-1.5 text-slate-600 dark:text-slate-400">
               <li>You must provide accurate, current, and verifiable information during email authentication and profile onboarding.</li>
+              <li><strong>Biometric &amp; AI Processing Consent:</strong> By initiating physical Student ID &amp; Biometric Face Verification or using Tellver AI, you explicitly consent to the processing of your submitted card image, live facial frame, and AI prompts/uploads by Kollabrix and its third-party AI inference providers solely to verify your student identity and deliver AI responses. You may skip verification when browsing or request deletion of your biometric/ID records at any time under our <Link href="/privacy" className="text-violet-600 dark:text-violet-400 underline">Privacy Policy</Link>.</li>
               <li>You are solely responsible for all activities that occur under your user session and workspace credentials.</li>
               <li>Sharing faculty passcodes or unauthorized administrative credentials is strictly prohibited and results in immediate access revocation.</li>
             </ul>

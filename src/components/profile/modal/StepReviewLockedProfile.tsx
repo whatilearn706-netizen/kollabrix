@@ -72,7 +72,7 @@ export function StepReviewLockedProfile({
               </span>
             </div>
             <p className="text-[11px] text-slate-300 leading-relaxed">
-              Your college affiliation, roll number, and academic year have been biometrically verified with Apple Face ID and your physical student ID card. All collegiate fields are cryptographically locked.
+              Your college affiliation, roll number, and academic year have been biometrically verified with Biometric Face &amp; ID Scan and your physical student ID card. All collegiate fields are cryptographically locked.
             </p>
           </div>
         </div>

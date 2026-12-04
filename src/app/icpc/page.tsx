@@ -784,7 +784,7 @@ export default function IcpcCollegiateArenaPage() {
 
         setConsoleOutput({
           status: 'success',
-          message: `🎉 ACCEPTED (AC)\n\nVerdict: All ${totalCount}/${totalCount} Testcases Passed!\nLanguage: ${selectedLanguage.toUpperCase()} (Private Multicore Compiler)\nPeak Runtime: ${maxTime}\nPeak Memory: ${maxMemory}\n\n⚡ Points Credited: +${pointsToAdd} ICPC Points (Total: ${newTotalPoints} pts)\n🔥 Daily Streak: ${newStreak} Day${newStreak > 1 ? 's' : ''} Active!\n${isAlreadySolved ? 'ℹ️ Problem previously solved — streak maintained.' : '🌟 First-time solve bonus credited to your collegiate rank!'}`,
+          message: `🎉 ACCEPTED (AC)\n\nVerdict: All ${totalCount}/${totalCount} Testcases Passed!\nLanguage: ${selectedLanguage.toUpperCase()} (Private Multicore Compiler)\nPeak Runtime: ${maxTime}\nPeak Memory: ${maxMemory}\n\n⚡ Points Credited: +${pointsToAdd} Arena Points (Total: ${newTotalPoints} pts)\n🔥 Daily Streak: ${newStreak} Day${newStreak > 1 ? 's' : ''} Active!\n${isAlreadySolved ? 'ℹ️ Problem previously solved — streak maintained.' : '🌟 First-time solve bonus credited to your collegiate rank!'}`,
         });
 
         const newSub: ContestSubmission = {
@@ -1310,7 +1310,7 @@ export default function IcpcCollegiateArenaPage() {
                                 </span>
                               ) : (
                                 <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 uppercase tracking-wider flex items-center gap-1">
-                                  <span>⚡ ICPC &amp; Speedrun</span>
+                                  <span>⚡ Arena &amp; Speedrun</span>
                                 </span>
                               )}
 

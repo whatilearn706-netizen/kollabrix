@@ -56,6 +56,19 @@ export default function PrivacyPolicyPage() {
               <li><strong>Student &amp; Faculty Profiles:</strong> Display name, username, bio, technical skill tags, GitHub handle, and academic interest categories you voluntarily configure.</li>
               <li><strong>Workspace &amp; Collaboration Artifacts:</strong> Kanban task statuses, milestone targets, squad discussion threads, and hackathon project deliverables.</li>
               <li><strong>Audit &amp; Moderation Telemetry:</strong> High-privilege administrative actions, session security events, and rate-limiting metrics to protect the platform against abusive traffic.</li>
+              <li><strong>Biometric &amp; Student ID Verification (With Explicit Consent):</strong> When you choose to verify your student identity, we process a live camera selfie and a photograph of your physical student ID card solely to confirm liveness, match your face to your card portrait, and extract your college affiliation and roll number for our 1-Card-1-Account anti-fraud check.</li>
+            </ul>
+          </section>
+
+          {/* Section 1B: Third-Party AI & Biometric Retention */}
+          <section className="space-y-3">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <span className="w-6 h-6 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs font-mono font-bold">1B</span>
+              <span>Third-Party AI Inference &amp; Biometric Data Retention</span>
+            </h2>
+            <ul className="list-disc pl-6 space-y-1.5 text-slate-600 dark:text-slate-400">
+              <li><strong>Third-Party AI Inference Providers:</strong> Prompts, uploaded documents/images, and ID card scan frames may be transmitted securely to third-party AI inference providers solely to generate responses or extract verification fields. We do not sell this data or allow third-party advertising brokers to access it.</li>
+              <li><strong>Biometric Retention &amp; Deletion:</strong> Live facial comparison runs on our isolated server-side biometric engine. Verification metadata and roll-number uniqueness hashes are retained only while your account remains active (or until you request erasure). You may request permanent deletion of your ID card, biometric verification records, and account at any time by emailing <a href="mailto:whatilearn706@gmail.com" className="text-emerald-600 dark:text-emerald-400 underline">whatilearn706@gmail.com</a>.</li>
             </ul>
           </section>
 

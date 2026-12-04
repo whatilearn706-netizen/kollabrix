@@ -1555,7 +1555,7 @@ export function StepPathBBiometricScan({
                   : 'bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-slate-950 shadow-emerald-500/25 hover:scale-[1.02] cursor-pointer'
               }`}
             >
-              <span>{duplicateCardError ? 'Duplicate Card Blocked' : 'Step 2: Continuous Apple Face ID Match'}</span>
+              <span>{duplicateCardError ? 'Duplicate Card Blocked' : 'Step 2: Continuous Biometric Face Match'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -1779,7 +1779,7 @@ export function StepPathBBiometricScan({
               Collegiate Identity Verified &amp; Locked!
             </h3>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Your physical card data and Apple Face ID match have been verified in the backend. All academic fields are permanently locked.
+              Your physical card data and biometric face match have been verified in the backend. All academic fields are permanently locked.
             </p>
           </div>
 

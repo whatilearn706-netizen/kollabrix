@@ -28,7 +28,7 @@ public class Main {
 export const CURATED_ICPC_CONTESTS: IcpcContest[] = [
   {
     id: 'icpc-regional-collegiate-2026',
-    title: 'ICPC Regional Collegiate Invitational 2026',
+    title: 'Collegiate Coding Arena Invitational 2026',
     subtitle: 'Official Collegiate Algorithmic Championship • Amritapuri & Kanpur Regional Practice',
     organizer: 'Prof. Arvind Krishnamurthy',
     organizerRole: 'ACM Regional Contest Chair & Senior CSE Faculty',
@@ -46,7 +46,7 @@ export const CURATED_ICPC_CONTESTS: IcpcContest[] = [
     rules: [
       'Solutions may be submitted in C++ (GCC 9.2+), Java (OpenJDK 17), or Python 3 (3.11+).',
       'Execution limits: 2.0s CPU time and 256MB RAM per test case.',
-      'ICPC Scoring: Each accepted problem awards full points. Incorrect submissions incur a 20-minute penalty on acceptance.',
+      'Arena Scoring: Each accepted problem awards full points. Incorrect submissions incur a 20-minute penalty on acceptance.',
       'Submissions are compiled and verified on standard Linux x86-64 runners.',
     ],
     problems: [

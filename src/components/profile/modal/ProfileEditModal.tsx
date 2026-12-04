@@ -46,7 +46,7 @@ const STUDENT_STEP_TITLES = [
   { id: 1, tag: 'Identity', title: 'Profile Photo & Identity', subtitle: 'Choose how other collegiate builders will identify you' },
   { id: 2, tag: 'Skills', title: 'Technical Stack & Interests', subtitle: 'Select or write your primary skills and preferred project roles' },
   { id: 3, tag: 'Online', title: 'Developer Links & Presence', subtitle: 'Connect GitHub, LinkedIn, and personal portfolio showcases' },
-  { id: 4, tag: 'Verification', title: 'Apple Face ID & Student Card Scan', subtitle: 'Biometric verification matching your live face with your physical college ID card' },
+  { id: 4, tag: 'Verification', title: 'Biometric Face & ID Scan', subtitle: 'Biometric verification matching your live face with your physical college ID card' },
   { id: 5, tag: 'Review & Lock', title: 'Profile Summary & Verified Lock', subtitle: 'Review your locked collegiate credentials and launch your profile' },
 ];
 
@@ -1028,7 +1028,7 @@ export function ProfileEditModal({ forceOpen = false, mode = 'onboarding' }: Pro
                       onClick={handleNext}
                       title={
                         userRoleType === 'student' && currentStep === 4 && !isCollegeVerified
-                          ? 'Complete ID Card & Apple Face ID Match above to continue, or click Skip for now.'
+                          ? 'Complete Biometric Face & ID Scan above to continue, or click Skip for now.'
                           : undefined
                       }
                       className={`h-10 px-5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-all ${

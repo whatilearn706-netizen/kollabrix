@@ -500,7 +500,7 @@ int mergeIntervalsCount(vector<pair<int, int>>& intervals) {
                   }`}
                 >
                   <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
-                    <span>⚡ ICPC & Collegiate</span>
+                    <span>⚡ Collegiate Coding Arena</span>
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">Official algorithmic speedrun championship.</p>
                 </div>
@@ -635,7 +635,7 @@ int mergeIntervalsCount(vector<pair<int, int>>& intervals) {
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-slate-900 dark:text-white">Live ICPC Contest</span>
+                  <span className="text-xs font-bold text-slate-900 dark:text-white">Live Collegiate Coding Arena</span>
                   <span className="text-[10px] font-mono px-2 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                     Live / Upcoming
                   </span>
@@ -1295,7 +1295,7 @@ int mergeIntervalsCount(vector<pair<int, int>>& intervals) {
             leftIcon={<Sparkles className="w-4 h-4 text-cyan-300" />}
             className="bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white font-bold"
           >
-            {contestType === 'practice' ? 'Publish Practice Round' : 'Publish Live ICPC Contest'}
+            {contestType === 'practice' ? 'Publish Practice Round' : 'Publish Live Coding Arena'}
           </Button>
         </div>
       </form>

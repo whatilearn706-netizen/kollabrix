@@ -396,7 +396,7 @@ export default function PublicProfilePage() {
               </h3>
               <p className="text-xs text-slate-300 leading-relaxed max-w-md mx-auto">
                 {isOwner
-                  ? 'Your public portfolio and verified contributions remain blurred to other collegiate peers until you complete your student ID and Apple Face ID verification.'
+                  ? 'Your public portfolio and verified contributions remain blurred to other collegiate peers until you complete your student ID and Biometric Face & ID verification.'
                   : `@${profile.username} has not yet verified their collegiate affiliation with a physical student ID card & Face ID. Unverified profiles remain protected until verified.`}
               </p>
             </div>
@@ -409,7 +409,7 @@ export default function PublicProfilePage() {
                   className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 hover:scale-[1.02] transition-all cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Verify Student ID with Apple Face ID (30s)</span>
+                  <span>Verify Student ID with Biometric Face Scan (30s)</span>
                 </button>
               ) : (
                 <Link

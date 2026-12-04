@@ -1628,7 +1628,7 @@ export function IcpcProctorGuard({
                 <ShieldCheck className="w-7 h-7 text-cyan-300" />
               </div>
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-[11px] font-mono font-bold tracking-wider uppercase">
-                <span>ICPC Dual-Lens Security Checkpoint</span>
+                <span>Collegiate Coding Arena Dual-Lens Security Checkpoint</span>
               </div>
               <h2 className="text-2xl font-black text-white tracking-tight">Camera &amp; Screen Share Required</h2>
               <p className="text-xs text-slate-300 max-w-md mx-auto leading-relaxed">
@@ -1809,7 +1809,7 @@ export function IcpcProctorGuard({
                 <ShieldCheck className="w-4 h-4" />
                 <span>
                   {hasCameraPermission && hasScreenPermission
-                    ? 'Enter ICPC Contest Arena & Engage Lockdown'
+                    ? 'Enter Collegiate Coding Arena & Engage Lockdown'
                     : 'Enable Camera & Screen Share to Enter'}
                 </span>
                 <ArrowRight className="w-4 h-4" />
@@ -1906,7 +1906,7 @@ export function IcpcProctorGuard({
               )}
 
               <p className="text-[10px] text-slate-400 pt-1 leading-tight">
-                All telemetry records, monitor captures, and webcam logs have been submitted to the ICPC Administrative Control Center for faculty review.
+                All telemetry records, monitor captures, and webcam logs have been submitted to the Collegiate Coding Arena Control Center for faculty review.
               </p>
             </div>
 
@@ -1944,7 +1944,7 @@ export function IcpcProctorGuard({
 
             <div className="space-y-1.5">
               <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-rose-400 px-2.5 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/30">
-                ICPC PROCTOR WARNING // INCIDENT #{warningCount} OF {MAX_WARNINGS}
+                ARENA PROCTOR WARNING // INCIDENT #{warningCount} OF {MAX_WARNINGS}
               </span>
               <h3 className="text-xl font-black text-white">{activeWarning.message}</h3>
               <p className="text-xs text-slate-300 leading-relaxed">{activeWarning.details}</p>
