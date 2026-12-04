@@ -3,33 +3,28 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { Project, ProjectFilterOptions, ExploreConfig } from '@/types/database';
-import { ProjectCard } from '@/components/projects/ProjectCard';
-import { ProjectFilters } from '@/components/projects/ProjectFilters';
-import { Skeleton, ProjectCardSkeleton } from '@/components/ui/Skeleton';
+import { ProjectCardSkeleton } from '@/components/ui/Skeleton';
 import { Button } from '@/components/ui/Button';
 import { DEMO_PROJECTS } from '@/data/mockProjects';
 import { supabase } from '@/lib/supabase/client';
 import { isSupabaseConfigured } from '@/lib/supabase/isConfigured';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { useSiteTheme } from '@/components/theme/SiteThemeProvider';
 import {
-  Compass,
   PlusCircle,
   FolderSearch,
   ChevronLeft,
   ChevronRight,
-  RefreshCw,
-  Sparkles,
-  GraduationCap,
-  BookOpen,
-  Trophy,
-  Flame,
-  Zap,
   Users,
-  Lock,
   ChevronsLeft,
   ChevronsRight,
+  ArrowRight,
+  ArrowUpDown,
 } from 'lucide-react';
+import { ExploreCommandDock } from '@/components/explore/ExploreCommandDock';
+import {
+  ExploreBuilderCard,
+  FeaturedSpotlightCard,
+} from '@/components/explore/ExploreShowcaseCard';
 
 import { getPageCache, setPageCache } from '@/lib/cache/pageDataCache';
 import { isFacultyUser } from '@/lib/auth/faculty';
@@ -38,7 +33,6 @@ const DEFAULT_PAGE_SIZE = 12;
 
 export default function ExploreProjectsPage() {
   const { user, profile, openAuthModal } = useAuth();
-  const { theme } = useSiteTheme();
   const isFaculty = isFacultyUser(user, profile);
 
   // Dynamic Explore configuration (hydrated post-mount to prevent SSR mismatch on mobile reloads)
@@ -504,8 +498,8 @@ export default function ExploreProjectsPage() {
       .map((c) => c.name);
   }, [exploreConfig]);
 
-  // Group projects into sequential lifecycle stacks: Recruiting -> In Progress -> Completed
-  const { recruitingProjects, inProgressProjects, completedProjects } = useMemo(() => {
+  // Select spotlight build & trending open seats dynamically from live projects
+  const { spotlightProject, trendingRadarProjects, openRoleCount, orderedGridProjects } = useMemo(() => {
     const normalizeStatus = (status?: string): 'Recruiting' | 'In Progress' | 'Completed' => {
       const s = (status || '').toLowerCase().trim();
       if (s === 'completed' || s === 'finished' || s === 'archived') return 'Completed';
@@ -514,359 +508,353 @@ export default function ExploreProjectsPage() {
     };
 
     const recruiting: Project[] = [];
-    const inProgress: Project[] = [];
-    const completed: Project[] = [];
+    const rest: Project[] = [];
+    let openRoles = 0;
 
     projects.forEach((p) => {
       const st = normalizeStatus(p.status);
       if (st === 'Recruiting') {
         recruiting.push(p);
-      } else if (st === 'In Progress') {
-        inProgress.push(p);
+        openRoles += Math.max(1, (p.desired_team_size || 4) - (p.current_team_size || 1));
       } else {
-        completed.push(p);
+        rest.push(p);
       }
     });
 
+    const featuredRecruiting = recruiting.find((p) => p.is_featured);
+    const featuredAny = projects.find((p) => p.is_featured);
+    const spotlight = featuredRecruiting || featuredAny || recruiting[0] || projects[0] || null;
+
+    const radarPool = recruiting.filter((p) => p.id !== spotlight?.id);
+    const radar = (radarPool.length >= 3 ? radarPool : recruiting).slice(0, 3);
+
+    // Order recruiting builds first in default view, preserving exact filtered sort otherwise
+    const gridList = isDefaultView ? [...recruiting, ...rest] : projects;
+
     return {
-      recruitingProjects: recruiting,
-      inProgressProjects: inProgress,
-      completedProjects: completed,
+      spotlightProject: spotlight,
+      trendingRadarProjects: radar,
+      openRoleCount: openRoles,
+      orderedGridProjects: gridList,
     };
-  }, [projects]);
-
-  const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
-  const [rowScrollState, setRowScrollState] = useState<
-    Record<string, { canLeft: boolean; canRight: boolean }>
-  >({});
-
-  const updateRowScrollState = useCallback((key: string) => {
-    const el = rowRefs.current[key];
-    if (!el) return;
-    const canLeft = el.scrollLeft > 12;
-    const canRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 12;
-    setRowScrollState((prev) => {
-      const cur = prev[key];
-      if (cur && cur.canLeft === canLeft && cur.canRight === canRight) return prev;
-      return { ...prev, [key]: { canLeft, canRight } };
-    });
-  }, []);
-
-  const scrollRowBy = useCallback((key: string, dir: 'left' | 'right') => {
-    const el = rowRefs.current[key];
-    if (!el) return;
-    const step = Math.max(el.clientWidth * 0.7, 320);
-    el.scrollBy({ left: dir === 'right' ? step : -step, behavior: 'smooth' });
-  }, []);
-
-  const lifecycleSections = useMemo(() => {
-    return [
-      {
-        key: 'Recruiting' as const,
-        label: 'Recruiting',
-        items: recruitingProjects,
-        icon: <Flame className="w-4 h-4 text-emerald-400" />,
-      },
-      {
-        key: 'In Progress' as const,
-        label: 'In Progress',
-        items: inProgressProjects,
-        icon: <Zap className="w-4 h-4 text-zinc-200" />,
-      },
-      {
-        key: 'Completed' as const,
-        label: 'Completed',
-        items: completedProjects,
-        icon: <Trophy className="w-4 h-4 text-zinc-300" />,
-      },
-    ].filter((sec) => sec.items.length > 0);
-  }, [recruitingProjects, inProgressProjects, completedProjects]);
-
-  useEffect(() => {
-    const t = setTimeout(() => {
-      lifecycleSections.forEach((sec) => updateRowScrollState(sec.key));
-    }, 60);
-    return () => clearTimeout(t);
-  }, [lifecycleSections, updateRowScrollState]);
-
-  const isStatusFiltered = Boolean(filters.status && filters.status !== 'All');
+  }, [projects, isDefaultView]);
 
   const startRecord = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
   const endRecord = Math.min(currentPage * pageSize, totalCount);
 
   return (
-    <div className="w-full max-w-[1840px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-16 py-10 space-y-8">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pt-2">
-        <div>
-          <div className="flex items-center gap-1.5 text-xs font-mono font-semibold tracking-wider text-slate-400 uppercase mb-1">
-            <span>✦</span>
-            <span>CAMPUS BUILDER NETWORK</span>
-          </div>
-          <h1 className="text-3xl sm:text-4xl lg:text-[40px] font-bold tracking-tight text-white">
-            Explore Active Projects
-          </h1>
-          <p className="mt-2 text-xs sm:text-sm text-slate-400 max-w-3xl leading-relaxed">
-            Discover student-led initiatives seeking collaborators, filtered by skill, tech stack, and category.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3 shrink-0 sm:pt-1">
-          {!isFaculty && (
-            user ? (
-              <Link href="/projects/new">
-                <button
-                  type="button"
-                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-white/60 bg-gradient-to-b from-white to-zinc-200 hover:from-white hover:to-white text-zinc-950 text-sm font-bold transition-all shadow-sm cursor-pointer"
-                >
-                  <span className="text-base leading-none font-bold">+</span>
-                  <span>Submit a project</span>
-                </button>
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={handleCreateProjectClick}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-white/60 bg-gradient-to-b from-white to-zinc-200 hover:from-white hover:to-white text-zinc-950 text-sm font-bold transition-all shadow-sm cursor-pointer"
-              >
-                <span className="text-base leading-none font-bold">+</span>
-                <span>Submit a project</span>
-              </button>
-            )
-          )}
-        </div>
-      </div>
-
-      {/* Dynamic Filter Controls */}
-      <ProjectFilters
-        filters={filters}
-        onChange={(newFilters) => setFilters(newFilters)}
-        onClear={handleClearFilters}
-        availableSkills={exploreConfig?.popular_skills}
-        availableCategories={dynamicCategories}
-        totalResults={totalCount}
+    <div className="min-h-screen bg-[#050608] text-zinc-100 relative overflow-x-clip selection:bg-white/20 selection:text-white">
+      {/* Cool Silver-Obsidian Studio Spotlight Glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 inset-x-0 h-[440px] z-0"
+        style={{
+          background:
+            'radial-gradient(ellipse 80% 320px at 50% 0%, rgba(186, 200, 224, 0.14) 0%, rgba(120, 134, 158, 0.06) 45%, rgba(5, 6, 8, 0) 78%)',
+        }}
       />
 
-      {/* Error notice if fallback active */}
-      {fetchError && (
-        <div className="p-3.5 rounded-xl bg-[#090C12] border border-white/15 text-zinc-200 text-xs flex items-center justify-between font-medium">
-          <span>{fetchError}</span>
-          <Button variant="ghost" size="sm" onClick={() => fetchProjects()} className="text-white text-xs font-bold hover:bg-white/10">
-            Retry
-          </Button>
-        </div>
-      )}
+      <div className="relative z-10 w-full max-w-[1840px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-16 py-8 sm:py-10 space-y-7">
+        {/* Compact Command-Center Header */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 pt-1">
+          <div>
+            <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight text-white leading-[1.08]">
+              Explore Student Builds.
+            </h1>
+            <p className="mt-2 text-xs sm:text-sm text-zinc-400 max-w-2xl leading-relaxed">
+              Back ambitious campus teams, claim open engineering seats, and ship production software.
+            </p>
+          </div>
 
-      {/* Results Header */}
-      <div className="flex items-center justify-between text-xs text-zinc-400 font-medium">
-        <div>
-          Showing <strong className="text-white">{startRecord}</strong> - <strong className="text-white">{endRecord}</strong> of{' '}
-          <strong className="text-white font-bold">{totalCount}</strong> projects
-        </div>
-       <div className="font-mono text-[11px] text-zinc-400">
-          Page {currentPage} of {totalPages}
-        </div>
-      </div>
+          <div className="flex items-center gap-3 shrink-0">
+            {!isFaculty && (
+              user ? (
+                <Link
+                  href="/projects/new"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FAFAFA] hover:bg-[#E4E4E7] text-[#09090B] text-xs sm:text-sm font-semibold transition-colors shadow-[0_1px_16px_rgba(255,255,255,0.12)]"
+                >
+                  <span className="text-base leading-none font-bold">+</span>
+                  <span>Launch Project</span>
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleCreateProjectClick}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FAFAFA] hover:bg-[#E4E4E7] text-[#09090B] text-xs sm:text-sm font-semibold transition-colors shadow-[0_1px_16px_rgba(255,255,255,0.12)] cursor-pointer"
+                >
+                  <span className="text-base leading-none font-bold">+</span>
+                  <span>Launch Project</span>
+                </button>
+              )
+            )}
 
-      {/* Natural Page Flow Container (no trapped nested vertical scrollbar) */}
-      <div className="relative rounded-3xl border border-white/10 bg-[#090C12]/70 p-3 sm:p-5 shadow-xs">
-        <div className="px-1 py-2">
+            <Link
+              href="/teammates"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] text-zinc-200 hover:text-white border border-white/[0.12] text-xs sm:text-sm font-medium transition-colors"
+            >
+              <Users className="w-3.5 h-3.5 text-zinc-400" />
+              <span>Quick Match</span>
+            </Link>
+          </div>
+        </div>
+
+        {/* Unified Raycast-style Search & Filter Command Dock */}
+        <ExploreCommandDock
+          filters={filters}
+          onChange={(next) => setFilters(next)}
+          onClear={handleClearFilters}
+          availableSkills={exploreConfig?.popular_skills}
+          availableCategories={dynamicCategories}
+          totalResults={totalCount}
+        />
+
+        {/* Error notice if fallback active */}
+        {fetchError && (
+          <div className="p-3.5 rounded-xl bg-[#0B0D12] border border-white/[0.1] text-zinc-200 text-xs flex items-center justify-between font-medium">
+            <span>{fetchError}</span>
+            <Button variant="ghost" size="sm" onClick={() => fetchProjects()} className="text-white text-xs font-bold hover:bg-white/10">
+              Retry
+            </Button>
+          </div>
+        )}
+
+        {/* Asymmetric Top Showcase Row (Featured Build Spotlight + Trending Open Seats Radar) */}
+        {!isLoading && isDefaultView && spotlightProject && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+            <div className="lg:col-span-8">
+              <FeaturedSpotlightCard project={spotlightProject} />
+            </div>
+
+            <aside className="lg:col-span-4 rounded-3xl bg-[#0B0D12] border border-white/[0.08] p-5 sm:p-6 flex flex-col justify-between shadow-2xl">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.07]">
+                  <h2 className="text-sm sm:text-base font-semibold text-white">
+                    Trending Open Seats
+                  </h2>
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-mono text-emerald-400">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <span>LIVE</span>
+                  </span>
+                </div>
+
+                <div className="divide-y divide-white/[0.06]">
+                  {trendingRadarProjects.map((proj) => {
+                    const current = Math.max(1, proj.current_team_size || 1);
+                    const desired = Math.max(current, proj.desired_team_size || 4);
+                    const roleNeed =
+                      proj.desired_roles?.[0] ||
+                      proj.required_skills?.[0] ||
+                      proj.technologies?.[0] ||
+                      'Collaborator';
+
+                    return (
+                      <Link
+                        key={proj.id}
+                        href={`/projects/${proj.id}`}
+                        className="py-3 flex items-center justify-between gap-3 group hover:bg-white/[0.02] -mx-2 px-2 rounded-xl transition-colors"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-white group-hover:text-zinc-200 truncate">
+                            {proj.title.split('—')[0].trim()}
+                          </div>
+                          <div className="text-[11px] text-zinc-400 truncate mt-0.5">
+                            Need: {roleNeed}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 shrink-0">
+                          <span className="text-[11px] font-mono text-zinc-500 tabular-nums">
+                            {current}/{desired}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-zinc-200 group-hover:text-white">
+                            <span>Apply</span>
+                            <ArrowRight className="w-3 h-3" />
+                          </span>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setFilters({ ...filters, status: 'Recruiting', page: 1 })}
+                className="pt-3 mt-2 border-t border-white/[0.06] flex items-center justify-between text-xs text-zinc-400 hover:text-white transition-colors cursor-pointer"
+              >
+                <span>Browse all {openRoleCount} open roles</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </aside>
+          </div>
+        )}
+
+        {/* Main Visual-First Builder Grid */}
+        <section className="space-y-5 pt-1">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <h2 className="text-base sm:text-lg font-semibold text-white">
+                {filters.status === 'In Progress'
+                  ? 'In Progress Builds'
+                  : filters.status === 'Completed'
+                  ? 'Completed Builds'
+                  : filters.status === 'Recruiting' || isDefaultView
+                  ? 'Recruiting Squads'
+                  : 'Matching Builds'}
+              </h2>
+              <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-zinc-400 tabular-nums">
+                {totalCount}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-3 text-xs">
+              <span className="text-zinc-500 hidden sm:inline">
+                Showing <strong className="text-zinc-200">{startRecord}</strong>–<strong className="text-zinc-200">{endRecord}</strong> of{' '}
+                <strong className="text-zinc-200">{totalCount}</strong>
+              </span>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setFilters({
+                    ...filters,
+                    sort: filters.sort === 'alphabetical' ? 'newest' : 'alphabetical',
+                    page: 1,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/[0.08] hover:border-white/[0.16] text-xs text-zinc-300 hover:text-white transition-colors cursor-pointer"
+              >
+                <ArrowUpDown className="w-3.5 h-3.5 text-zinc-400" />
+                <span>Sort: {filters.sort === 'alphabetical' ? 'A–Z' : 'Most Active'}</span>
+              </button>
+            </div>
+          </div>
+
           {isLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 gap-y-8 lg:gap-y-10">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {Array.from({ length: 6 }).map((_, i) => (
                 <ProjectCardSkeleton key={i} />
               ))}
             </div>
-          ) : projects.length === 0 ? (
-            /* Empty State */
-            <div className="rounded-3xl bg-[#090C12] border border-white/10 p-12 text-center max-w-lg mx-auto space-y-4 shadow-sm my-6">
-              <div className="w-12 h-12 rounded-2xl bg-white/[0.06] border border-white/15 text-zinc-200 flex items-center justify-center mx-auto">
+          ) : orderedGridProjects.length === 0 ? (
+            <div className="rounded-3xl bg-[#0B0D12] border border-white/[0.08] p-12 text-center max-w-lg mx-auto space-y-4 shadow-xl my-6">
+              <div className="w-12 h-12 rounded-2xl bg-white/[0.06] border border-white/[0.12] text-zinc-200 flex items-center justify-center mx-auto">
                 <FolderSearch className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-lg font-black text-white">No matching projects found</h3>
+                <h3 className="text-base font-semibold text-white">No matching builds found</h3>
                 <p className="mt-1 text-xs text-zinc-400 leading-relaxed">
-                  We couldn&apos;t find any projects matching your current combination of keywords and filters. Try adjusting your search or clearing active filters.
+                  Adjust your filters or search query, or launch a new project squad of your own.
                 </p>
               </div>
               <div className="pt-2 flex justify-center gap-3">
-                <Button variant="outline" size="sm" onClick={handleClearFilters} className="font-bold border-white/15 text-zinc-200 hover:bg-white/[0.08]">
+                <button
+                  type="button"
+                  onClick={handleClearFilters}
+                  className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs font-medium text-zinc-200 cursor-pointer"
+                >
                   Clear All Filters
-                </Button>
-                {user && !isFaculty ? (
-                  <Link href="/projects/new">
-                    <Button variant="primary" size="sm" leftIcon={<PlusCircle className="w-3.5 h-3.5" />} className="bg-gradient-to-b from-white to-zinc-200 text-zinc-950 font-bold border border-white/60">
-                      Publish this Idea
-                    </Button>
+                </button>
+                {user && !isFaculty && (
+                  <Link
+                    href="/projects/new"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FAFAFA] hover:bg-[#E4E4E7] text-[#09090B] text-xs font-semibold"
+                  >
+                    <PlusCircle className="w-3.5 h-3.5" />
+                    <span>Launch Project</span>
                   </Link>
-                ) : null}
+                )}
               </div>
             </div>
-          ) : isStatusFiltered ? (
-            /* Standard Grid when a single status is explicitly filtered */
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 gap-y-8 lg:gap-y-10 items-stretch">
-              {projects.map((project, idx) => (
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
+              {orderedGridProjects.map((project, idx) => (
                 <div
                   key={project.id}
                   className="blur-to-focus-card h-full"
-                  style={{ animationDelay: `${Math.min(idx * 35, 350)}ms` }}
+                  style={{ animationDelay: `${Math.min(idx * 30, 300)}ms` }}
                 >
-                  <ProjectCard project={project} />
+                  <ExploreBuilderCard project={project} />
                 </div>
               ))}
             </div>
-          ) : (
-            /* Horizontal Lifecycle Rows (Recruiting -> In Progress -> Completed) with Lateral Arrow Scroll */
-            <div className="space-y-10">
-              {lifecycleSections.map((section) => {
-                const scrollInfo = rowScrollState[section.key];
-                const canLeft = scrollInfo?.canLeft ?? false;
-                const canRight =
-                  scrollInfo?.canRight ?? section.items.length > 3;
-
-                return (
-                  <div key={section.key} className="space-y-4">
-                    {/* Row Header (Medium-Bold Typography) */}
-                    <div className="flex items-center justify-between pb-3 border-b border-slate-700/60 px-1">
-                      <div className="flex items-center gap-2.5">
-                        <div className="flex items-center gap-2 text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-                          {section.icon}
-                          <span>{section.label}</span>
-                        </div>
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-white/10 text-white border border-white/20">
-                          {section.items.length}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Horizontal Scrollable Row with Right/Left Tap Arrows */}
-                    <div className="relative group/row">
-                      {canLeft && (
-                        <button
-                          type="button"
-                          onClick={() => scrollRowBy(section.key, 'left')}
-                          aria-label={`Scroll ${section.label} left`}
-                          className="hidden sm:flex absolute left-1 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-slate-950/90 hover:bg-white text-white hover:text-slate-950 border border-white/25 shadow-[0_8px_24px_rgba(0,0,0,0.65)] backdrop-blur-md items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer"
-                        >
-                          <ChevronLeft className="w-5 h-5" />
-                        </button>
-                      )}
-
-                      <div
-                        ref={(el) => {
-                          rowRefs.current[section.key] = el;
-                        }}
-                        onScroll={() => updateRowScrollState(section.key)}
-                        className="flex gap-4 sm:gap-6 lg:gap-8 overflow-x-auto scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-stretch pb-1"
-                      >
-                        {section.items.map((project, idx) => (
-                          <div
-                            key={project.id}
-                            className="blur-to-focus-card shrink-0 w-[92%] sm:w-[calc((100%-24px)/2)] lg:w-[calc((100%-64px)/3)] snap-start flex flex-col"
-                            style={{ animationDelay: `${Math.min(idx * 35, 350)}ms` }}
-                          >
-                            <ProjectCard project={project} />
-                          </div>
-                        ))}
-                      </div>
-
-                      {canRight && (
-                        <button
-                          type="button"
-                          onClick={() => scrollRowBy(section.key, 'right')}
-                          aria-label={`More ${section.label} projects`}
-                          title={`See more ${section.label} projects`}
-                          className="flex absolute right-1 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-slate-950/90 hover:bg-white text-white hover:text-slate-950 border border-white/25 shadow-[0_8px_24px_rgba(0,0,0,0.65)] backdrop-blur-md items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer"
-                        >
-                          <ChevronRight className="w-5 h-5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
           )}
-        </div>
-      </div>
+        </section>
 
-      {/* Database-Backed Pagination Controls */}
-      {totalPages > 1 && (
-        <div className="pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="text-xs text-slate-600">
-            Showing <strong className="text-slate-900">{startRecord}</strong> to <strong className="text-slate-900">{endRecord}</strong> of{' '}
-            <strong className="text-slate-900">{totalCount}</strong> total projects
-          </div>
+        {/* Matte Obsidian Pagination Controls */}
+        {totalPages > 1 && (
+          <div className="pt-6 border-t border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="text-xs text-zinc-400">
+              Showing <strong className="text-white">{startRecord}</strong> to <strong className="text-white">{endRecord}</strong> of{' '}
+              <strong className="text-white">{totalCount}</strong> total projects
+            </div>
 
-          <div className="flex items-center gap-1.5 font-mono text-xs">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setFilters({ ...filters, page: 1 })}
-              disabled={currentPage <= 1}
-              className="px-2"
-              title="First Page"
-            >
-              <ChevronsLeft className="w-4 h-4" />
-            </Button>
+            <div className="flex items-center gap-1.5 font-mono text-xs">
+              <button
+                type="button"
+                onClick={() => setFilters({ ...filters, page: 1 })}
+                disabled={currentPage <= 1}
+                className="p-2 rounded-lg bg-[#0B0D12] border border-white/[0.08] text-zinc-300 hover:text-white disabled:opacity-40 cursor-pointer"
+                title="First Page"
+              >
+                <ChevronsLeft className="w-4 h-4" />
+              </button>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setFilters({ ...filters, page: Math.max(currentPage - 1, 1) })}
-              disabled={currentPage <= 1}
-              leftIcon={<ChevronLeft className="w-4 h-4" />}
-            >
-              Prev
-            </Button>
+              <button
+                type="button"
+                onClick={() => setFilters({ ...filters, page: Math.max(currentPage - 1, 1) })}
+                disabled={currentPage <= 1}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0B0D12] border border-white/[0.08] text-zinc-300 hover:text-white disabled:opacity-40 cursor-pointer"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Prev</span>
+              </button>
 
-            {/* Page Buttons */}
-            {Array.from({ length: Math.min(5, totalPages) }, (_, idx) => {
-              let pageNum = idx + 1;
-              if (totalPages > 5) {
-                if (currentPage > 3) {
+              {Array.from({ length: Math.min(5, totalPages) }, (_, idx) => {
+                let pageNum = idx + 1;
+                if (totalPages > 5 && currentPage > 3) {
                   pageNum = Math.min(currentPage - 2 + idx, totalPages - (4 - idx));
                 }
-              }
-              const isCurrent = pageNum === currentPage;
-              return (
-                <button
-                  key={pageNum}
-                  onClick={() => setFilters({ ...filters, page: pageNum })}
-                  className={`w-8 h-8 rounded-lg font-mono text-xs transition-colors ${
-                    isCurrent
-                      ? 'bg-brand-600 text-white font-bold'
-                      : 'bg-midnight-850 hover:bg-midnight-800 text-slate-300 border border-midnight-750'
-                  }`}
-                >
-                  {pageNum}
-                </button>
-              );
-            })}
+                const isCurrent = pageNum === currentPage;
+                return (
+                  <button
+                    key={pageNum}
+                    type="button"
+                    onClick={() => setFilters({ ...filters, page: pageNum })}
+                    className={`w-8 h-8 rounded-lg font-mono text-xs transition-colors cursor-pointer ${
+                      isCurrent
+                        ? 'bg-[#FAFAFA] text-[#09090B] font-semibold'
+                        : 'bg-[#0B0D12] hover:bg-white/[0.08] text-zinc-300 border border-white/[0.08]'
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                );
+              })}
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setFilters({ ...filters, page: Math.min(currentPage + 1, totalPages) })}
-              disabled={currentPage >= totalPages}
-              rightIcon={<ChevronRight className="w-4 h-4" />}
-            >
-              Next
-            </Button>
+              <button
+                type="button"
+                onClick={() => setFilters({ ...filters, page: Math.min(currentPage + 1, totalPages) })}
+                disabled={currentPage >= totalPages}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0B0D12] border border-white/[0.08] text-zinc-300 hover:text-white disabled:opacity-40 cursor-pointer"
+              >
+                <span>Next</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setFilters({ ...filters, page: totalPages })}
-              disabled={currentPage >= totalPages}
-              className="px-2"
-              title="Last Page"
-            >
-              <ChevronsRight className="w-4 h-4" />
-            </Button>
+              <button
+                type="button"
+                onClick={() => setFilters({ ...filters, page: totalPages })}
+                disabled={currentPage >= totalPages}
+                className="p-2 rounded-lg bg-[#0B0D12] border border-white/[0.08] text-zinc-300 hover:text-white disabled:opacity-40 cursor-pointer"
+                title="Last Page"
+              >
+                <ChevronsRight className="w-4 h-4" />
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
