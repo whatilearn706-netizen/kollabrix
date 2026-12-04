@@ -17,13 +17,14 @@ import {
   Users,
   ChevronsLeft,
   ChevronsRight,
-  ArrowRight,
-  ArrowUpDown,
+  Search,
+  X,
+  Zap,
+  CheckCircle2,
 } from 'lucide-react';
-import { ExploreCommandDock } from '@/components/explore/ExploreCommandDock';
 import {
-  ExploreBuilderCard,
-  FeaturedSpotlightCard,
+  BentoFlagshipCard,
+  BentoGridCard,
 } from '@/components/explore/ExploreShowcaseCard';
 
 import { getPageCache, setPageCache } from '@/lib/cache/pageDataCache';
@@ -498,8 +499,22 @@ export default function ExploreProjectsPage() {
       .map((c) => c.name);
   }, [exploreConfig]);
 
-  // Select spotlight, trending open seats, and distinct lifecycle sections (Recruiting -> In Progress -> Completed)
-  const { spotlightProject, trendingRadarProjects, openRoleCount, lifecycleSections } = useMemo(() => {
+  const [activeStage, setActiveStage] = useState<'Recruiting' | 'In Progress' | 'Completed'>('Recruiting');
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Group fetched projects into lifecycle stages for instant segmented switching
+  const { recruiting, inProgress, completed } = useMemo(() => {
     const normalizeStatus = (status?: string): 'Recruiting' | 'In Progress' | 'Completed' => {
       const s = (status || '').toLowerCase().trim();
       if (s === 'completed' || s === 'finished' || s === 'archived') return 'Completed';
@@ -507,160 +522,245 @@ export default function ExploreProjectsPage() {
       return 'Recruiting';
     };
 
-    const recruiting: Project[] = [];
-    const inProgress: Project[] = [];
-    const completed: Project[] = [];
-    let openRoles = 0;
+    const rec: Project[] = [];
+    const prog: Project[] = [];
+    const comp: Project[] = [];
 
     projects.forEach((p) => {
       const st = normalizeStatus(p.status);
-      if (st === 'Recruiting') {
-        recruiting.push(p);
-        openRoles += Math.max(1, (p.desired_team_size || 4) - (p.current_team_size || 1));
-      } else if (st === 'In Progress') {
-        inProgress.push(p);
-      } else {
-        completed.push(p);
-      }
+      if (st === 'Recruiting') rec.push(p);
+      else if (st === 'In Progress') prog.push(p);
+      else comp.push(p);
     });
 
-    const featuredRecruiting = recruiting.find((p) => p.is_featured);
-    const featuredAny = projects.find((p) => p.is_featured);
-    const spotlight = featuredRecruiting || featuredAny || recruiting[0] || projects[0] || null;
-
-    const radarPool = recruiting.filter((p) => p.id !== spotlight?.id);
-    const radar = (radarPool.length >= 3 ? radarPool : recruiting).slice(0, 3);
-
-    const sections = [
-      {
-        key: 'Recruiting' as const,
-        label: 'Recruiting',
-        subtitle: 'Teams actively looking for co-builders right now',
-        items: recruiting,
-      },
-      {
-        key: 'In Progress' as const,
-        label: 'In Progress',
-        subtitle: 'Squads currently building and shipping milestones',
-        items: inProgress,
-      },
-      {
-        key: 'Completed' as const,
-        label: 'Completed',
-        subtitle: 'Finished campus builds and shipped releases',
-        items: completed,
-      },
-    ].filter((sec) => sec.items.length > 0);
+    const promoteFeatured = (arr: Project[]) => {
+      const featIdx = arr.findIndex((p) => p.is_featured);
+      if (featIdx > 0) {
+        const copy = [...arr];
+        const [feat] = copy.splice(featIdx, 1);
+        copy.unshift(feat);
+        return copy;
+      }
+      return arr;
+    };
 
     return {
-      spotlightProject: spotlight,
-      trendingRadarProjects: radar,
-      openRoleCount: openRoles,
-      lifecycleSections: sections,
+      recruiting: promoteFeatured(rec),
+      inProgress: promoteFeatured(prog),
+      completed: promoteFeatured(comp),
     };
   }, [projects]);
 
-  const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
-  const [rowScrollState, setRowScrollState] = useState<
-    Record<string, { canLeft: boolean; canRight: boolean }>
-  >({});
+  const activeItems =
+    activeStage === 'Recruiting'
+      ? recruiting
+      : activeStage === 'In Progress'
+      ? inProgress
+      : completed;
 
-  const updateRowScrollState = useCallback((key: string) => {
-    const el = rowRefs.current[key];
-    if (!el) return;
-    const canLeft = el.scrollLeft > 12;
-    const canRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 12;
-    setRowScrollState((prev) => {
-      const cur = prev[key];
-      if (cur && cur.canLeft === canLeft && cur.canRight === canRight) return prev;
-      return { ...prev, [key]: { canLeft, canRight } };
-    });
-  }, []);
-
-  const scrollRowBy = useCallback((key: string, dir: 'left' | 'right') => {
-    const el = rowRefs.current[key];
-    if (!el) return;
-    const step = Math.max(el.clientWidth * 0.72, 320);
-    el.scrollBy({ left: dir === 'right' ? step : -step, behavior: 'smooth' });
-  }, []);
-
-  useEffect(() => {
-    const t = setTimeout(() => {
-      lifecycleSections.forEach((sec) => updateRowScrollState(sec.key));
-    }, 60);
-    return () => clearTimeout(t);
-  }, [lifecycleSections, updateRowScrollState]);
-
-  const isStatusFiltered = Boolean(filters.status && filters.status !== 'All');
+  const categoryChips = useMemo(() => {
+    const base =
+      dynamicCategories && dynamicCategories.length > 0
+        ? dynamicCategories
+        : ['AI/ML', 'Web Development', 'Developer Tools', 'IoT/Hardware', 'Mobile Apps', 'Social Impact'];
+    return ['All', ...base.slice(0, 6)];
+  }, [dynamicCategories]);
 
   const startRecord = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
   const endRecord = Math.min(currentPage * pageSize, totalCount);
 
   return (
     <div className="min-h-screen bg-[#050608] text-zinc-100 relative overflow-x-clip selection:bg-white/20 selection:text-white">
-      {/* Cool Silver-Obsidian Studio Spotlight Glow */}
+      {/* Diagonal Platinum-Emerald Volumetric Studio Light Beams */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 inset-x-0 h-[440px] z-0"
-        style={{
-          background:
-            'radial-gradient(ellipse 80% 320px at 50% 0%, rgba(186, 200, 224, 0.14) 0%, rgba(120, 134, 158, 0.06) 45%, rgba(5, 6, 8, 0) 78%)',
-        }}
-      />
+        className="pointer-events-none absolute -top-28 inset-x-0 h-[520px] z-0 overflow-hidden"
+      >
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 72% 320px at 42% 0%, rgba(16, 185, 129, 0.11) 0%, rgba(148, 163, 184, 0.08) 38%, rgba(5, 6, 8, 0) 76%)',
+          }}
+        />
+        <div
+          className="absolute -top-24 left-[18%] w-[460px] h-[560px] rotate-[24deg] opacity-35 blur-3xl"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(226, 232, 240, 0.16) 0%, rgba(16, 185, 129, 0.08) 45%, transparent 100%)',
+          }}
+        />
+        <div
+          className="absolute -top-32 right-[16%] w-[360px] h-[480px] -rotate-[18deg] opacity-25 blur-3xl"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(16, 185, 129, 0.14) 0%, rgba(148, 163, 184, 0.06) 50%, transparent 100%)',
+          }}
+        />
+      </div>
 
-      <div className="relative z-10 w-full max-w-[1840px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-16 py-8 sm:py-10 space-y-7">
-        {/* Compact Command-Center Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 pt-1">
-          <div>
-            <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight text-white leading-[1.08]">
-              Explore Student Builds.
+      <div className="relative z-10 w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 py-8 sm:py-10 space-y-7">
+        {/* Editorial v5 Header */}
+        <header className="flex flex-col xl:flex-row xl:items-end justify-between gap-6 pt-1">
+          <div className="space-y-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.03] border border-white/[0.1] text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-300">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span>LIVE CAMPUS BUILDERS</span>
+            </div>
+
+            <h1 className="text-3xl sm:text-4xl lg:text-[46px] font-bold tracking-tight text-white leading-[1.05]">
+              Where Squads Ship.
             </h1>
-            <p className="mt-2 text-xs sm:text-sm text-zinc-400 max-w-2xl leading-relaxed">
+
+            <p className="text-xs sm:text-sm text-zinc-400 max-w-2xl leading-relaxed">
               Back ambitious campus teams, claim open engineering seats, and ship production software.
             </p>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            {!isFaculty && (
-              user ? (
+          {/* Right Header Controls: Dark Glass Search Pill + Launch Build CTA + Quick Match */}
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 shrink-0">
+            <div className="relative flex items-center w-full sm:w-[270px] lg:w-[310px]">
+              <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 pointer-events-none" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={filters.search || ''}
+                onChange={(e) =>
+                  setFilters({ ...filters, search: e.target.value, page: 1 })
+                }
+                placeholder="Search builds, stacks..."
+                className="w-full pl-9 pr-14 py-2.5 rounded-xl bg-[#0B0D12]/90 border border-white/[0.1] focus:border-white/[0.26] text-xs sm:text-sm text-white placeholder:text-zinc-500 outline-none transition-colors shadow-inner"
+              />
+              {filters.search ? (
+                <button
+                  type="button"
+                  onClick={() => setFilters({ ...filters, search: '', page: 1 })}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 p-1 rounded-md text-zinc-400 hover:text-white cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              ) : (
+                <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.1] text-[10px] font-mono text-zinc-400 absolute right-3 pointer-events-none">
+                  ⌘K
+                </kbd>
+              )}
+            </div>
+
+            {!isFaculty &&
+              (user ? (
                 <Link
                   href="/projects/new"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FAFAFA] hover:bg-[#E4E4E7] text-[#09090B] text-xs sm:text-sm font-semibold transition-colors shadow-[0_1px_16px_rgba(255,255,255,0.12)]"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FAFAFA] hover:bg-[#E4E4E7] text-[#09090B] text-xs sm:text-sm font-semibold transition-colors shadow-[0_1px_18px_rgba(255,255,255,0.14)]"
                 >
                   <span className="text-base leading-none font-bold">+</span>
-                  <span>Launch Project</span>
+                  <span>Launch Build</span>
                 </Link>
               ) : (
                 <button
                   type="button"
                   onClick={handleCreateProjectClick}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FAFAFA] hover:bg-[#E4E4E7] text-[#09090B] text-xs sm:text-sm font-semibold transition-colors shadow-[0_1px_16px_rgba(255,255,255,0.12)] cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FAFAFA] hover:bg-[#E4E4E7] text-[#09090B] text-xs sm:text-sm font-semibold transition-colors shadow-[0_1px_18px_rgba(255,255,255,0.14)] cursor-pointer"
                 >
                   <span className="text-base leading-none font-bold">+</span>
-                  <span>Launch Project</span>
+                  <span>Launch Build</span>
                 </button>
-              )
-            )}
+              ))}
 
             <Link
               href="/teammates"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] text-zinc-200 hover:text-white border border-white/[0.12] text-xs sm:text-sm font-medium transition-colors"
+              className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] text-zinc-200 hover:text-white border border-white/[0.1] text-xs sm:text-sm font-medium transition-colors"
             >
               <Users className="w-3.5 h-3.5 text-zinc-400" />
               <span>Quick Match</span>
             </Link>
           </div>
-        </div>
+        </header>
 
-        {/* Unified Raycast-style Search & Filter Command Dock */}
-        <ExploreCommandDock
-          filters={filters}
-          onChange={(next) => setFilters(next)}
-          onClear={handleClearFilters}
-          availableSkills={exploreConfig?.popular_skills}
-          availableCategories={dynamicCategories}
-          totalResults={totalCount}
-        />
+        {/* Segmented Lifecycle Stage Switcher & Category Chips */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2 border-b border-white/[0.07]">
+          {/* Stage Switcher */}
+          <div className="inline-flex items-center p-1 rounded-2xl bg-[#0B0D12] border border-white/[0.08] self-start overflow-x-auto max-w-full">
+            {(
+              [
+                { key: 'Recruiting' as const, label: 'Recruiting', count: recruiting.length },
+                { key: 'In Progress' as const, label: 'In Progress', count: inProgress.length },
+                { key: 'Completed' as const, label: 'Completed', count: completed.length },
+              ]
+            ).map((stage) => {
+              const isActive = activeStage === stage.key;
+              return (
+                <button
+                  key={stage.key}
+                  type="button"
+                  onClick={() => setActiveStage(stage.key)}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium transition-all whitespace-nowrap cursor-pointer ${
+                    isActive
+                      ? 'bg-[#FAFAFA] text-[#09090B] font-semibold shadow-sm'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  {stage.key === 'Recruiting' && (
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        isActive ? 'bg-emerald-600' : 'bg-emerald-400'
+                      }`}
+                    />
+                  )}
+                  {stage.key === 'In Progress' && (
+                    <Zap className={`w-3.5 h-3.5 ${isActive ? 'text-[#09090B]' : 'text-amber-400'}`} />
+                  )}
+                  {stage.key === 'Completed' && (
+                    <CheckCircle2 className={`w-3.5 h-3.5 ${isActive ? 'text-[#09090B]' : 'text-zinc-400'}`} />
+                  )}
+                  <span>{stage.label}</span>
+                  <span
+                    className={`font-mono text-[10px] px-1.5 py-0.5 rounded-full tabular-nums ${
+                      isActive
+                        ? 'bg-zinc-900/10 text-[#09090B]'
+                        : 'bg-white/[0.06] text-zinc-400'
+                    }`}
+                  >
+                    {stage.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Clean Category Filter Chips */}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {categoryChips.map((cat) => {
+              const selected = (filters.category || 'All') === cat;
+              const shortLabel =
+                cat === 'Web Development'
+                  ? 'Web'
+                  : cat === 'Developer Tools'
+                  ? 'DevTools'
+                  : cat === 'IoT/Hardware'
+                  ? 'Robotics & IoT'
+                  : cat === 'Mobile Apps'
+                  ? 'Mobile'
+                  : cat === 'Social Impact'
+                  ? 'Social'
+                  : cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setFilters({ ...filters, category: cat as ProjectFilterOptions['category'], page: 1 })}
+                  className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                    selected
+                      ? 'bg-white/[0.14] text-white border-white/[0.24]'
+                      : 'bg-[#0B0D12]/80 text-zinc-400 hover:text-zinc-200 border-white/[0.07] hover:border-white/[0.16]'
+                  }`}
+                >
+                  {shortLabel}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         {/* Error notice if fallback active */}
         {fetchError && (
@@ -672,254 +772,89 @@ export default function ExploreProjectsPage() {
           </div>
         )}
 
-        {/* Asymmetric Top Showcase Row (Featured Build Spotlight + Trending Open Seats Radar) */}
-        {!isLoading && isDefaultView && spotlightProject && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-            <div className="lg:col-span-8">
-              <FeaturedSpotlightCard project={spotlightProject} />
-            </div>
-
-            <aside className="lg:col-span-4 rounded-3xl bg-[#0B0D12] border border-white/[0.08] p-5 sm:p-6 flex flex-col justify-between shadow-2xl">
-              <div className="space-y-4">
-                <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.07]">
-                  <h2 className="text-sm sm:text-base font-semibold text-white">
-                    Trending Open Seats
-                  </h2>
-                  <span className="inline-flex items-center gap-1.5 text-[10px] font-mono text-emerald-400">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    <span>LIVE</span>
-                  </span>
-                </div>
-
-                <div className="divide-y divide-white/[0.06]">
-                  {trendingRadarProjects.map((proj) => {
-                    const current = Math.max(1, proj.current_team_size || 1);
-                    const desired = Math.max(current, proj.desired_team_size || 4);
-                    const roleNeed =
-                      proj.desired_roles?.[0] ||
-                      proj.required_skills?.[0] ||
-                      proj.technologies?.[0] ||
-                      'Collaborator';
-
-                    return (
-                      <Link
-                        key={proj.id}
-                        href={`/projects/${proj.id}`}
-                        className="py-3 flex items-center justify-between gap-3 group hover:bg-white/[0.02] -mx-2 px-2 rounded-xl transition-colors"
-                      >
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold text-white group-hover:text-zinc-200 truncate">
-                            {proj.title.split('—')[0].trim()}
-                          </div>
-                          <div className="text-[11px] text-zinc-400 truncate mt-0.5">
-                            Need: {roleNeed}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-3 shrink-0">
-                          <span className="text-[11px] font-mono text-zinc-500 tabular-nums">
-                            {current}/{desired}
-                          </span>
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-zinc-200 group-hover:text-white">
-                            <span>Apply</span>
-                            <ArrowRight className="w-3 h-3" />
-                          </span>
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setFilters({ ...filters, status: 'Recruiting', page: 1 })}
-                className="pt-3 mt-2 border-t border-white/[0.06] flex items-center justify-between text-xs text-zinc-400 hover:text-white transition-colors cursor-pointer"
-              >
-                <span>Browse all {openRoleCount} open roles</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </aside>
-          </div>
-        )}
-
-        {/* Separated Lifecycle Sections (Recruiting -> In Progress -> Completed) */}
-        <section className="space-y-10 pt-1">
+        {/* Dark-Glass Bento Showcase Mosaic */}
+        <section className="space-y-6">
           {isLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {Array.from({ length: 6 }).map((_, i) => (
                 <ProjectCardSkeleton key={i} />
               ))}
             </div>
-          ) : lifecycleSections.length === 0 ? (
+          ) : activeItems.length === 0 ? (
             <div className="rounded-3xl bg-[#0B0D12] border border-white/[0.08] p-12 text-center max-w-lg mx-auto space-y-4 shadow-xl my-6">
               <div className="w-12 h-12 rounded-2xl bg-white/[0.06] border border-white/[0.12] text-zinc-200 flex items-center justify-center mx-auto">
                 <FolderSearch className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-base font-semibold text-white">No matching builds found</h3>
+                <h3 className="text-base font-semibold text-white">
+                  No {activeStage.toLowerCase()} builds match
+                </h3>
                 <p className="mt-1 text-xs text-zinc-400 leading-relaxed">
-                  Adjust your filters or search query, or launch a new project squad of your own.
+                  Switch lifecycle stage, clear your active filters, or launch a new project squad of your own.
                 </p>
               </div>
-              <div className="pt-2 flex justify-center gap-3">
+              <div className="pt-2 flex flex-wrap justify-center gap-3">
                 <button
                   type="button"
                   onClick={handleClearFilters}
                   className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs font-medium text-zinc-200 cursor-pointer"
                 >
-                  Clear All Filters
+                  Reset Filters
                 </button>
+                {activeStage !== 'Recruiting' && recruiting.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveStage('Recruiting')}
+                    className="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-xs font-medium text-emerald-300 cursor-pointer"
+                  >
+                    View Recruiting ({recruiting.length})
+                  </button>
+                )}
                 {user && !isFaculty && (
                   <Link
                     href="/projects/new"
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FAFAFA] hover:bg-[#E4E4E7] text-[#09090B] text-xs font-semibold"
                   >
                     <PlusCircle className="w-3.5 h-3.5" />
-                    <span>Launch Project</span>
+                    <span>Launch Build</span>
                   </Link>
                 )}
               </div>
             </div>
+          ) : activeItems.length === 1 ? (
+            <div className="blur-to-focus-card">
+              <BentoFlagshipCard project={activeItems[0]} />
+            </div>
           ) : (
-            lifecycleSections.map((section, sIdx) => {
-              const scrollInfo = rowScrollState[section.key];
-              const canLeft = scrollInfo?.canLeft ?? false;
-              const canRight = scrollInfo?.canRight ?? section.items.length > 3;
-
-              return (
-                <div key={section.key} className="space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
-                    <div className="flex items-center gap-3">
-                      <span
-                        className={`w-2 h-2 rounded-full ${
-                          section.key === 'Recruiting'
-                            ? 'bg-emerald-400 animate-pulse'
-                            : section.key === 'In Progress'
-                            ? 'bg-zinc-200'
-                            : 'bg-zinc-500'
-                        }`}
-                      />
-                      <h2 className="text-base sm:text-lg font-semibold text-white">
-                        {section.label}
-                      </h2>
-                      <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-zinc-400 tabular-nums">
-                        {section.items.length}
-                      </span>
-                      <span className="hidden md:inline text-xs text-zinc-500">
-                        · {section.subtitle}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-3 text-xs">
-                      {!isStatusFiltered && section.items.length > 3 && (
-                        <div className="hidden sm:flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => scrollRowBy(section.key, 'left')}
-                            disabled={!canLeft}
-                            aria-label={`Scroll ${section.label} left`}
-                            className="w-7 h-7 rounded-lg bg-[#0B0D12] border border-white/[0.1] text-zinc-300 hover:text-white hover:border-white/[0.22] disabled:opacity-35 flex items-center justify-center transition-colors cursor-pointer"
-                          >
-                            <ChevronLeft className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => scrollRowBy(section.key, 'right')}
-                            disabled={!canRight}
-                            aria-label={`Scroll ${section.label} right`}
-                            className="w-7 h-7 rounded-lg bg-[#0B0D12] border border-white/[0.1] text-zinc-300 hover:text-white hover:border-white/[0.22] disabled:opacity-35 flex items-center justify-center transition-colors cursor-pointer"
-                          >
-                            <ChevronRight className="w-4 h-4" />
-                          </button>
-                        </div>
-                      )}
-
-                      {sIdx === 0 && (
-                        <>
-                          <span className="text-zinc-500 hidden sm:inline">
-                            Showing <strong className="text-zinc-200">{startRecord}</strong>–<strong className="text-zinc-200">{endRecord}</strong> of{' '}
-                            <strong className="text-zinc-200">{totalCount}</strong>
-                          </span>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setFilters({
-                                ...filters,
-                                sort: filters.sort === 'alphabetical' ? 'newest' : 'alphabetical',
-                                page: 1,
-                              })
-                            }
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/[0.08] hover:border-white/[0.16] text-xs text-zinc-300 hover:text-white transition-colors cursor-pointer"
-                          >
-                            <ArrowUpDown className="w-3.5 h-3.5 text-zinc-400" />
-                            <span>Sort: {filters.sort === 'alphabetical' ? 'A–Z' : 'Most Active'}</span>
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  {isStatusFiltered ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
-                      {section.items.map((project, idx) => (
-                        <div
-                          key={project.id}
-                          className="blur-to-focus-card h-full"
-                          style={{ animationDelay: `${Math.min(idx * 30, 300)}ms` }}
-                        >
-                          <ExploreBuilderCard project={project} />
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="relative group/row">
-                      {canLeft && (
-                        <button
-                          type="button"
-                          onClick={() => scrollRowBy(section.key, 'left')}
-                          aria-label={`Previous ${section.label} builds`}
-                          className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-[#0B0D12]/95 hover:bg-[#FAFAFA] text-white hover:text-[#09090B] border border-white/[0.18] shadow-[0_8px_28px_rgba(0,0,0,0.75)] backdrop-blur-md items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer"
-                        >
-                          <ChevronLeft className="w-5 h-5" />
-                        </button>
-                      )}
-
-                      <div
-                        ref={(el) => {
-                          rowRefs.current[section.key] = el;
-                        }}
-                        onScroll={() => updateRowScrollState(section.key)}
-                        className="flex gap-5 lg:gap-6 overflow-x-auto scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-stretch pb-1"
-                      >
-                        {section.items.map((project, idx) => (
-                          <div
-                            key={project.id}
-                            className="blur-to-focus-card shrink-0 w-[88%] sm:w-[calc((100%-20px)/2)] lg:w-[calc((100%-48px)/3)] snap-start flex flex-col"
-                            style={{ animationDelay: `${Math.min(idx * 30, 300)}ms` }}
-                          >
-                            <ExploreBuilderCard project={project} />
-                          </div>
-                        ))}
-                      </div>
-
-                      {canRight && (
-                        <button
-                          type="button"
-                          onClick={() => scrollRowBy(section.key, 'right')}
-                          aria-label={`More ${section.label} builds`}
-                          title={`More ${section.label} builds`}
-                          className="flex absolute right-2 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-[#0B0D12]/95 hover:bg-[#FAFAFA] text-white hover:text-[#09090B] border border-white/[0.18] shadow-[0_8px_28px_rgba(0,0,0,0.75)] backdrop-blur-md items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer"
-                        >
-                          <ChevronRight className="w-5 h-5" />
-                        </button>
-                      )}
-                    </div>
-                  )}
+            <div className="space-y-6">
+              {/* Row 1: 60/40 Asymmetric Bento Showcase */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                <div className="lg:col-span-7 blur-to-focus-card">
+                  <BentoFlagshipCard project={activeItems[0]} />
                 </div>
-              );
-            })
+                <div
+                  className="lg:col-span-5 blur-to-focus-card"
+                  style={{ animationDelay: '45ms' }}
+                >
+                  <BentoGridCard project={activeItems[1]} />
+                </div>
+              </div>
+
+              {/* Row 2+: Balanced 3-Column Dark-Glass Bento Grid */}
+              {activeItems.length > 2 && (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
+                  {activeItems.slice(2).map((project, idx) => (
+                    <div
+                      key={project.id}
+                      className="blur-to-focus-card h-full"
+                      style={{ animationDelay: `${Math.min((idx + 2) * 35, 320)}ms` }}
+                    >
+                      <BentoGridCard project={project} />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
         </section>
 
