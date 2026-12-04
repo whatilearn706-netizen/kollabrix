@@ -560,6 +560,39 @@ export default function ExploreProjectsPage() {
     };
   }, [projects]);
 
+  const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const [rowScrollState, setRowScrollState] = useState<
+    Record<string, { canLeft: boolean; canRight: boolean }>
+  >({});
+
+  const updateRowScrollState = useCallback((key: string) => {
+    const el = rowRefs.current[key];
+    if (!el) return;
+    const canLeft = el.scrollLeft > 12;
+    const canRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 12;
+    setRowScrollState((prev) => {
+      const cur = prev[key];
+      if (cur && cur.canLeft === canLeft && cur.canRight === canRight) return prev;
+      return { ...prev, [key]: { canLeft, canRight } };
+    });
+  }, []);
+
+  const scrollRowBy = useCallback((key: string, dir: 'left' | 'right') => {
+    const el = rowRefs.current[key];
+    if (!el) return;
+    const step = Math.max(el.clientWidth * 0.72, 320);
+    el.scrollBy({ left: dir === 'right' ? step : -step, behavior: 'smooth' });
+  }, []);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      lifecycleSections.forEach((sec) => updateRowScrollState(sec.key));
+    }, 60);
+    return () => clearTimeout(t);
+  }, [lifecycleSections, updateRowScrollState]);
+
+  const isStatusFiltered = Boolean(filters.status && filters.status !== 'All');
+
   const startRecord = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
   const endRecord = Math.min(currentPage * pageSize, totalCount);
 
@@ -749,68 +782,144 @@ export default function ExploreProjectsPage() {
               </div>
             </div>
           ) : (
-            lifecycleSections.map((section, sIdx) => (
-              <div key={section.key} className="space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
-                  <div className="flex items-center gap-3">
-                    <span
-                      className={`w-2 h-2 rounded-full ${
-                        section.key === 'Recruiting'
-                          ? 'bg-emerald-400 animate-pulse'
-                          : section.key === 'In Progress'
-                          ? 'bg-zinc-200'
-                          : 'bg-zinc-500'
-                      }`}
-                    />
-                    <h2 className="text-base sm:text-lg font-semibold text-white">
-                      {section.label}
-                    </h2>
-                    <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-zinc-400 tabular-nums">
-                      {section.items.length}
-                    </span>
-                    <span className="hidden md:inline text-xs text-zinc-500">
-                      · {section.subtitle}
-                    </span>
+            lifecycleSections.map((section, sIdx) => {
+              const scrollInfo = rowScrollState[section.key];
+              const canLeft = scrollInfo?.canLeft ?? false;
+              const canRight = scrollInfo?.canRight ?? section.items.length > 3;
+
+              return (
+                <div key={section.key} className="space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          section.key === 'Recruiting'
+                            ? 'bg-emerald-400 animate-pulse'
+                            : section.key === 'In Progress'
+                            ? 'bg-zinc-200'
+                            : 'bg-zinc-500'
+                        }`}
+                      />
+                      <h2 className="text-base sm:text-lg font-semibold text-white">
+                        {section.label}
+                      </h2>
+                      <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-zinc-400 tabular-nums">
+                        {section.items.length}
+                      </span>
+                      <span className="hidden md:inline text-xs text-zinc-500">
+                        · {section.subtitle}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3 text-xs">
+                      {!isStatusFiltered && section.items.length > 3 && (
+                        <div className="hidden sm:flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => scrollRowBy(section.key, 'left')}
+                            disabled={!canLeft}
+                            aria-label={`Scroll ${section.label} left`}
+                            className="w-7 h-7 rounded-lg bg-[#0B0D12] border border-white/[0.1] text-zinc-300 hover:text-white hover:border-white/[0.22] disabled:opacity-35 flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            <ChevronLeft className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => scrollRowBy(section.key, 'right')}
+                            disabled={!canRight}
+                            aria-label={`Scroll ${section.label} right`}
+                            className="w-7 h-7 rounded-lg bg-[#0B0D12] border border-white/[0.1] text-zinc-300 hover:text-white hover:border-white/[0.22] disabled:opacity-35 flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
+
+                      {sIdx === 0 && (
+                        <>
+                          <span className="text-zinc-500 hidden sm:inline">
+                            Showing <strong className="text-zinc-200">{startRecord}</strong>–<strong className="text-zinc-200">{endRecord}</strong> of{' '}
+                            <strong className="text-zinc-200">{totalCount}</strong>
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFilters({
+                                ...filters,
+                                sort: filters.sort === 'alphabetical' ? 'newest' : 'alphabetical',
+                                page: 1,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/[0.08] hover:border-white/[0.16] text-xs text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                          >
+                            <ArrowUpDown className="w-3.5 h-3.5 text-zinc-400" />
+                            <span>Sort: {filters.sort === 'alphabetical' ? 'A–Z' : 'Most Active'}</span>
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
 
-                  {sIdx === 0 && (
-                    <div className="flex items-center gap-3 text-xs">
-                      <span className="text-zinc-500 hidden sm:inline">
-                        Showing <strong className="text-zinc-200">{startRecord}</strong>–<strong className="text-zinc-200">{endRecord}</strong> of{' '}
-                        <strong className="text-zinc-200">{totalCount}</strong>
-                      </span>
+                  {isStatusFiltered ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
+                      {section.items.map((project, idx) => (
+                        <div
+                          key={project.id}
+                          className="blur-to-focus-card h-full"
+                          style={{ animationDelay: `${Math.min(idx * 30, 300)}ms` }}
+                        >
+                          <ExploreBuilderCard project={project} />
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="relative group/row">
+                      {canLeft && (
+                        <button
+                          type="button"
+                          onClick={() => scrollRowBy(section.key, 'left')}
+                          aria-label={`Previous ${section.label} builds`}
+                          className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-[#0B0D12]/95 hover:bg-[#FAFAFA] text-white hover:text-[#09090B] border border-white/[0.18] shadow-[0_8px_28px_rgba(0,0,0,0.75)] backdrop-blur-md items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                        >
+                          <ChevronLeft className="w-5 h-5" />
+                        </button>
+                      )}
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setFilters({
-                            ...filters,
-                            sort: filters.sort === 'alphabetical' ? 'newest' : 'alphabetical',
-                            page: 1,
-                          })
-                        }
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/[0.08] hover:border-white/[0.16] text-xs text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                      <div
+                        ref={(el) => {
+                          rowRefs.current[section.key] = el;
+                        }}
+                        onScroll={() => updateRowScrollState(section.key)}
+                        className="flex gap-5 lg:gap-6 overflow-x-auto scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-stretch pb-1"
                       >
-                        <ArrowUpDown className="w-3.5 h-3.5 text-zinc-400" />
-                        <span>Sort: {filters.sort === 'alphabetical' ? 'A–Z' : 'Most Active'}</span>
-                      </button>
+                        {section.items.map((project, idx) => (
+                          <div
+                            key={project.id}
+                            className="blur-to-focus-card shrink-0 w-[88%] sm:w-[calc((100%-20px)/2)] lg:w-[calc((100%-48px)/3)] snap-start flex flex-col"
+                            style={{ animationDelay: `${Math.min(idx * 30, 300)}ms` }}
+                          >
+                            <ExploreBuilderCard project={project} />
+                          </div>
+                        ))}
+                      </div>
+
+                      {canRight && (
+                        <button
+                          type="button"
+                          onClick={() => scrollRowBy(section.key, 'right')}
+                          aria-label={`More ${section.label} builds`}
+                          title={`More ${section.label} builds`}
+                          className="flex absolute right-2 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-[#0B0D12]/95 hover:bg-[#FAFAFA] text-white hover:text-[#09090B] border border-white/[0.18] shadow-[0_8px_28px_rgba(0,0,0,0.75)] backdrop-blur-md items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                        >
+                          <ChevronRight className="w-5 h-5" />
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
-                  {section.items.map((project, idx) => (
-                    <div
-                      key={project.id}
-                      className="blur-to-focus-card h-full"
-                      style={{ animationDelay: `${Math.min(idx * 30, 300)}ms` }}
-                    >
-                      <ExploreBuilderCard project={project} />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </section>
 

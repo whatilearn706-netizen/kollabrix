@@ -1047,54 +1047,61 @@ export default function TeammatesPage() {
               </div>
             </div>
 
-            {/* Cards Grid (Spacious 2-Column) */}
-            {isLoading ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch">
-                {Array.from({ length: 4 }).map((_, n) => (
-                  <TeammateCardSkeleton key={n} />
-                ))}
-              </div>
-            ) : filteredMatches.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch">
-                {filteredMatches.map((match, idx) => (
-                  <div
-                    key={match.profile.user_id}
-                    className="blur-to-focus-card h-full"
-                    style={{ animationDelay: `${Math.min(idx * 30, 300)}ms` }}
-                  >
-                    <TeammateDossierCard
-                      match={match}
-                      isCurrentUser={Boolean(user?.id && match.profile.user_id === user.id)}
-                      isInvited={invitedUserIds.includes(match.profile.user_id)}
-                      isTopMatch={idx === 0 && !(user?.id && match.profile.user_id === user.id)}
-                      isAuthenticated={Boolean(user)}
-                      onInvite={handleOpenInvite}
-                    />
+            {/* Cards Viewport (Borderless Scroll-Blur Window so page & filters remain steady) */}
+            <div className="relative overflow-hidden">
+              <div className="scroll-blur-curtain-top" />
+              <div className="scroll-blur-curtain-bottom" />
+
+              <div className="tech-scroll-viewport blur-focus-scroll lg:pr-2 py-4">
+                {isLoading ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch">
+                    {Array.from({ length: 4 }).map((_, n) => (
+                      <TeammateCardSkeleton key={n} />
+                    ))}
                   </div>
-                ))}
-              </div>
-            ) : (
-              <div className="p-12 rounded-3xl bg-[#0B0D12] border border-white/[0.08] text-center space-y-4 my-4 max-w-lg mx-auto">
-                <div className="w-12 h-12 rounded-2xl bg-white/[0.05] border border-white/[0.1] flex items-center justify-center mx-auto text-zinc-300">
-                  <Users className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="text-base font-semibold text-white">No Matching Builders Found</h3>
-                  <p className="text-xs text-zinc-400 mt-1 max-w-sm mx-auto">
-                    Try clearing your skill/role filters or disabling the verified-only toggle.
-                  </p>
-                </div>
-                {(searchQuery || selectedSkill !== 'All' || selectedRoleGroup !== 'All' || verifiedOnly) && (
-                  <button
-                    type="button"
-                    onClick={handleResetFilters}
-                    className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs font-medium text-white cursor-pointer"
-                  >
-                    Reset All Filters
-                  </button>
+                ) : filteredMatches.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch">
+                    {filteredMatches.map((match, idx) => (
+                      <div
+                        key={match.profile.user_id}
+                        className="blur-to-focus-card h-full"
+                        style={{ animationDelay: `${Math.min(idx * 30, 300)}ms` }}
+                      >
+                        <TeammateDossierCard
+                          match={match}
+                          isCurrentUser={Boolean(user?.id && match.profile.user_id === user.id)}
+                          isInvited={invitedUserIds.includes(match.profile.user_id)}
+                          isTopMatch={idx === 0 && !(user?.id && match.profile.user_id === user.id)}
+                          isAuthenticated={Boolean(user)}
+                          onInvite={handleOpenInvite}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="p-12 rounded-3xl bg-[#0B0D12] border border-white/[0.08] text-center space-y-4 my-4 max-w-lg mx-auto">
+                    <div className="w-12 h-12 rounded-2xl bg-white/[0.05] border border-white/[0.1] flex items-center justify-center mx-auto text-zinc-300">
+                      <Users className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-semibold text-white">No Matching Builders Found</h3>
+                      <p className="text-xs text-zinc-400 mt-1 max-w-sm mx-auto">
+                        Try clearing your skill/role filters or disabling the verified-only toggle.
+                      </p>
+                    </div>
+                    {(searchQuery || selectedSkill !== 'All' || selectedRoleGroup !== 'All' || verifiedOnly) && (
+                      <button
+                        type="button"
+                        onClick={handleResetFilters}
+                        className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs font-medium text-white cursor-pointer"
+                      >
+                        Reset All Filters
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
-            )}
+            </div>
           </div>
         </div>
 
