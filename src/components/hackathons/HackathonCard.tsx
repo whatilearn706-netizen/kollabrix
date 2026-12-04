@@ -100,23 +100,15 @@ export function HackathonCard({
 
       {/* Card Header & Banner Section */}
       <div>
-        {/* Banner with Floating Badges */}
-        <div className="h-36 sm:h-40 overflow-hidden relative border-b border-white/10 bg-[#05070b]">
+        {/* Banner with Top Mode/Status Badge */}
+        <div className="h-40 sm:h-44 overflow-hidden relative border-b border-white/10 bg-[#05070b]">
           <Link href={`/hackathons/${hackathon.id}`} className="block w-full h-full cursor-pointer">
             {cardBanner ? (
-              <div className="relative w-full h-full overflow-hidden flex items-center justify-center bg-black">
-                <img
-                  src={cardBanner}
-                  alt=""
-                  className="absolute inset-0 w-full h-full object-cover blur-md opacity-35 scale-110 pointer-events-none"
-                  aria-hidden="true"
-                />
-                <img
-                  src={cardBanner}
-                  alt={hackathon.title}
-                  className="w-full h-full object-contain object-center relative z-10 group-hover:scale-105 transition-transform duration-500 ease-out"
-                />
-              </div>
+              <img
+                src={cardBanner}
+                alt={hackathon.title}
+                className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 ease-out"
+              />
             ) : (
               <div className="w-full h-full bg-gradient-to-br from-[#0e131d] via-[#090C12] to-black flex items-center justify-center relative">
                 <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-white/10 via-zinc-700/5 to-transparent" />
@@ -137,8 +129,8 @@ export function HackathonCard({
             )}
           </Link>
 
-          {/* Dark Overlay Gradient for text readability */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/30 pointer-events-none" />
+          {/* Dark Overlay Gradient only at top/bottom corners for icons */}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/35 pointer-events-none" />
 
           {/* Floating Top Pill for Sponsored Challenges */}
           {isSponsored ? (
@@ -166,25 +158,6 @@ export function HackathonCard({
             </div>
           )}
 
-          {/* Logo Badge on Banner Bottom Left */}
-          {logoUrl && (
-            <div className="absolute bottom-2 left-3 z-10 flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-white p-1 border border-white/40 shadow-xl flex items-center justify-center shrink-0">
-                <img
-                  src={logoUrl}
-                  alt={companyName}
-                  className="w-full h-full object-contain"
-                  onError={(e) => {
-                    (e.target as HTMLElement).style.display = 'none';
-                  }}
-                />
-              </div>
-              <span className="text-[11px] font-black text-white drop-shadow-md truncate max-w-[160px]">
-                {companyName}
-              </span>
-            </div>
-          )}
-
           {/* Bookmark Button (Top Right) */}
           <div className="absolute bottom-2 right-2.5 z-10">
             {onToggleSave && (
@@ -206,6 +179,27 @@ export function HackathonCard({
 
         {/* Card Body */}
         <div className="p-5 space-y-3.5">
+          {/* Organizer Badge Below Banner (Never Overlaps Poster Artwork) */}
+          {(logoUrl || companyName) && (
+            <div className="flex items-center gap-2">
+              {logoUrl && (
+                <div className="w-6 h-6 rounded-lg bg-white p-0.5 border border-white/20 shadow-xs flex items-center justify-center shrink-0">
+                  <img
+                    src={logoUrl}
+                    alt={companyName}
+                    className="w-full h-full object-contain"
+                    onError={(e) => {
+                      (e.target as HTMLElement).style.display = 'none';
+                    }}
+                  />
+                </div>
+              )}
+              <span className="text-[11px] font-bold text-zinc-300 truncate">
+                {companyName}
+              </span>
+            </div>
+          )}
+
           {/* Status Badges Row (Mode, Verified, Enrollment) */}
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-1.5 flex-wrap">

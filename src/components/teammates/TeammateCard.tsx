@@ -22,6 +22,22 @@ interface TeammateCardProps {
   isInvited?: boolean;
 }
 
+function formatShortCourse(course?: string | null): string {
+  if (!course) return '';
+  return course
+    .replace(/Bachelor\s+of\s+Technology/gi, 'B.Tech')
+    .replace(/Master\s+of\s+Technology/gi, 'M.Tech')
+    .replace(/Bachelor\s+of\s+Computer\s+Applications/gi, 'BCA')
+    .replace(/Master\s+of\s+Computer\s+Applications/gi, 'MCA')
+    .replace(/Computer\s+Science\s*(?:&|and)\s*Engineering/gi, 'CSE')
+    .replace(/Computer\s+Science/gi, 'CS')
+    .replace(/Information\s+Technology/gi, 'IT')
+    .replace(/Electronics\s*(?:&|and)\s*Communication(?:\s+Engineering)?/gi, 'ECE')
+    .replace(/Mechanical\s+Engineering/gi, 'Mech')
+    .replace(/\s*-\s*CSE/gi, ' CSE')
+    .trim();
+}
+
 export function TeammateCard({ match, onInvite, isInvited = false }: TeammateCardProps) {
   const { theme, isDark } = useSiteTheme();
   const { user } = useAuth();
@@ -97,12 +113,22 @@ export function TeammateCard({ match, onInvite, isInvited = false }: TeammateCar
           </div>
 
           <div className="shrink-0">
-            <span
-              className={`text-xs font-black px-2.5 py-1 rounded-full border flex items-center gap-1 font-mono tabular-nums tracking-tight shadow-2xs transition-transform duration-200 group-hover:scale-105 ${scoreBadgeColor}`}
-            >
-              <Sparkles className="w-3 h-3 text-current" />
-              <span>{match_score}% Match</span>
-            </span>
+            {user ? (
+              <span
+                className={`text-xs font-black px-2.5 py-1 rounded-full border flex items-center gap-1 font-mono tabular-nums tracking-tight shadow-2xs transition-transform duration-200 group-hover:scale-105 ${scoreBadgeColor}`}
+              >
+                <Sparkles className="w-3 h-3 text-current" />
+                <span>{match_score}% Match</span>
+              </span>
+            ) : (
+              <Link
+                href="/login?next=%2Fteammates"
+                className="text-[10px] font-semibold px-2.5 py-1 rounded-full border border-white/15 bg-white/[0.04] text-zinc-400 hover:text-white hover:border-white/30 transition-colors flex items-center gap-1"
+              >
+                <Sparkles className="w-3 h-3 text-zinc-400" />
+                <span>Sign in for Match %</span>
+              </Link>
+            )}
           </div>
         </div>
 
@@ -121,7 +147,7 @@ export function TeammateCard({ match, onInvite, isInvited = false }: TeammateCar
               className="truncate font-medium text-[11px] sm:text-xs flex-1 min-w-0"
               title={`${profile.course ? `${profile.course} • ` : ''}${profile.college || ''}`}
             >
-              {profile.course ? `${profile.course} • ` : ''}
+              {profile.course ? `${formatShortCourse(profile.course)} • ` : ''}
               {profile.college || 'Campus Builder'}
             </span>
             {profile.college && (

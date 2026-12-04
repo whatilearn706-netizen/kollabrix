@@ -61,6 +61,7 @@ export default function HackathonsPage() {
   const [selectedMode, setSelectedMode] = useState<string>('All');
   const [selectedTheme, setSelectedTheme] = useState<string>('All');
   const [onlyOpen, setOnlyOpen] = useState(false);
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState<boolean>(() => !cachedHackathons);
@@ -678,8 +679,30 @@ export default function HackathonsPage() {
         </div>
       </div>
 
+      {/* Mobile Compact Search + Filter Drawer Toggle */}
+      <div className="flex sm:hidden items-center justify-between gap-2">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            placeholder="Search hackathons..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#090C12] border border-white/10 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowMobileFilters((v) => !v)}
+          className="px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-white flex items-center gap-1.5 shrink-0"
+        >
+          <Filter className="w-3.5 h-3.5" />
+          <span>{showMobileFilters ? 'Hide' : 'Filters'}</span>
+        </button>
+      </div>
+
       {/* Filter and Search Bar */}
-      <div className="rounded-3xl bg-[#090C12] border border-white/10 p-5 space-y-4 shadow-sm">
+      <div className={`${showMobileFilters ? 'block' : 'hidden sm:block'} rounded-3xl bg-[#090C12] border border-white/10 p-5 space-y-4 shadow-sm`}>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {/* Keyword Search */}
           <div className="relative">

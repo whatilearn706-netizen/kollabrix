@@ -417,6 +417,7 @@ export default function TeammatesPage() {
   const [selectedSkill, setSelectedSkill] = useState<string>('All');
   const [selectedRole, setSelectedRole] = useState<string>('All');
   const [minScore, setMinScore] = useState<number>(0);
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
 
   const [isLoading, setIsLoading] = useState<boolean>(() => !cachedProfiles);
   const [inviteModalCandidate, setInviteModalCandidate] = useState<Profile | null>(null);
@@ -949,6 +950,28 @@ export default function TeammatesPage() {
         </div>
       )}
 
+      {/* Mobile Compact Filter Toggle */}
+      <div className="flex sm:hidden items-center justify-between gap-2">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            placeholder="Search teammates, skills..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-9 pr-3 py-2 rounded-xl bg-charcoal-800/70 border border-white/10 text-xs text-white placeholder-slate-400 focus:outline-none"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowMobileFilters((v) => !v)}
+          className="px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-white flex items-center gap-1.5 shrink-0"
+        >
+          <Filter className="w-3.5 h-3.5" />
+          <span>{showMobileFilters ? 'Hide' : 'Filters'}</span>
+        </button>
+      </div>
+
       {/* Target Matching Context Selector */}
       <div
         style={{
@@ -956,7 +979,7 @@ export default function TeammatesPage() {
           borderColor: theme.borderColor,
           borderRadius: theme.borderRadius,
         }}
-        className="site-card p-5 sm:p-6 border space-y-4 shadow-xs"
+        className={`${showMobileFilters ? 'block' : 'hidden sm:block'} site-card p-5 sm:p-6 border space-y-4 shadow-xs`}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -1034,7 +1057,7 @@ export default function TeammatesPage() {
           borderColor: theme.borderColor,
           borderRadius: theme.borderRadius,
         }}
-        className="site-card p-5 sm:p-6 border space-y-4 shadow-xs"
+        className={`${showMobileFilters ? 'block' : 'hidden sm:block'} site-card p-5 sm:p-6 border space-y-4 shadow-xs`}
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* Search Input */}
@@ -1086,17 +1109,19 @@ export default function TeammatesPage() {
             ))}
           </select>
 
-          {/* Min Match Score */}
-          <select
-            value={minScore}
-            onChange={(e) => setMinScore(Number(e.target.value))}
-            className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-charcoal-800/70 border border-slate-200 dark:border-charcoal-700 text-xs text-slate-800 dark:text-slate-200 font-medium focus:outline-none focus:border-violet-500 transition-colors cursor-pointer"
-          >
-            <option value={0}>Any Match Score</option>
-            <option value={50}>50%+ Compatibility</option>
-            <option value={70}>70%+ High Match</option>
-            <option value={80}>80%+ Exceptional Match</option>
-          </select>
+          {/* Min Match Score (Authenticated only) */}
+          {user && (
+            <select
+              value={minScore}
+              onChange={(e) => setMinScore(Number(e.target.value))}
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-charcoal-800/70 border border-slate-200 dark:border-charcoal-700 text-xs text-slate-800 dark:text-slate-200 font-medium focus:outline-none focus:border-violet-500 transition-colors cursor-pointer"
+            >
+              <option value={0}>Any Match Score</option>
+              <option value={50}>50%+ Compatibility</option>
+              <option value={70}>70%+ High Match</option>
+              <option value={80}>80%+ Exceptional Match</option>
+            </select>
+          )}
         </div>
 
         <div className="flex items-center justify-between text-xs pt-1 font-medium">

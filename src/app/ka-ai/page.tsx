@@ -2,17 +2,20 @@
 
 import React, { useCallback, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'motion/react';
-import { RotateCcw, Sparkles } from 'lucide-react';
+import { ArrowRight, RotateCcw, Sparkles } from 'lucide-react';
 import { KaAiCinematicIntro } from '@/components/brands/KaAiCinematicIntro';
 import { KaAiParticleOrb } from '@/components/brands/KaAiParticleOrb';
 import { KaiBrandEmblem } from '@/components/ka-ai/KaiBrandLogo';
 import { getKaAiHomePath, getKollabrixHomeUrl } from '@/lib/kaBrandDomains';
 
 export default function KaAiBrandPage() {
-  const [introDone, setIntroDone] = useState(false);
+  const router = useRouter();
+  const [introDone, setIntroDone] = useState(true);
   const [introRunKey, setIntroRunKey] = useState(0);
-    const [contactName, setContactName] = useState('');
+  const [quickPrompt, setQuickPrompt] = useState('');
+  const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const [contactPhone, setContactPhone] = useState('');
   const [contactMessage, setContactMessage] = useState('');
@@ -149,14 +152,57 @@ export default function KaAiBrandPage() {
               <span>Built by <strong className="text-white">Kollabrix</strong> &rarr;</span>
             </Link>
             <h1 className="text-3xl sm:text-5xl md:text-[54px] font-medium tracking-[-0.03em] leading-[1.14]">
-              <span className="bg-gradient-to-r from-slate-500 via-white to-slate-500 bg-clip-text text-transparent">
-                Build with T1 ΛI – Smarter,
+              <span className="bg-gradient-to-r from-slate-400 via-white to-slate-400 bg-clip-text text-transparent">
+                Build with Tellver – Smarter,
               </span>
               <br />
-              <span className="bg-gradient-to-r from-slate-400 via-white to-slate-400 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-slate-300 via-white to-slate-300 bg-clip-text text-transparent">
                 Faster, Better
               </span>
             </h1>
+
+            {/* Live Interactive Prompt Bar + 3 Clickable Student Examples */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const q = quickPrompt.trim();
+                router.push(q ? `/kai-ai?q=${encodeURIComponent(q)}` : '/kai-ai');
+              }}
+              className="mt-7 w-full max-w-2xl mx-auto"
+            >
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 rounded-2xl bg-[#071026]/90 border border-white/25 shadow-[0_20px_60px_rgba(0,0,0,0.65)] backdrop-blur-xl">
+                <input
+                  type="text"
+                  value={quickPrompt}
+                  onChange={(e) => setQuickPrompt(e.target.value)}
+                  placeholder="Ask Tellver anything in English, Hinglish, or Hindi..."
+                  className="flex-1 px-4 py-2.5 bg-transparent text-sm text-white placeholder:text-slate-300 outline-none"
+                />
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-[#3B82F6] to-[#2563EB] hover:brightness-110 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-all"
+                >
+                  <span>Ask Tellver</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                {[
+                  'Explain OS deadlock in Hinglish',
+                  'Debug my Python code',
+                  'Summarize PDF notes',
+                ].map((example) => (
+                  <button
+                    key={example}
+                    type="button"
+                    onClick={() => router.push(`/kai-ai?q=${encodeURIComponent(example)}`)}
+                    className="px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/20 text-[11px] font-medium text-slate-100 transition-colors cursor-pointer"
+                  >
+                    {example}
+                  </button>
+                ))}
+              </div>
+            </form>
           </div>
 
           {/* Centered Interactive 3D Particle Wave Orb */}
@@ -212,14 +258,14 @@ export default function KaAiBrandPage() {
           <h2 className="relative z-10 text-3xl sm:text-5xl font-medium tracking-[-0.03em] bg-gradient-to-r from-slate-400 via-white to-slate-400 bg-clip-text text-transparent">
             Get in touch
           </h2>
-          <p className="relative z-10 mt-3 max-w-md text-xs sm:text-sm text-slate-400 leading-relaxed">
-            Got questions for hackathons or need technical AI assistance? T1 ΛI is here to help. Reach out and we&apos;ll get back to you as soon as possible.
+          <p className="relative z-10 mt-3 max-w-md text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Got questions for hackathons or need technical AI assistance? Tellver is here to help. Reach out and we&apos;ll get back to you as soon as possible.
           </p>
 
-          {/* Original Ultra-Clean Glass Bar with Mobile Number added in the row */}
+          {/* Original Ultra-Clean Glass Bar with Brightened Borders & Placeholders */}
           <form
             onSubmit={handleContactSubmit}
-            className="relative z-10 mt-9 w-full max-w-3xl rounded-2xl bg-[#070E24]/75 border border-white/[0.1] backdrop-blur-2xl p-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shadow-[0_24px_70px_rgba(0,0,0,0.8)]"
+            className="relative z-10 mt-9 w-full max-w-3xl rounded-2xl bg-[#070E24]/85 border border-white/20 backdrop-blur-2xl p-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shadow-[0_24px_70px_rgba(0,0,0,0.8)]"
           >
             <input
               type="text"
@@ -227,7 +273,7 @@ export default function KaAiBrandPage() {
               value={contactName}
               onChange={(e) => setContactName(e.target.value)}
               placeholder="Name"
-              className="flex-1 px-4 py-2.5 rounded-xl bg-[#040919]/90 border border-white/[0.06] focus:border-sky-400/50 text-xs sm:text-sm text-white placeholder:text-slate-500 outline-none transition-colors"
+              className="flex-1 px-4 py-2.5 rounded-xl bg-[#08122E]/95 border border-white/25 focus:border-sky-400 text-xs sm:text-sm text-white placeholder:text-slate-300 outline-none transition-colors"
             />
             <input
               type="tel"
@@ -235,7 +281,7 @@ export default function KaAiBrandPage() {
               value={contactPhone}
               onChange={(e) => setContactPhone(e.target.value)}
               placeholder="Mobile No."
-              className="flex-1 px-4 py-2.5 rounded-xl bg-[#040919]/90 border border-white/[0.06] focus:border-sky-400/50 text-xs sm:text-sm text-white placeholder:text-slate-500 outline-none font-mono transition-colors"
+              className="flex-1 px-4 py-2.5 rounded-xl bg-[#08122E]/95 border border-white/25 focus:border-sky-400 text-xs sm:text-sm text-white placeholder:text-slate-300 outline-none font-mono transition-colors"
             />
             <input
               type="email"
@@ -243,12 +289,12 @@ export default function KaAiBrandPage() {
               value={contactEmail}
               onChange={(e) => setContactEmail(e.target.value)}
               placeholder="Email"
-              className="flex-1 px-4 py-2.5 rounded-xl bg-[#040919]/90 border border-white/[0.06] focus:border-sky-400/50 text-xs sm:text-sm text-white placeholder:text-slate-500 outline-none transition-colors"
+              className="flex-1 px-4 py-2.5 rounded-xl bg-[#08122E]/95 border border-white/25 focus:border-sky-400 text-xs sm:text-sm text-white placeholder:text-slate-300 outline-none transition-colors"
             />
             <button
               type="submit"
               disabled={contactLoading}
-              className="px-6 py-2.5 rounded-xl bg-[#0A132C] hover:bg-[#111E44] border border-white/15 text-xs sm:text-sm font-medium text-slate-100 whitespace-nowrap cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
+              className="px-6 py-2.5 rounded-xl bg-[#132454] hover:bg-[#1a3170] border border-white/30 text-xs sm:text-sm font-semibold text-white whitespace-nowrap cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
             >
               {contactLoading ? 'Sending...' : 'Contact us'}
             </button>
@@ -256,7 +302,7 @@ export default function KaAiBrandPage() {
 
           {contactSent && (
             <p className="relative z-10 mt-3 text-xs font-mono text-sky-300">
-              ✓ Thanks! Your details and mobile number have been queued for the T1 ΛI team.
+              ✓ Thanks! Your details and mobile number have been queued for the Tellver team.
             </p>
           )}
         </section>
@@ -373,7 +419,7 @@ export default function KaAiBrandPage() {
           {/* Pitch-Black Lower Legal Bar Bounded by Crisp Hairlines */}
           <div className="bg-[#000000] px-6 sm:px-14 pb-8 pt-2">
             <div className="max-w-6xl mx-auto border-y border-white/15 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] sm:text-xs text-white/55">
-              <span>&copy; 2026 T1 ΛI &bull; Built by Kollabrix. All rights reserved.</span>
+              <span>&copy; 2026 Tellver &bull; Built by Kollabrix. All rights reserved.</span>
               <div className="flex items-center gap-6">
                 <Link href="/terms" className="hover:text-white/90 transition-colors">
                   Terms of Service

@@ -138,11 +138,11 @@ export default function IcpcCollegiateArenaPage() {
   const [isFacultyNoticeOpen, setIsFacultyNoticeOpen] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
 
-  // Student ICPC Streak and Points progress
+  // Student Arena Streak and Points progress (0 until authenticated/loaded)
   const [progress, setProgress] = useState<StudentIcpcProgress>({
-    streak: 1,
+    streak: 0,
     lastSolvedDate: undefined,
-    totalPoints: 350,
+    totalPoints: 0,
     solvedProblemIds: [],
   });
 
@@ -1002,12 +1002,21 @@ export default function IcpcCollegiateArenaPage() {
                 </p>
 
                 <div className="flex items-center gap-3 pt-1 flex-wrap">
+                  <a href="#practice-contests">
+                    <Button
+                      variant="primary"
+                      size="md"
+                      leftIcon={<Sparkles className="w-4 h-4 text-slate-900" />}
+                      className="bg-white hover:bg-zinc-100 text-slate-950 font-bold px-5 py-2.5 rounded-xl shadow-md border-0 text-xs"
+                    >
+                      Start Practicing
+                    </Button>
+                  </a>
                   <Button
-                    variant="primary"
+                    variant="outline"
                     size="md"
                     onClick={handleHostContestClick}
-                    leftIcon={<Sparkles className="w-4 h-4 text-cyan-300" />}
-                    className="bg-gradient-to-r from-cyan-600 via-cyan-600 to-indigo-600 hover:from-cyan-500 hover:via-cyan-500 hover:to-indigo-500 text-white font-bold px-5 py-2.5 rounded-xl shadow-md border-0 text-xs"
+                    className="border-white/20 text-slate-200 hover:text-white hover:bg-white/10 font-bold px-4 py-2.5 rounded-xl text-xs"
                   >
                     Host Faculty Lab
                   </Button>
@@ -1026,37 +1035,51 @@ export default function IcpcCollegiateArenaPage() {
                 </div>
               </div>
 
-              {/* Right Column: Sleek, Minimal Student Stats Card */}
-              <div className="flex items-center gap-5 p-4 rounded-2xl bg-charcoal-900/80 border border-charcoal-750 backdrop-blur-md shadow-xl self-start lg:self-auto">
-                {/* Streak */}
-                <div className="flex items-center gap-3 pr-5 border-r border-charcoal-750">
-                  <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 text-lg shadow-sm">
-                    🔥
+              {/* Right Column: Sleek, Minimal Student Stats Card (Real stats only when signed in) */}
+              {user ? (
+                <div className="flex items-center gap-5 p-4 rounded-2xl bg-charcoal-900/80 border border-charcoal-750 backdrop-blur-md shadow-xl self-start lg:self-auto">
+                  {/* Streak */}
+                  <div className="flex items-center gap-3 pr-5 border-r border-charcoal-750">
+                    <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 text-lg shadow-sm">
+                      🔥
+                    </div>
+                    <div>
+                      <div className="text-xs font-mono text-slate-400">Streak</div>
+                      <div className="text-base font-black text-white">
+                        {progress.streak} <span className="text-xs font-medium text-amber-400">day{progress.streak === 1 ? '' : 's'}</span>
+                      </div>
+                    </div>
                   </div>
+
+                  {/* Points */}
+                  <div className="pr-5 border-r border-charcoal-750">
+                    <div className="text-xs font-mono text-slate-400">Arena Points</div>
+                    <div className="text-base font-black text-amber-300 font-mono">
+                      {progress.totalPoints} <span className="text-[10px] text-slate-400 font-sans">pts</span>
+                    </div>
+                  </div>
+
+                  {/* Solved */}
                   <div>
-                    <div className="text-xs font-mono text-slate-400">Streak</div>
-                    <div className="text-base font-black text-white">
-                      {progress.streak} <span className="text-xs font-medium text-amber-400">day{progress.streak > 1 ? 's' : ''}</span>
+                    <div className="text-xs font-mono text-slate-400">Solved</div>
+                    <div className="text-base font-black text-emerald-400 font-mono">
+                      {progress.solvedProblemIds.length} <span className="text-[10px] text-slate-400 font-sans">probs</span>
                     </div>
                   </div>
                 </div>
-
-                {/* Points */}
-                <div className="pr-5 border-r border-charcoal-750">
-                  <div className="text-xs font-mono text-slate-400">Arena Points</div>
-                  <div className="text-base font-black text-amber-300 font-mono">
-                    {progress.totalPoints} <span className="text-[10px] text-slate-400 font-sans">pts</span>
+              ) : (
+                <div className="flex items-center gap-4 p-4 rounded-2xl bg-charcoal-900/80 border border-charcoal-750 backdrop-blur-md shadow-xl self-start lg:self-auto">
+                  <div>
+                    <div className="text-xs font-bold text-white">Track your Streak &amp; Arena Points</div>
+                    <div className="text-[11px] text-slate-400">Sign in to save solved problems and climb the leaderboard.</div>
                   </div>
+                  <Link href="/login?next=%2Ficpc">
+                    <Button size="sm" className="bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs font-bold shrink-0">
+                      Sign In
+                    </Button>
+                  </Link>
                 </div>
-
-                {/* Solved */}
-                <div>
-                  <div className="text-xs font-mono text-slate-400">Solved</div>
-                  <div className="text-base font-black text-emerald-400 font-mono">
-                    {progress.solvedProblemIds.length} <span className="text-[10px] text-slate-400 font-sans">probs</span>
-                  </div>
-                </div>
-              </div>
+              )}
             </div>
           </div>
         </section>
@@ -1277,13 +1300,9 @@ export default function IcpcCollegiateArenaPage() {
               </p>
             </div>
           ) : (
-            <div className="relative rounded-3xl border border-charcoal-800 bg-charcoal-950/40 p-2 sm:p-4 shadow-xs overflow-hidden">
-              {/* Blur Curtains for Upper & Lower Margins */}
-              <div className="scroll-blur-curtain-top" />
-              <div className="scroll-blur-curtain-bottom" />
-
-              {/* Contests Viewport with Blur-to-Focus Mask */}
-              <div className="tech-scroll-viewport blur-focus-scroll px-1 py-3">
+            <div id="practice-contests" className="relative rounded-3xl border border-charcoal-800 bg-charcoal-950/40 p-2 sm:p-4 shadow-xs overflow-hidden">
+              {/* Contests Viewport (Crisp cards, no blur) */}
+              <div className="tech-scroll-viewport px-1 py-3">
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {filteredContests.map((contest, idx) => {
                     const isUpcoming = contest.status === 'upcoming' || (contest.contestType !== 'practice' && contest.startTime && new Date() < new Date(contest.startTime));
@@ -1291,8 +1310,7 @@ export default function IcpcCollegiateArenaPage() {
                     return (
                     <div
                       key={contest.id}
-                      className="blur-to-focus-card h-full"
-                      style={{ animationDelay: `${Math.min(idx * 35, 350)}ms` }}
+                      className="h-full"
                     >
                       <div className="h-full rounded-3xl bg-charcoal-900/90 border border-charcoal-750 hover:border-cyan-500/40 transition-all duration-300 p-6 flex flex-col justify-between space-y-5 shadow-elevated group">
                         <div className="space-y-4">
