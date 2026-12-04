@@ -392,13 +392,8 @@ export default function TeammatesPage() {
   const { user, profile, openAuthModal } = useAuth();
   const { theme } = useSiteTheme();
 
-  // Instant In-Memory / Stale-While-Revalidate Cache for Real Database Profiles
-  const cachedProfiles = getPageCache<Profile[]>('kollabrix_teammates_real_v9');
-
   const [allProfiles, setAllProfiles] = useState<Profile[]>(() =>
-    cachedProfiles && cachedProfiles.length > 0
-      ? cachedProfiles.filter((p) => isCompleteProfile(p) && !isFacultyProfile(p))
-      : FALLBACK_STUDENT_PROFILES
+    FALLBACK_STUDENT_PROFILES.filter((p) => isCompleteProfile(p) && !isFacultyProfile(p))
   );
   const [userProjects, setUserProjects] = useState<Project[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>('peer');
@@ -412,7 +407,7 @@ export default function TeammatesPage() {
   const [sortBy, setSortBy] = useState<'match' | 'name'>('match');
   const [showMobileFilters, setShowMobileFilters] = useState(false);
 
-  const [isLoading, setIsLoading] = useState<boolean>(() => !cachedProfiles);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
   const [inviteModalCandidate, setInviteModalCandidate] = useState<Profile | null>(null);
   const [inviteModalScore, setInviteModalScore] = useState<number | undefined>();
 
@@ -645,6 +640,17 @@ export default function TeammatesPage() {
       sessionStorage.removeItem('linkora_cache_kollabrix_teammates_real_v7');
       sessionStorage.removeItem('linkora_cache_kollabrix_teammates_real_v8');
     } catch {}
+  }, []);
+
+  // Hydrate cached teammates post-mount to avoid SSR hydration mismatches
+  useEffect(() => {
+    const cached = getPageCache<Profile[]>('kollabrix_teammates_real_v9');
+    if (Array.isArray(cached) && cached.length > 0) {
+      const cleanCached = cached.filter((p) => isCompleteProfile(p) && !isFacultyProfile(p));
+      if (cleanCached.length > 0) {
+        setAllProfiles(cleanCached);
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -902,10 +908,10 @@ export default function TeammatesPage() {
       {/* Subtle Smoked-Champagne Obsidian Studio Wash */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 inset-x-0 h-[440px] z-0"
+        className="pointer-events-none absolute -top-24 inset-x-0 h-[460px] z-0"
         style={{
           background:
-            'radial-gradient(ellipse 75% 320px at 38% 0%, rgba(168, 138, 102, 0.14) 0%, rgba(110, 90, 68, 0.06) 45%, rgba(5, 6, 8, 0) 78%)',
+            'radial-gradient(ellipse 78% 340px at 38% 0%, rgba(178, 146, 108, 0.20) 0%, rgba(120, 96, 70, 0.09) 45%, rgba(5, 6, 8, 0) 78%)',
         }}
       />
 
@@ -984,7 +990,7 @@ export default function TeammatesPage() {
         {/* 2-Pane Layout: Left Sticky Match Sidebar (~25%) + Right Spacious 2-Col Builder Roster (~75%) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
           {/* Left Sticky Sidebar */}
-          <div className={`${showMobileFilters ? 'block' : 'hidden lg:block'} lg:col-span-3`}>
+          <div className={`${showMobileFilters ? 'block' : 'hidden lg:block'} lg:col-span-3 lg:sticky lg:top-24`}>
             <TeammatesMatchRail
               selectedProjectId={selectedProjectId}
               userProjects={userProjects}

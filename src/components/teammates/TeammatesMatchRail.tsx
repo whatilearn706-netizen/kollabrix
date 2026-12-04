@@ -39,7 +39,7 @@ export function TeammatesMatchRail({
   onToggleVerifiedOnly,
 }: TeammatesMatchRailProps) {
   return (
-    <aside className="rounded-3xl bg-[#0B0D12] border border-white/[0.08] p-5 sm:p-6 space-y-6 lg:sticky lg:top-24 shadow-2xl">
+    <aside className="rounded-3xl bg-[#0B0D12] border border-white/[0.08] p-5 sm:p-6 space-y-6 shadow-2xl">
       {/* Section 1: Single Clean Target Selector */}
       <div className="space-y-2.5">
         <label

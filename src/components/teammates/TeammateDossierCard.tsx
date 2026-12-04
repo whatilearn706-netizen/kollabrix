@@ -42,7 +42,7 @@ export function TeammateDossierCard({
                 name={profile.display_name}
                 src={profile.avatar_url}
                 size="md"
-                className="w-11 h-11 text-sm ring-1 ring-white/[0.12] hover:ring-white/30 transition-all"
+                className="!w-11 !h-11 text-sm ring-1 ring-white/[0.12] hover:ring-white/30 transition-all"
               />
             </Link>
 
