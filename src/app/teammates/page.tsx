@@ -13,28 +13,20 @@ import {
   compareTeammateMatches,
   isFacultyProfile,
 } from '@/lib/teammateMatching';
-import { TeammateCard } from '@/components/teammates/TeammateCard';
+import { TeammateDossierCard } from '@/components/teammates/TeammateDossierCard';
+import {
+  RoleBucket,
+  TeammatesMatchRail,
+} from '@/components/teammates/TeammatesMatchRail';
 import { InviteTeammateModal } from '@/components/teammates/InviteTeammateModal';
 import { TeammateCardSkeleton } from '@/components/ui/Skeleton';
-import { Input } from '@/components/ui/Input';
-import { Button } from '@/components/ui/Button';
 import { useRouter } from 'next/navigation';
 import {
   Users,
-  Sparkles,
-  Search,
-  Filter,
-  Briefcase,
-  SlidersHorizontal,
   RefreshCw,
-  FolderPlus,
-  GraduationCap,
-  Trophy,
-  Users2,
-  ShieldCheck,
   ShieldAlert,
   ArrowRight,
-  CheckCircle2,
+  SlidersHorizontal,
 } from 'lucide-react';
 import Link from 'next/link';
 import { getPageCache, setPageCache } from '@/lib/cache/pageDataCache';
@@ -415,8 +407,9 @@ export default function TeammatesPage() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSkill, setSelectedSkill] = useState<string>('All');
-  const [selectedRole, setSelectedRole] = useState<string>('All');
-  const [minScore, setMinScore] = useState<number>(0);
+  const [selectedRoleGroup, setSelectedRoleGroup] = useState<string>('All');
+  const [verifiedOnly, setVerifiedOnly] = useState<boolean>(false);
+  const [sortBy, setSortBy] = useState<'match' | 'name'>('match');
   const [showMobileFilters, setShowMobileFilters] = useState(false);
 
   const [isLoading, setIsLoading] = useState<boolean>(() => !cachedProfiles);
@@ -788,36 +781,57 @@ export default function TeammatesPage() {
     );
   }, [allProfiles, activeProject, profile, user, existingMemberIds, matchWeights, suspendedUserIds, facultyUserIds]);
 
-  // Extract unique skills and roles from available candidates for filters
+  // Extract unique skills and compute simplified role buckets with live counts
   const availableSkills = useMemo(() => {
     const set = new Set<string>();
     matches.forEach((m) => m.profile.skills?.forEach((s) => set.add(s)));
     return Array.from(set).sort();
   }, [matches]);
 
-  const availableRoles = useMemo(() => {
-    const set = new Set<string>();
-    matches.forEach((m) => m.profile.preferred_roles?.forEach((r) => set.add(r)));
-    return Array.from(set).sort();
+  const roleMatchesBucket = (match: TeammateMatch, bucketId: string): boolean => {
+    if (bucketId === 'All') return true;
+    const text = [
+      ...(match.profile.preferred_roles || []),
+      match.profile.bio || '',
+    ]
+      .join(' ')
+      .toLowerCase();
+    if (bucketId === 'fullstack') return text.includes('full') || text.includes('lead');
+    if (bucketId === 'backend') return text.includes('backend') || text.includes('system') || text.includes('devops');
+    if (bucketId === 'frontend') return text.includes('front') || text.includes('ui') || text.includes('design');
+    if (bucketId === 'aiml') return text.includes('ai') || text.includes('ml') || text.includes('machine') || text.includes('vision');
+    return true;
+  };
+
+  const roleBuckets: RoleBucket[] = useMemo(() => {
+    const defs = [
+      { id: 'All', label: 'All Builders' },
+      { id: 'fullstack', label: 'Full-Stack' },
+      { id: 'backend', label: 'Backend & Systems' },
+      { id: 'frontend', label: 'Frontend / UI' },
+      { id: 'aiml', label: 'AI / ML' },
+    ];
+    return defs.map((def) => ({
+      id: def.id,
+      label: def.label,
+      count: matches.filter((m) => roleMatchesBucket(m, def.id)).length,
+    }));
   }, [matches]);
 
-  // Apply search and filter
+  // Apply search, role bucket, skill, verified toggle, and sort
   const filteredMatches = useMemo(() => {
-    return matches.filter((m) => {
-      // Score filter
-      if (m.match_score < minScore) return false;
+    const list = matches.filter((m) => {
+      if (verifiedOnly && !m.profile.college_verified) return false;
 
-      // Search query (name, username, bio, skills)
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const nameMatch = m.profile.display_name.toLowerCase().includes(q);
-        const userMatch = m.profile.username.toLowerCase().includes(q);
+        const collegeMatch = m.profile.college?.toLowerCase().includes(q);
         const bioMatch = m.profile.bio?.toLowerCase().includes(q);
         const skillMatch = m.profile.skills?.some((s) => s.toLowerCase().includes(q));
-        if (!nameMatch && !userMatch && !bioMatch && !skillMatch) return false;
+        if (!nameMatch && !collegeMatch && !bioMatch && !skillMatch) return false;
       }
 
-      // Skill filter
       if (selectedSkill !== 'All') {
         const hasSkill = m.profile.skills?.some(
           (s) => s.toLowerCase() === selectedSkill.toLowerCase()
@@ -825,17 +839,18 @@ export default function TeammatesPage() {
         if (!hasSkill) return false;
       }
 
-      // Role filter
-      if (selectedRole !== 'All') {
-        const hasRole = m.profile.preferred_roles?.some(
-          (r) => r.toLowerCase() === selectedRole.toLowerCase()
-        );
-        if (!hasRole) return false;
-      }
+      if (!roleMatchesBucket(m, selectedRoleGroup)) return false;
 
       return true;
     });
-  }, [matches, searchQuery, selectedSkill, selectedRole, minScore]);
+
+    if (sortBy === 'name') {
+      return [...list].sort((a, b) =>
+        a.profile.display_name.localeCompare(b.profile.display_name)
+      );
+    }
+    return list;
+  }, [matches, verifiedOnly, searchQuery, selectedSkill, selectedRoleGroup, sortBy]);
 
   const handleOpenInvite = (candMatch: TeammateMatch) => {
     if (user && candMatch.profile.user_id === user.id) return;
@@ -875,369 +890,222 @@ export default function TeammatesPage() {
     setInviteModalScore(candMatch.match_score);
   };
 
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setSelectedSkill('All');
+    setSelectedRoleGroup('All');
+    setVerifiedOnly(false);
+  };
+
   return (
-    <div className="w-full max-w-[1840px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-16 py-10 space-y-8">
-      {/* Page Header */}
+    <div className="min-h-screen bg-[#050608] text-zinc-100 relative overflow-x-clip selection:bg-white/20 selection:text-white">
+      {/* Subtle Smoked-Champagne Obsidian Studio Wash */}
       <div
-        style={{ borderColor: theme.borderColor }}
-        className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-6"
-      >
-        <div>
-          <div
-            className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider mb-2 font-bold text-zinc-300"
-          >
-            <Sparkles className="w-4 h-4 text-zinc-300" />
-            <span>{theme.teammatesBadgeText || 'Campus Builder Network'}</span>
-          </div>
-          <h1
-            style={{ color: theme.headingColor }}
-            className="text-3xl sm:text-4xl font-black tracking-tight"
-          >
-            {theme.teammatesTitle || 'Find Teammates & Collaborators'}
-          </h1>
-          <p
-            style={{ color: theme.bodyTextColor }}
-            className="mt-1 text-xs sm:text-sm max-w-2xl opacity-80"
-          >
-            {theme.teammatesSubtitle || 'Discover student collaborators with complementary skills and shared project goals.'}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={loadData}
-            leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />}
-            className="border-white/10 bg-white/[0.04] text-slate-300 hover:text-white hover:bg-white/[0.08] font-bold"
-          >
-            Refresh Candidates
-          </Button>
-          {!isFacultyUser(user, profile) && (
-            <Link href="/projects/new">
-              <button
-                type="button"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider bg-gradient-to-r from-slate-100 via-slate-200 to-slate-300 hover:from-white hover:to-slate-100 text-slate-950 shadow-sm border border-white/40 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-              >
-                <FolderPlus className="w-4 h-4 text-slate-950 stroke-[2.5]" />
-                <span className="text-slate-950 font-black">Start New Project</span>
-              </button>
-            </Link>
-          )}
-        </div>
-      </div>
-
-      {/* Unverified Student Alert Banner */}
-      {user && profile && !profile.college_verified && !user?.user_metadata?.college_verified && profile.role !== 'teacher' && (
-        <div className="p-4 rounded-2xl bg-[#0c1017]/95 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-md">
-          <div className="flex items-center gap-2.5">
-            <ShieldAlert className="w-5 h-5 text-slate-300 shrink-0" />
-            <div>
-              <span className="font-bold text-white block">Your Profile is Unverified in Teammates</span>
-              <span className="text-slate-400 text-[11px]">
-                Unverified student profiles are hidden from collegiate teammate search. Verify your physical college ID card &amp; Face ID to appear in search and receive hackathon invitations.
-              </span>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => openProfileEditModal(4)}
-            className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-slate-100 via-slate-200 to-slate-300 hover:from-white hover:to-slate-100 text-slate-950 font-black text-xs uppercase tracking-wider shrink-0 cursor-pointer shadow-md border border-white/40 transition-all flex items-center gap-1.5"
-          >
-            <span>Verify Student ID (30s)</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
-      {/* Mobile Compact Filter Toggle */}
-      <div className="flex sm:hidden items-center justify-between gap-2">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            placeholder="Search teammates, skills..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-charcoal-800/70 border border-white/10 text-xs text-white placeholder-slate-400 focus:outline-none"
-          />
-        </div>
-        <button
-          type="button"
-          onClick={() => setShowMobileFilters((v) => !v)}
-          className="px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-white flex items-center gap-1.5 shrink-0"
-        >
-          <Filter className="w-3.5 h-3.5" />
-          <span>{showMobileFilters ? 'Hide' : 'Filters'}</span>
-        </button>
-      </div>
-
-      {/* Target Matching Context Selector */}
-      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 inset-x-0 h-[440px] z-0"
         style={{
-          backgroundColor: theme.surfaceColor,
-          borderColor: theme.borderColor,
-          borderRadius: theme.borderRadius,
-        }}
-        className={`${showMobileFilters ? 'block' : 'hidden sm:block'} site-card p-5 sm:p-6 border space-y-4 shadow-xs`}
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Briefcase className="w-4 h-4 text-slate-300 shrink-0" />
-            <h3
-              style={{ color: theme.headingColor }}
-              className="text-sm font-bold"
-            >
-              Target Project for Recommendations:
-            </h3>
-          </div>
-          <span
-            style={{ color: theme.mutedTextColor }}
-            className="text-xs font-medium"
-          >
-            {activeProject
-              ? `Matching students for "${activeProject.title}"`
-              : 'Matching peers based on your profile skills & interests'}
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {userProjects.map((p) => (
-            <button
-              key={p.id}
-              onClick={() => setSelectedProjectId(p.id)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                selectedProjectId === p.id
-                  ? 'bg-gradient-to-r from-white via-slate-100 to-slate-200 text-slate-950 font-extrabold shadow-[0_0_15px_rgba(255,255,255,0.35)] border-white/60'
-                  : 'bg-slate-100 dark:bg-charcoal-800/70 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-charcoal-700 hover:bg-slate-200 dark:hover:bg-charcoal-700'
-              }`}
-            >
-              {p.title}
-            </button>
-          ))}
-
-          <button
-            onClick={() => setSelectedProjectId('peer')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-              selectedProjectId === 'peer'
-                ? 'bg-gradient-to-r from-white via-slate-100 to-slate-200 text-slate-950 font-extrabold shadow-[0_0_15px_rgba(255,255,255,0.35)] border-white/60'
-                : 'bg-slate-100 dark:bg-charcoal-800/70 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-charcoal-700 hover:bg-slate-200 dark:hover:bg-charcoal-700'
-            }`}
-          >
-            General Peer Match (Across Campus)
-          </button>
-        </div>
-
-        {activeProject && (
-          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-charcoal-800/50 border border-slate-200 dark:border-charcoal-700 text-xs text-slate-700 dark:text-slate-300 flex flex-wrap items-center gap-x-6 gap-y-2">
-            <div>
-              <span className="opacity-70 font-medium">Category:</span>{' '}
-              <strong className="font-bold">{activeProject.category}</strong>
-            </div>
-            <div>
-              <span className="opacity-70 font-medium">Required Skills:</span>{' '}
-              <span className="text-violet-600 dark:text-violet-400 font-mono font-bold">
-                {activeProject.required_skills?.join(', ') || 'None specified'}
-              </span>
-            </div>
-            <div>
-              <span className="opacity-70 font-medium">Open Roles:</span>{' '}
-              <span className="text-pink-600 dark:text-pink-400 font-semibold">
-                {activeProject.desired_roles?.join(', ') || 'Any roles'}
-              </span>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div
-        style={{
-          backgroundColor: theme.surfaceColor,
-          borderColor: theme.borderColor,
-          borderRadius: theme.borderRadius,
-        }}
-        className={`${showMobileFilters ? 'block' : 'hidden sm:block'} site-card p-5 sm:p-6 border space-y-4 shadow-xs`}
-      >
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {/* Search Input */}
-          <div className="relative">
-            <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Search by name, skill, bio..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-8 py-2.5 rounded-xl bg-slate-50 dark:bg-charcoal-800/70 border border-slate-200 dark:border-charcoal-700 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-white/30 transition-colors shadow-2xs"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs p-1 cursor-pointer"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-
-          {/* Skill Filter */}
-          <select
-            value={selectedSkill}
-            onChange={(e) => setSelectedSkill(e.target.value)}
-            className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-charcoal-800/70 border border-slate-200 dark:border-charcoal-700 text-xs text-slate-800 dark:text-slate-200 font-medium focus:outline-none focus:border-violet-500 transition-colors cursor-pointer"
-          >
-            <option value="All">All Technical Skills</option>
-            {availableSkills.map((sk) => (
-              <option key={sk} value={sk}>
-                Skill: {sk}
-              </option>
-            ))}
-          </select>
-
-          {/* Role Filter */}
-          <select
-            value={selectedRole}
-            onChange={(e) => setSelectedRole(e.target.value)}
-            className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-charcoal-800/70 border border-slate-200 dark:border-charcoal-700 text-xs text-slate-800 dark:text-slate-200 font-medium focus:outline-none focus:border-violet-500 transition-colors cursor-pointer"
-          >
-            <option value="All">All Preferred Roles</option>
-            {availableRoles.map((r) => (
-              <option key={r} value={r}>
-                Role: {r}
-              </option>
-            ))}
-          </select>
-
-          {/* Min Match Score (Authenticated only) */}
-          {user && (
-            <select
-              value={minScore}
-              onChange={(e) => setMinScore(Number(e.target.value))}
-              className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-charcoal-800/70 border border-slate-200 dark:border-charcoal-700 text-xs text-slate-800 dark:text-slate-200 font-medium focus:outline-none focus:border-violet-500 transition-colors cursor-pointer"
-            >
-              <option value={0}>Any Match Score</option>
-              <option value={50}>50%+ Compatibility</option>
-              <option value={70}>70%+ High Match</option>
-              <option value={80}>80%+ Exceptional Match</option>
-            </select>
-          )}
-        </div>
-
-        <div className="flex items-center justify-between text-xs pt-1 font-medium">
-          <span style={{ color: theme.mutedTextColor }}>
-            Showing{' '}
-            <strong
-              style={{ color: theme.headingColor }}
-              className="font-bold"
-            >
-              {filteredMatches.length}
-            </strong>{' '}
-            recommended teammate{filteredMatches.length !== 1 ? 's' : ''}
-          </span>
-          {(searchQuery || selectedSkill !== 'All' || selectedRole !== 'All' || minScore > 0) && (
-            <button
-              onClick={() => {
-                setSearchQuery('');
-                setSelectedSkill('All');
-                setSelectedRole('All');
-                setMinScore(0);
-              }}
-              className="font-bold text-zinc-200 hover:text-white hover:underline cursor-pointer"
-            >
-              Reset Filters
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Scrollable Container with Blur-to-Focus Stack */}
-      <div className="relative rounded-3xl border border-slate-200/90 dark:border-charcoal-800 bg-slate-50/50 dark:bg-charcoal-900/40 p-2 sm:p-4 shadow-xs overflow-hidden">
-        {/* Blur Curtains for Upper & Lower Margins */}
-        <div className="scroll-blur-curtain-top" />
-        <div className="scroll-blur-curtain-bottom" />
-
-        {/* Teammates Viewport with Blur-to-Focus Mask */}
-        <div className="tech-scroll-viewport blur-focus-scroll px-1 py-3">
-          {isLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
-              {Array.from({ length: 6 }).map((_, n) => (
-                <TeammateCardSkeleton key={n} />
-              ))}
-            </div>
-          ) : filteredMatches.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
-              {filteredMatches.map((match, idx) => (
-                <div
-                  key={match.profile.user_id}
-                  className="blur-to-focus-card h-full"
-                  style={{ animationDelay: `${Math.min(idx * 35, 350)}ms` }}
-                >
-                  <TeammateCard
-                    match={match}
-                    onInvite={handleOpenInvite}
-                    isInvited={invitedUserIds.includes(match.profile.user_id)}
-                  />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div
-              style={{
-                backgroundColor: theme.surfaceColor,
-                borderColor: theme.borderColor,
-                borderRadius: theme.borderRadius,
-              }}
-              className="p-12 border text-center space-y-4 shadow-xs my-6 max-w-lg mx-auto"
-            >
-              <div className="w-12 h-12 rounded-2xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center mx-auto text-violet-500">
-                <Users className="w-6 h-6" />
-              </div>
-              <h3
-                style={{ color: theme.headingColor }}
-                className="text-lg font-black"
-              >
-                No Matching Students Found
-              </h3>
-              <p
-                style={{ color: theme.bodyTextColor }}
-                className="text-xs max-w-sm mx-auto opacity-80"
-              >
-                Try adjusting your search keywords, lowering the match score threshold, or inviting students from across campus.
-              </p>
-              {(searchQuery || selectedSkill !== 'All' || selectedRole !== 'All' || minScore > 0) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery('');
-                    setSelectedSkill('All');
-                    setSelectedRole('All');
-                    setMinScore(0);
-                  }}
-                  style={{ color: theme.brandColor }}
-                  className="text-xs font-bold hover:underline cursor-pointer"
-                >
-                  Reset All Filters
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Invite Modal */}
-      <InviteTeammateModal
-        isOpen={Boolean(inviteModalCandidate)}
-        onClose={() => setInviteModalCandidate(null)}
-        candidate={inviteModalCandidate}
-        matchScore={inviteModalScore}
-        initialProjectId={activeProject?.id}
-        onSuccess={() => {
-          if (inviteModalCandidate) {
-            setInvitedUserIds((prev) => [...prev, inviteModalCandidate.user_id]);
-          }
+          background:
+            'radial-gradient(ellipse 75% 320px at 38% 0%, rgba(168, 138, 102, 0.14) 0%, rgba(110, 90, 68, 0.06) 45%, rgba(5, 6, 8, 0) 78%)',
         }}
       />
+
+      <div className="relative z-10 w-full max-w-[1840px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-16 py-8 sm:py-10 space-y-7">
+        {/* Clean Editorial Header */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 pt-1 pb-2 border-b border-white/[0.07]">
+          <div>
+            <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight text-white leading-[1.08]">
+              {theme.teammatesTitle || 'Find Your Co-Builder.'}
+            </h1>
+            <p className="mt-2 text-xs sm:text-sm text-zinc-400 max-w-2xl leading-relaxed">
+              {theme.teammatesSubtitle || 'Browse vetted student engineers and invite matches to your squad.'}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={loadData}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] text-zinc-200 hover:text-white border border-white/[0.12] text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-zinc-400 ${isLoading ? 'animate-spin' : ''}`} />
+              <span>Refresh Pool</span>
+            </button>
+
+            {!isFacultyUser(user, profile) && (
+              <Link
+                href="/projects/new"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FAFAFA] hover:bg-[#E4E4E7] text-[#09090B] text-xs sm:text-sm font-semibold transition-colors shadow-[0_1px_16px_rgba(255,255,255,0.12)]"
+              >
+                <span className="text-base leading-none font-bold">+</span>
+                <span>Start Project</span>
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {/* Unverified Student Alert Banner */}
+        {user && profile && !profile.college_verified && !user?.user_metadata?.college_verified && profile.role !== 'teacher' && (
+          <div className="p-4 rounded-2xl bg-[#0B0D12] border border-white/[0.1] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-3">
+              <ShieldAlert className="w-5 h-5 text-zinc-300 shrink-0" />
+              <div>
+                <span className="font-semibold text-white block">Verify your campus ID to appear in Teammates</span>
+                <span className="text-zinc-400 text-[11px]">
+                  Verify in ~30 seconds to show your builder card and receive squad invitations.
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => openProfileEditModal(4)}
+              className="px-4 py-2 rounded-xl bg-[#FAFAFA] hover:bg-[#E4E4E7] text-[#09090B] font-semibold text-xs shrink-0 cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <span>Verify Student ID</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Mobile Match Controls Drawer Toggle */}
+        <div className="flex lg:hidden items-center justify-between gap-3">
+          <span className="text-xs font-medium text-zinc-400">
+            {filteredMatches.length} recommended builder{filteredMatches.length === 1 ? '' : 's'}
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowMobileFilters((v) => !v)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0B0D12] border border-white/[0.1] text-xs font-medium text-white cursor-pointer"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>{showMobileFilters ? 'Hide Match Controls' : 'Match Controls'}</span>
+          </button>
+        </div>
+
+        {/* 2-Pane Layout: Left Sticky Match Sidebar (~25%) + Right Spacious 2-Col Builder Roster (~75%) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+          {/* Left Sticky Sidebar */}
+          <div className={`${showMobileFilters ? 'block' : 'hidden lg:block'} lg:col-span-3`}>
+            <TeammatesMatchRail
+              selectedProjectId={selectedProjectId}
+              userProjects={userProjects}
+              onSelectProject={setSelectedProjectId}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              roleBuckets={roleBuckets}
+              selectedRoleGroup={selectedRoleGroup}
+              onSelectRoleGroup={setSelectedRoleGroup}
+              verifiedOnly={verifiedOnly}
+              onToggleVerifiedOnly={() => setVerifiedOnly((v) => !v)}
+            />
+          </div>
+
+          {/* Right Builder Dossier Grid */}
+          <div className="lg:col-span-9 space-y-5">
+            {/* Clean Roster Top Bar */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <h2 className="text-base sm:text-lg font-semibold text-white">
+                  {filteredMatches.length} Recommended Builder{filteredMatches.length === 1 ? '' : 's'}
+                </h2>
+                {activeProject && (
+                  <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-zinc-400 truncate max-w-[220px]">
+                    for {activeProject.title}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <select
+                  aria-label="Filter by skill"
+                  value={selectedSkill}
+                  onChange={(e) => setSelectedSkill(e.target.value)}
+                  className="px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/[0.08] text-xs text-zinc-300 focus:outline-none focus:border-white/20 cursor-pointer"
+                >
+                  <option value="All">Skill: Any</option>
+                  {availableSkills.map((sk) => (
+                    <option key={sk} value={sk}>
+                      {sk}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="Sort builders"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as 'match' | 'name')}
+                  className="px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/[0.08] text-xs text-zinc-300 focus:outline-none focus:border-white/20 cursor-pointer"
+                >
+                  <option value="match">Ranked by Match</option>
+                  <option value="name">Name (A–Z)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Cards Grid (Spacious 2-Column) */}
+            {isLoading ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch">
+                {Array.from({ length: 4 }).map((_, n) => (
+                  <TeammateCardSkeleton key={n} />
+                ))}
+              </div>
+            ) : filteredMatches.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch">
+                {filteredMatches.map((match, idx) => (
+                  <div
+                    key={match.profile.user_id}
+                    className="blur-to-focus-card h-full"
+                    style={{ animationDelay: `${Math.min(idx * 30, 300)}ms` }}
+                  >
+                    <TeammateDossierCard
+                      match={match}
+                      isCurrentUser={Boolean(user?.id && match.profile.user_id === user.id)}
+                      isInvited={invitedUserIds.includes(match.profile.user_id)}
+                      isTopMatch={idx === 0 && !(user?.id && match.profile.user_id === user.id)}
+                      isAuthenticated={Boolean(user)}
+                      onInvite={handleOpenInvite}
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="p-12 rounded-3xl bg-[#0B0D12] border border-white/[0.08] text-center space-y-4 my-4 max-w-lg mx-auto">
+                <div className="w-12 h-12 rounded-2xl bg-white/[0.05] border border-white/[0.1] flex items-center justify-center mx-auto text-zinc-300">
+                  <Users className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold text-white">No Matching Builders Found</h3>
+                  <p className="text-xs text-zinc-400 mt-1 max-w-sm mx-auto">
+                    Try clearing your skill/role filters or disabling the verified-only toggle.
+                  </p>
+                </div>
+                {(searchQuery || selectedSkill !== 'All' || selectedRoleGroup !== 'All' || verifiedOnly) && (
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs font-medium text-white cursor-pointer"
+                  >
+                    Reset All Filters
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Invite Modal */}
+        <InviteTeammateModal
+          isOpen={Boolean(inviteModalCandidate)}
+          onClose={() => setInviteModalCandidate(null)}
+          candidate={inviteModalCandidate}
+          matchScore={inviteModalScore}
+          initialProjectId={activeProject?.id}
+          onSuccess={() => {
+            if (inviteModalCandidate) {
+              setInvitedUserIds((prev) => [...prev, inviteModalCandidate.user_id]);
+            }
+          }}
+        />
+      </div>
     </div>
   );
 }

@@ -498,8 +498,8 @@ export default function ExploreProjectsPage() {
       .map((c) => c.name);
   }, [exploreConfig]);
 
-  // Select spotlight build & trending open seats dynamically from live projects
-  const { spotlightProject, trendingRadarProjects, openRoleCount, orderedGridProjects } = useMemo(() => {
+  // Select spotlight, trending open seats, and distinct lifecycle sections (Recruiting -> In Progress -> Completed)
+  const { spotlightProject, trendingRadarProjects, openRoleCount, lifecycleSections } = useMemo(() => {
     const normalizeStatus = (status?: string): 'Recruiting' | 'In Progress' | 'Completed' => {
       const s = (status || '').toLowerCase().trim();
       if (s === 'completed' || s === 'finished' || s === 'archived') return 'Completed';
@@ -508,7 +508,8 @@ export default function ExploreProjectsPage() {
     };
 
     const recruiting: Project[] = [];
-    const rest: Project[] = [];
+    const inProgress: Project[] = [];
+    const completed: Project[] = [];
     let openRoles = 0;
 
     projects.forEach((p) => {
@@ -516,8 +517,10 @@ export default function ExploreProjectsPage() {
       if (st === 'Recruiting') {
         recruiting.push(p);
         openRoles += Math.max(1, (p.desired_team_size || 4) - (p.current_team_size || 1));
+      } else if (st === 'In Progress') {
+        inProgress.push(p);
       } else {
-        rest.push(p);
+        completed.push(p);
       }
     });
 
@@ -528,16 +531,34 @@ export default function ExploreProjectsPage() {
     const radarPool = recruiting.filter((p) => p.id !== spotlight?.id);
     const radar = (radarPool.length >= 3 ? radarPool : recruiting).slice(0, 3);
 
-    // Order recruiting builds first in default view, preserving exact filtered sort otherwise
-    const gridList = isDefaultView ? [...recruiting, ...rest] : projects;
+    const sections = [
+      {
+        key: 'Recruiting' as const,
+        label: 'Recruiting',
+        subtitle: 'Teams actively looking for co-builders right now',
+        items: recruiting,
+      },
+      {
+        key: 'In Progress' as const,
+        label: 'In Progress',
+        subtitle: 'Squads currently building and shipping milestones',
+        items: inProgress,
+      },
+      {
+        key: 'Completed' as const,
+        label: 'Completed',
+        subtitle: 'Finished campus builds and shipped releases',
+        items: completed,
+      },
+    ].filter((sec) => sec.items.length > 0);
 
     return {
       spotlightProject: spotlight,
       trendingRadarProjects: radar,
       openRoleCount: openRoles,
-      orderedGridProjects: gridList,
+      lifecycleSections: sections,
     };
-  }, [projects, isDefaultView]);
+  }, [projects]);
 
   const startRecord = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
   const endRecord = Math.min(currentPage * pageSize, totalCount);
@@ -689,54 +710,15 @@ export default function ExploreProjectsPage() {
           </div>
         )}
 
-        {/* Main Visual-First Builder Grid */}
-        <section className="space-y-5 pt-1">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <h2 className="text-base sm:text-lg font-semibold text-white">
-                {filters.status === 'In Progress'
-                  ? 'In Progress Builds'
-                  : filters.status === 'Completed'
-                  ? 'Completed Builds'
-                  : filters.status === 'Recruiting' || isDefaultView
-                  ? 'Recruiting Squads'
-                  : 'Matching Builds'}
-              </h2>
-              <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-zinc-400 tabular-nums">
-                {totalCount}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-3 text-xs">
-              <span className="text-zinc-500 hidden sm:inline">
-                Showing <strong className="text-zinc-200">{startRecord}</strong>–<strong className="text-zinc-200">{endRecord}</strong> of{' '}
-                <strong className="text-zinc-200">{totalCount}</strong>
-              </span>
-
-              <button
-                type="button"
-                onClick={() =>
-                  setFilters({
-                    ...filters,
-                    sort: filters.sort === 'alphabetical' ? 'newest' : 'alphabetical',
-                    page: 1,
-                  })
-                }
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/[0.08] hover:border-white/[0.16] text-xs text-zinc-300 hover:text-white transition-colors cursor-pointer"
-              >
-                <ArrowUpDown className="w-3.5 h-3.5 text-zinc-400" />
-                <span>Sort: {filters.sort === 'alphabetical' ? 'A–Z' : 'Most Active'}</span>
-              </button>
-            </div>
-          </div>
-
+        {/* Separated Lifecycle Sections (Recruiting -> In Progress -> Completed) */}
+        <section className="space-y-10 pt-1">
           {isLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {Array.from({ length: 6 }).map((_, i) => (
                 <ProjectCardSkeleton key={i} />
               ))}
             </div>
-          ) : orderedGridProjects.length === 0 ? (
+          ) : lifecycleSections.length === 0 ? (
             <div className="rounded-3xl bg-[#0B0D12] border border-white/[0.08] p-12 text-center max-w-lg mx-auto space-y-4 shadow-xl my-6">
               <div className="w-12 h-12 rounded-2xl bg-white/[0.06] border border-white/[0.12] text-zinc-200 flex items-center justify-center mx-auto">
                 <FolderSearch className="w-6 h-6" />
@@ -767,17 +749,68 @@ export default function ExploreProjectsPage() {
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
-              {orderedGridProjects.map((project, idx) => (
-                <div
-                  key={project.id}
-                  className="blur-to-focus-card h-full"
-                  style={{ animationDelay: `${Math.min(idx * 30, 300)}ms` }}
-                >
-                  <ExploreBuilderCard project={project} />
+            lifecycleSections.map((section, sIdx) => (
+              <div key={section.key} className="space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        section.key === 'Recruiting'
+                          ? 'bg-emerald-400 animate-pulse'
+                          : section.key === 'In Progress'
+                          ? 'bg-zinc-200'
+                          : 'bg-zinc-500'
+                      }`}
+                    />
+                    <h2 className="text-base sm:text-lg font-semibold text-white">
+                      {section.label}
+                    </h2>
+                    <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-zinc-400 tabular-nums">
+                      {section.items.length}
+                    </span>
+                    <span className="hidden md:inline text-xs text-zinc-500">
+                      · {section.subtitle}
+                    </span>
+                  </div>
+
+                  {sIdx === 0 && (
+                    <div className="flex items-center gap-3 text-xs">
+                      <span className="text-zinc-500 hidden sm:inline">
+                        Showing <strong className="text-zinc-200">{startRecord}</strong>–<strong className="text-zinc-200">{endRecord}</strong> of{' '}
+                        <strong className="text-zinc-200">{totalCount}</strong>
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFilters({
+                            ...filters,
+                            sort: filters.sort === 'alphabetical' ? 'newest' : 'alphabetical',
+                            page: 1,
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/[0.08] hover:border-white/[0.16] text-xs text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                      >
+                        <ArrowUpDown className="w-3.5 h-3.5 text-zinc-400" />
+                        <span>Sort: {filters.sort === 'alphabetical' ? 'A–Z' : 'Most Active'}</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
-              ))}
-            </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
+                  {section.items.map((project, idx) => (
+                    <div
+                      key={project.id}
+                      className="blur-to-focus-card h-full"
+                      style={{ animationDelay: `${Math.min(idx * 30, 300)}ms` }}
+                    >
+                      <ExploreBuilderCard project={project} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))
           )}
         </section>
 
