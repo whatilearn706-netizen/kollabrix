@@ -984,7 +984,7 @@ export default function IcpcCollegiateArenaPage() {
 
         {/* Matte Obsidian Hero Header */}
         <section className="relative pt-10 pb-10 border-b border-white/[0.07]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="w-full max-w-[1840px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-16">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8">
               {/* Left Column: Brand Pill, Pure White Title & High-Contrast CTAs */}
               <div className="space-y-4 max-w-2xl">
@@ -1081,7 +1081,7 @@ export default function IcpcCollegiateArenaPage() {
 
         {/* Campus Champions Leaderboard Section (Controlled via Admin Control Center Toggle) */}
         {isLeaderboardLive && (
-          <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+          <section className="w-full max-w-[1840px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-16 pt-8">
             <div className="rounded-3xl bg-[#0B0D12] border border-white/[0.08] p-5 sm:p-6 shadow-2xl relative overflow-hidden">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.07] pb-5">
                 <div className="flex items-center gap-3">
@@ -1197,7 +1197,7 @@ export default function IcpcCollegiateArenaPage() {
         )}
 
         {/* Controls Bar + Two-Column Assessment Workspace */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-6">
+        <section className="w-full max-w-[1840px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 2xl:px-16 pt-8 space-y-6">
           {/* Controls Header: Monochrome Segmented Tabs on Left & Minimalist Search on Right */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             {/* Monochrome Segmented Track Selector */}
