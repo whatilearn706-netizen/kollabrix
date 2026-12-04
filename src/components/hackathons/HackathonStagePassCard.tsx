@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Hackathon } from '@/types/database';
 import { extractSponsoredMeta } from '@/lib/hackathons/sponsoredMeta';
 import { getHackathonTimelineEndDate } from '@/lib/hackathons/hackathonStatus';
-import { ArrowUpRight, Bookmark, BookmarkCheck, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, Bookmark, BookmarkCheck, CheckCircle2 } from 'lucide-react';
 import {
   HackathonStageArt,
   splitPrizeHeadline,
@@ -67,17 +67,6 @@ export function HackathonStagePassCard({
     ? new Date(endObj).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
     : '';
   const dateRange = endStr ? `${startStr} – ${endStr}` : startStr;
-
-  const externalRegUrl =
-    (hackathon as any).registration_url ||
-    (hackathon as any).external_registration_url ||
-    sponsoredMeta.registrationUrl ||
-    sponsoredMeta.externalRegistrationUrl ||
-    ((hackathon as any).is_external_registration &&
-    hackathon.website_url &&
-    !hackathon.website_url.includes('/h/')
-      ? hackathon.website_url
-      : null);
 
   return (
     <div className="rounded-2xl bg-[#0B0D12] border border-white/[0.09] hover:border-white/[0.2] transition-all duration-200 flex flex-col justify-between overflow-hidden h-full group shadow-xl relative">
@@ -171,25 +160,15 @@ export function HackathonStagePassCard({
         <div className="flex items-center justify-between gap-3 text-xs">
           <span className="font-mono text-zinc-400">{dateRange}</span>
 
-          {externalRegUrl && !isPast && diffDays >= 0 ? (
-            <a
-              href={externalRegUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-semibold text-white hover:text-zinc-200 transition-colors"
-            >
-              <span>Register</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </a>
-          ) : (
-            <Link
-              href={`/hackathons/${hackathon.id}`}
-              className="inline-flex items-center gap-1 font-semibold text-zinc-200 hover:text-white transition-colors"
-            >
-              <span>{isPast ? 'View Results' : 'Enter Pass'}</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </Link>
-          )}
+          <Link
+            href={`/hackathons/${hackathon.id}`}
+            className="inline-flex items-center gap-1 font-semibold text-white hover:text-zinc-200 transition-colors"
+          >
+            <span>
+              {isPast ? 'View Results' : diffDays >= 0 ? 'Register' : 'View Details'}
+            </span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
       </div>
     </div>

@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Hackathon } from '@/types/database';
 import { extractSponsoredMeta } from '@/lib/hackathons/sponsoredMeta';
-import { ArrowUpRight, Users } from 'lucide-react';
+import { ArrowRight, Users } from 'lucide-react';
 import {
   formatCountdownClock,
   HackathonStageArt,
@@ -45,17 +45,6 @@ export function HackathonStageHero({ hackathon }: HackathonStageHeroProps) {
       ? 'CLOSES TODAY'
       : `${diffDays} DAY${diffDays === 1 ? '' : 'S'} LEFT`;
 
-  const externalRegUrl =
-    (hackathon as any).registration_url ||
-    (hackathon as any).external_registration_url ||
-    sponsoredMeta.registrationUrl ||
-    sponsoredMeta.externalRegistrationUrl ||
-    ((hackathon as any).is_external_registration &&
-    hackathon.website_url &&
-    !hackathon.website_url.includes('/h/')
-      ? hackathon.website_url
-      : null);
-
   return (
     <section className="rounded-3xl bg-[#0B0D12]/90 border border-white/[0.1] p-6 sm:p-8 lg:p-10 relative overflow-hidden shadow-2xl">
       {/* Overhead Stage Beam Glow */}
@@ -94,25 +83,13 @@ export function HackathonStageHero({ hackathon }: HackathonStageHeroProps) {
           </div>
 
           <div className="flex items-center gap-3 flex-wrap pt-1">
-            {externalRegUrl ? (
-              <a
-                href={externalRegUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FAFAFA] hover:bg-[#E4E4E7] text-[#09090B] text-xs sm:text-sm font-semibold transition-colors shadow-[0_1px_18px_rgba(255,255,255,0.14)]"
-              >
-                <span>Enter Hackathon</span>
-                <ArrowUpRight className="w-4 h-4" />
-              </a>
-            ) : (
-              <Link
-                href={`/hackathons/${hackathon.id}`}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FAFAFA] hover:bg-[#E4E4E7] text-[#09090B] text-xs sm:text-sm font-semibold transition-colors shadow-[0_1px_18px_rgba(255,255,255,0.14)]"
-              >
-                <span>Enter Hackathon</span>
-                <ArrowUpRight className="w-4 h-4" />
-              </Link>
-            )}
+            <Link
+              href={`/hackathons/${hackathon.id}`}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FAFAFA] hover:bg-[#E4E4E7] text-[#09090B] text-xs sm:text-sm font-semibold transition-colors shadow-[0_1px_18px_rgba(255,255,255,0.14)]"
+            >
+              <span>Enter Hackathon</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
 
             <Link
               href="/teammates"
