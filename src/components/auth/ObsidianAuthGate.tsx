@@ -190,7 +190,7 @@ export function ObsidianAuthGate({
       const { error: googleError } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${canonicalOrigin}/auth/callback?next=${redirectUrl}`,
+          redirectTo: `${canonicalOrigin}/auth/callback?next=${encodeURIComponent(redirectUrl)}`,
           queryParams: {
             access_type: 'offline',
             prompt: 'consent',
@@ -234,7 +234,7 @@ export function ObsidianAuthGate({
       const { data, error: githubError } = await supabase.auth.signInWithOAuth({
         provider: 'github',
         options: {
-          redirectTo: `${canonicalOrigin}/auth/callback?next=${redirectUrl}`,
+          redirectTo: `${canonicalOrigin}/auth/callback?next=${encodeURIComponent(redirectUrl)}`,
           skipBrowserRedirect: true,
         },
       });

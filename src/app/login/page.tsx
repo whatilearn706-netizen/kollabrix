@@ -1,19 +1,22 @@
 'use client';
 
-import React, { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { Suspense, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { ObsidianAuthGate } from '@/components/auth/ObsidianAuthGate';
+import { safeRelativeRedirectPath } from '@/lib/security/urlSanitizer';
 
-export default function LoginPage() {
+function LoginPageContent() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextPath = safeRelativeRedirectPath(searchParams.get('next'), '/explore');
 
   useEffect(() => {
     if (!isLoading && user) {
-      router.replace('/explore');
+      router.replace(nextPath);
     }
-  }, [user, isLoading, router]);
+  }, [user, isLoading, router, nextPath]);
 
   if (isLoading || user) {
     return (
@@ -36,8 +39,22 @@ export default function LoginPage() {
       />
 
       <div className="relative z-10 w-full flex justify-center">
-        <ObsidianAuthGate initialMode="login" redirectUrl="/explore" />
+        <ObsidianAuthGate initialMode="login" redirectUrl={nextPath} />
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#050608] flex items-center justify-center">
+          <div className="w-8 h-8 rounded-full border-2 border-emerald-500/20 border-t-emerald-400 animate-spin" />
+        </div>
+      }
+    >
+      <LoginPageContent />
+    </Suspense>
   );
 }
