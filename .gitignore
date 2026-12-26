@@ -57,3 +57,8 @@ Kollabrix_*.pptx
 generate_*.py
 presentation.html
 kollabrix_open_source_dossier.html
+# Odubic Secret & Dump Shield
+.env.local
+.env.*.local
+*.key
+backups/
